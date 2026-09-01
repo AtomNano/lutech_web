@@ -16,11 +16,15 @@ import {
   Laptop,
   Monitor,
   Cpu,
-  Plus
+  Plus,
+  Video,
+  Film,
+  RotateCcw
 } from 'lucide-react';
 import { CompanyInfo, PortfolioItem } from '../types';
 import { StorageService } from '../services/storage';
 import { initialCompanyInfo } from '../data/initialData';
+import { EmptyState } from './EmptyState';
 
 interface InstagramPortfolioProps {
   companyInfo?: CompanyInfo;
@@ -110,107 +114,126 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
         ))}
       </div>
 
-      {/* Grid of Instagram / Reels Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredItems.map((item) => (
-          <div
-            key={item.id}
-            onClick={() => setSelectedItem(item)}
-            className="group rounded-2xl bg-black border border-neutral-800 hover:border-amber-500/50 shadow-xl overflow-hidden cursor-pointer transition-all duration-300 flex flex-col hover:-translate-y-1"
-          >
-            {/* Media Thumbnail Box */}
-            <div className="relative aspect-[4/3] bg-black overflow-hidden">
-              <img
-                src={item.thumbnailUrl || item.mediaUrl}
-                alt={item.title}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-              />
-              
-              {/* Overlay Badges */}
-              <div className="absolute top-3 left-3 flex items-center gap-2">
-                <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-neutral-900 text-neutral-200 border border-neutral-700 flex items-center gap-1">
-                  <Instagram className="w-3 h-3 text-neutral-400" />
-                  {item.category}
-                </span>
-                {item.duration && (
-                  <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-black/80 text-neutral-300 border border-neutral-800">
-                    {item.duration}
+      {/* Grid of Instagram / Reels Cards or Empty State */}
+      {filteredItems.length > 0 ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredItems.map((item) => (
+            <div
+              key={item.id}
+              onClick={() => setSelectedItem(item)}
+              className="group rounded-2xl bg-black border border-neutral-800 hover:border-amber-500/50 shadow-xl overflow-hidden cursor-pointer transition-all duration-300 flex flex-col hover:-translate-y-1"
+            >
+              {/* Media Thumbnail Box */}
+              <div className="relative aspect-[4/3] bg-black overflow-hidden">
+                <img
+                  src={item.thumbnailUrl || item.mediaUrl}
+                  alt={item.title}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                />
+                
+                {/* Overlay Badges */}
+                <div className="absolute top-3 left-3 flex items-center gap-2">
+                  <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-neutral-900 text-neutral-200 border border-neutral-700 flex items-center gap-1">
+                    <Instagram className="w-3 h-3 text-neutral-400" />
+                    {item.category}
                   </span>
-                )}
-              </div>
-
-              {/* Play Button Indicator */}
-              <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-80 group-hover:opacity-100 transition-opacity">
-                <div className="w-12 h-12 rounded-full bg-amber-500 group-hover:bg-amber-400 text-black flex items-center justify-center shadow-lg shadow-amber-500/20 group-hover:scale-110 transition-transform">
-                  <Play className="w-5 h-5 fill-black ml-0.5" />
-                </div>
-              </div>
-
-              {/* Views and Likes Bottom Bar */}
-              <div className="absolute bottom-2 right-2 flex items-center gap-2 px-2.5 py-1 rounded-md bg-black/90 backdrop-blur-md text-[11px] text-neutral-300 border border-neutral-800">
-                <span className="flex items-center gap-1">
-                  <Eye className="w-3 h-3 text-neutral-400" />
-                  {item.viewsCount}
-                </span>
-                <span>•</span>
-                <button
-                  onClick={(e) => handleLike(e, item.id)}
-                  className="flex items-center gap-1 text-neutral-400 hover:text-amber-500 transition-colors"
-                >
-                  <Heart className="w-3 h-3" />
-                  <span>{item.likesCount}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Content Details */}
-            <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-              
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs text-neutral-400">
-                  <span className="font-semibold text-amber-400">{item.deviceModel}</span>
-                  <span>{item.customerInitials}</span>
-                </div>
-                <h3 className="font-heading font-bold text-sm text-white group-hover:text-amber-400 transition-colors line-clamp-2">
-                  {item.title}
-                </h3>
-              </div>
-
-              {/* Problem vs Solution Summary Cards */}
-              <div className="space-y-2 text-xs">
-                <div className="p-2.5 rounded-lg bg-neutral-900 border border-neutral-800">
-                  <span className="text-[10px] font-bold uppercase text-neutral-400 block mb-0.5">⚠️ Kendala Awal:</span>
-                  <p className="text-neutral-300 line-clamp-2 leading-relaxed">{item.problem}</p>
+                  {item.duration && (
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-black/80 text-neutral-300 border border-neutral-800">
+                      {item.duration}
+                    </span>
+                  )}
                 </div>
 
-                <div className="p-2.5 rounded-lg bg-neutral-900 border border-neutral-800">
-                  <span className="text-[10px] font-bold uppercase text-neutral-400 block mb-0.5">✅ Solusi Lutek:</span>
-                  <p className="text-neutral-300 line-clamp-2 leading-relaxed">{item.solution}</p>
-                </div>
-
-                {item.replacedComponents && item.replacedComponents.length > 0 && (
-                  <div className="p-2.5 rounded-lg bg-neutral-900 border border-neutral-800">
-                    <span className="text-[10px] font-bold uppercase text-neutral-400 block mb-0.5">⚙️ Komponen Diganti:</span>
-                    <p className="text-neutral-300 line-clamp-1 leading-relaxed">
-                      {item.replacedComponents.join(', ')}
-                    </p>
+                {/* Play Button Indicator */}
+                <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-80 group-hover:opacity-100 transition-opacity">
+                  <div className="w-12 h-12 rounded-full bg-amber-500 group-hover:bg-amber-400 text-black flex items-center justify-center shadow-lg shadow-amber-500/20 group-hover:scale-110 transition-transform">
+                    <Play className="w-5 h-5 fill-black ml-0.5" />
                   </div>
-                )}
-              </div>
+                </div>
 
-              {/* Tags */}
-              <div className="flex flex-wrap gap-1 pt-1">
-                {item.tags.slice(0, 3).map(tag => (
-                  <span key={tag} className="text-[10px] text-neutral-500 bg-neutral-900 px-2 py-0.5 rounded border border-neutral-800">
-                    #{tag}
+                {/* Views and Likes Bottom Bar */}
+                <div className="absolute bottom-2 right-2 flex items-center gap-2 px-2.5 py-1 rounded-md bg-black/90 backdrop-blur-md text-[11px] text-neutral-300 border border-neutral-800">
+                  <span className="flex items-center gap-1">
+                    <Eye className="w-3 h-3 text-neutral-400" />
+                    {item.viewsCount}
                   </span>
-                ))}
+                  <span>•</span>
+                  <button
+                    onClick={(e) => handleLike(e, item.id)}
+                    className="flex items-center gap-1 text-neutral-400 hover:text-amber-500 transition-colors"
+                  >
+                    <Heart className="w-3 h-3" />
+                    <span>{item.likesCount}</span>
+                  </button>
+                </div>
               </div>
 
+              {/* Content Details */}
+              <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs text-neutral-400">
+                    <span className="font-semibold text-amber-400">{item.deviceModel}</span>
+                    <span>{item.customerInitials}</span>
+                  </div>
+                  <h3 className="font-heading font-bold text-sm text-white group-hover:text-amber-400 transition-colors line-clamp-2">
+                    {item.title}
+                  </h3>
+                </div>
+
+                {/* Problem vs Solution Summary Cards */}
+                <div className="space-y-2 text-xs">
+                  <div className="p-2.5 rounded-lg bg-neutral-900 border border-neutral-800">
+                    <span className="text-[10px] font-bold uppercase text-neutral-400 block mb-0.5">⚠️ Kendala Awal:</span>
+                    <p className="text-neutral-300 line-clamp-2 leading-relaxed">{item.problem}</p>
+                  </div>
+
+                  <div className="p-2.5 rounded-lg bg-neutral-900 border border-neutral-800">
+                    <span className="text-[10px] font-bold uppercase text-neutral-400 block mb-0.5">✅ Solusi Lutek:</span>
+                    <p className="text-neutral-300 line-clamp-2 leading-relaxed">{item.solution}</p>
+                  </div>
+
+                  {item.replacedComponents && item.replacedComponents.length > 0 && (
+                    <div className="p-2.5 rounded-lg bg-neutral-900 border border-neutral-800">
+                      <span className="text-[10px] font-bold uppercase text-neutral-400 block mb-0.5">⚙️ Komponen Diganti:</span>
+                      <p className="text-neutral-300 line-clamp-1 leading-relaxed">
+                        {item.replacedComponents.join(', ')}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Tags */}
+                <div className="flex flex-wrap gap-1 pt-1">
+                  {item.tags.slice(0, 3).map(tag => (
+                    <span key={tag} className="text-[10px] text-neutral-500 bg-neutral-900 px-2 py-0.5 rounded border border-neutral-800">
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={Film}
+          badgeText="Galeri Dokumentasi"
+          title={`Belum Ada Video untuk Kategori "${activeCategory}"`}
+          description="Teknisi kami sedang merekam proses pengerjaan servis terbaru untuk kategori ini. Anda bisa melihat seluruh portofolio atau langsung konsultasikan perbaikan unit Anda."
+          primaryAction={{
+            label: 'Tampilkan Semua Portofolio',
+            onClick: () => setActiveCategory('Semua'),
+            icon: RotateCcw,
+          }}
+          secondaryAction={{
+            label: 'Booking Servis Sekarang',
+            onClick: onOpenBooking,
+            icon: Wrench,
+          }}
+        />
+      )}
 
       {/* Video / Detail Modal */}
       {selectedItem && (

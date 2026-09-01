@@ -12,6 +12,7 @@ import { InvoicePrintModal } from './components/InvoicePrintModal';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AdminLogin } from './components/AdminLogin';
 import { StorageService } from './services/storage';
+import { useAppData } from './hooks/useAppData';
 import { CompanyInfo, DeviceType, ServiceCategory, ServiceTicket, StaffUser } from './types';
 import { 
   Wrench, 
@@ -30,8 +31,8 @@ import {
 } from 'lucide-react';
 
 export function App() {
+  const { loading, companyInfo, tickets, portfolios, services, technicians } = useAppData();
   const [currentView, setCurrentView] = useState<'home' | 'booking' | 'tracking' | 'portfolio' | 'services' | 'admin'>('home');
-  const [companyInfo] = useState<CompanyInfo>(() => StorageService.getCompanyInfo());
   
   // Tracking query passed from Hero / Navbar
   const [searchTicketId, setSearchTicketId] = useState<string>('');
@@ -126,9 +127,15 @@ export function App() {
             {/* Hero Section */}
             <HeroSection
               companyInfo={companyInfo}
+              portfolios={portfolios}
+              tickets={tickets}
               onNavigateToTrack={handleNavigateToTrack}
               onNavigateToBooking={() => handleNavigateToBooking()}
               onOpenAiConsultant={() => setIsAiModalOpen(true)}
+              onNavigateToPortfolio={() => {
+                setCurrentView('portfolio');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
             />
 
             {/* Value Proposition Highlights */}
@@ -151,7 +158,7 @@ export function App() {
                   </div>
                   <h3 className="font-heading font-bold text-lg text-white">Dokumentasi Video Instagram</h3>
                   <p className="text-xs text-neutral-400 leading-relaxed">
-                    Setiap pengerjaan terekam jelas di akun <strong>@lutekpadang</strong>. Lihat portofolio restorasi motherboard dan rakitan PC gaming kami!
+                    Setiap pengerjaan terekam jelas di akun <strong>{companyInfo?.instagramHandle || '@lutech_padang'}</strong>. Lihat portofolio restorasi motherboard dan rakitan PC gaming kami!
                   </p>
                 </div>
 
@@ -193,31 +200,66 @@ export function App() {
                 </button>
               </div>
 
-              {/* Embedded Mini Reels Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {StorageService.getPortfolios().slice(0, 3).map((item) => (
-                  <div
-                    key={item.id}
-                    onClick={() => {
-                      setCurrentView('portfolio');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="group rounded-2xl bg-neutral-900 border border-neutral-800 hover:border-amber-500/50 shadow-xl overflow-hidden cursor-pointer transition-all hover:-translate-y-1"
-                  >
-                    <div className="relative aspect-[4/3] bg-black overflow-hidden">
-                      <img src={item.thumbnailUrl} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                      <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded text-[10px] font-bold bg-black/90 text-neutral-200 border border-neutral-700">
-                        {item.category}
-                      </span>
+              {/* Embedded Mini Reels Grid or Empty State */}
+              {portfolios.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {portfolios.slice(0, 3).map((item) => (
+                    <div
+                      key={item.id}
+                      onClick={() => {
+                        setCurrentView('portfolio');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="group rounded-2xl bg-neutral-900 border border-neutral-800 hover:border-amber-500/50 shadow-xl overflow-hidden cursor-pointer transition-all hover:-translate-y-1"
+                    >
+                      <div className="relative aspect-[4/3] bg-black overflow-hidden">
+                        <img src={item.thumbnailUrl} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                        <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded text-[10px] font-bold bg-black/90 text-neutral-200 border border-neutral-700">
+                          {item.category}
+                        </span>
+                      </div>
+                      <div className="p-4 space-y-2">
+                        <span className="text-[11px] text-amber-400 font-semibold">{item.deviceModel}</span>
+                        <h4 className="font-heading font-bold text-xs text-white line-clamp-1">{item.title}</h4>
+                        <p className="text-[11px] text-neutral-400 line-clamp-2">{item.solution}</p>
+                      </div>
                     </div>
-                    <div className="p-4 space-y-2">
-                      <span className="text-[11px] text-amber-400 font-semibold">{item.deviceModel}</span>
-                      <h4 className="font-heading font-bold text-xs text-white line-clamp-1">{item.title}</h4>
-                      <p className="text-[11px] text-neutral-400 line-clamp-2">{item.solution}</p>
-                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-8 rounded-2xl bg-neutral-900/60 border border-neutral-800/80 text-center space-y-4 max-w-2xl mx-auto">
+                  <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-400 flex items-center justify-center mx-auto border border-amber-500/20">
+                    <Instagram className="w-6 h-6" />
                   </div>
-                ))}
-              </div>
+                  <div className="space-y-1">
+                    <h3 className="font-heading font-bold text-base text-white">Galeri & Portofolio Dokumentasi</h3>
+                    <p className="text-xs text-neutral-400 leading-relaxed">
+                      Dokumentasi foto & video pengerjaan servis unit pelanggan dapat dikelola melalui Admin Dashboard atau dipantau melalui Instagram resmi kami @lutekpadang.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                    <button
+                      onClick={() => {
+                        setCurrentView('booking');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
+                    >
+                      <Wrench className="w-4 h-4" />
+                      <span>Booking Servis Unit Anda</span>
+                    </button>
+                    <a
+                      href={companyInfo?.instagram || 'https://instagram.com/lutekpadang'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-medium text-xs border border-neutral-700 transition-all flex items-center gap-1.5"
+                    >
+                      <Instagram className="w-4 h-4 text-pink-400" />
+                      <span>Kunjungi Instagram</span>
+                    </a>
+                  </div>
+                </div>
+              )}
             </section>
 
             {/* Services Preview */}
@@ -239,7 +281,7 @@ export function App() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {StorageService.getServices().slice(0, 3).map((srv) => (
+                {services.slice(0, 3).map((srv) => (
                   <div key={srv.id} className="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-3 flex flex-col justify-between">
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
@@ -315,13 +357,13 @@ export function App() {
                 <div className="rounded-2xl overflow-hidden border border-neutral-700 bg-black aspect-video relative">
                   <img
                     src="https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?q=80&w=1200&auto=format&fit=crop"
-                    alt="Lutek Padang Workshop"
+                    alt={`${companyInfo?.name || 'LUTECH'} Padang Workshop`}
                     className="w-full h-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent flex items-end p-6">
+                  <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent flex items-end p-6">
                     <div>
-                      <p className="font-heading font-bold text-white text-sm">Lutek Padang IT Service Lab</p>
-                      <p className="text-[11px] text-neutral-300">Gunung Pangilun, Padang Utara</p>
+                      <p className="font-heading font-bold text-white text-sm">{companyInfo?.name || 'LUTECH'} Padang Workshop Lab</p>
+                      <p className="text-[11px] text-neutral-300">{companyInfo?.address || 'Jl. Jayapura No. F19, Ulak Karang Sel.'}, {companyInfo?.city || 'Padang'}</p>
                     </div>
                   </div>
                 </div>
@@ -384,8 +426,8 @@ export function App() {
             />
           ) : (
             <AdminDashboard
-              tickets={StorageService.getTickets()}
-              technicians={StorageService.getTechnicians()}
+              tickets={tickets}
+              technicians={technicians}
               companyInfo={companyInfo}
               currentStaffUser={currentStaffUser}
               onLogout={handleAdminLogout}

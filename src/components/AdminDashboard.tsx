@@ -916,6 +916,274 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
+      {/* Tab 3: Portfolio & Instagram Reels */}
+      {activeTab === 'portfolio' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-neutral-900 border border-neutral-800">
+            <div>
+              <h3 className="font-heading font-bold text-lg text-white flex items-center gap-2">
+                <Instagram className="w-5 h-5 text-pink-500" />
+                <span>Manajemen Portofolio & Reels Servis</span>
+              </h3>
+              <p className="text-xs text-neutral-400">
+                Kelola hasil dokumentasi video/foto pengerjaan servis untuk ditampilkan di halaman depan dan galeri.
+              </p>
+            </div>
+            <button
+              onClick={() => {
+                resetPortfolioForm();
+                setIsAddingPortfolio(true);
+              }}
+              className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs flex items-center gap-2 shadow-lg transition-all shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Tambah Konten Portofolio</span>
+            </button>
+          </div>
+
+          {/* Portfolio Items List */}
+          {portfolios.length === 0 ? (
+            <div className="p-12 rounded-2xl bg-neutral-900 border border-neutral-800 text-center space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center mx-auto border border-amber-500/20">
+                <Instagram className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="font-heading font-bold text-white text-base">Belum Ada Konten Portofolio</h4>
+                <p className="text-xs text-neutral-400 max-w-md mx-auto">
+                  Semua data dummy telah dikosongkan. Klik tombol di bawah untuk mulai menginput portofolio servis asli workshop Anda.
+                </p>
+              </div>
+              <button
+                onClick={() => {
+                  resetPortfolioForm();
+                  setIsAddingPortfolio(true);
+                }}
+                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs inline-flex items-center gap-2"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Input Portofolio Pertama</span>
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {portfolios.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-2xl bg-neutral-900 border border-neutral-800 overflow-hidden shadow-lg space-y-3 p-4 flex flex-col justify-between"
+                >
+                  <div className="space-y-3">
+                    <div className="relative aspect-[4/3] rounded-xl bg-black overflow-hidden border border-neutral-800">
+                      {item.thumbnailUrl ? (
+                        <img
+                          src={item.thumbnailUrl}
+                          alt={item.title}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-neutral-600 bg-neutral-950">
+                          <Image className="w-8 h-8" />
+                        </div>
+                      )}
+                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold bg-black/80 text-amber-400 border border-neutral-700">
+                        {item.category}
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="text-[11px] text-amber-500 font-semibold">{item.deviceModel}</span>
+                      <h4 className="font-heading font-bold text-white text-sm line-clamp-1">{item.title}</h4>
+                      <p className="text-xs text-neutral-400 line-clamp-2 mt-1">{item.problem}</p>
+                    </div>
+
+                    <div className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-[11px] space-y-1 text-neutral-300">
+                      <p><strong className="text-amber-500">Solusi:</strong> {item.solution}</p>
+                      {item.customerInitials && (
+                        <p className="text-neutral-500">Customer: {item.customerInitials}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-neutral-800">
+                    <a
+                      href={item.instagramUrl || '#'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] text-pink-400 hover:underline flex items-center gap-1"
+                    >
+                      <Instagram className="w-3.5 h-3.5" />
+                      <span>Lihat Instagram</span>
+                    </a>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleEditPortfolio(item.id)}
+                        className="p-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white"
+                        title="Edit Portofolio"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleDeletePortfolio(item.id)}
+                        className="p-1.5 rounded-lg bg-neutral-800 hover:bg-red-500/20 text-neutral-400 hover:text-red-400"
+                        title="Hapus Portofolio"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Add / Edit Portfolio Modal */}
+          {isAddingPortfolio && (
+            <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+              <div className="w-full max-w-xl bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden p-6 space-y-4 my-6">
+                <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+                  <h4 className="font-heading font-bold text-white text-base">
+                    {editingPortfolioId ? 'Edit Konten Portofolio' : 'Tambah Portofolio / Dokumentasi Baru'}
+                  </h4>
+                  <button onClick={() => { setIsAddingPortfolio(false); resetPortfolioForm(); }} className="text-neutral-400 hover:text-white">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="space-y-3 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="block text-neutral-300 font-medium">Judul Konten / Kasus</label>
+                      <input
+                        type="text"
+                        placeholder="Contoh: Asus ROG Mati Total Kena Air"
+                        value={portTitle}
+                        onChange={(e) => setPortTitle(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block text-neutral-300 font-medium">Kategori Servis</label>
+                      <select
+                        value={portCategory}
+                        onChange={(e) => setPortCategory(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                      >
+                        <option value="Service Motherboard">Service Motherboard</option>
+                        <option value="Perbaikan VGA / GPU">Perbaikan VGA / GPU</option>
+                        <option value="Ganti Layar LCD / OLED">Ganti Layar LCD / OLED</option>
+                        <option value="Cleaning & Thermal Pasta">Cleaning & Thermal Pasta</option>
+                        <option value="Rakit PC Gaming & Rig">Rakit PC Gaming & Rig</option>
+                        <option value="Instalasi & Recovery Data">Instalasi & Recovery Data</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="block text-neutral-300 font-medium">Model / Tipe Perangkat</label>
+                      <input
+                        type="text"
+                        placeholder="Contoh: Asus ROG Strix G15"
+                        value={portDeviceModel}
+                        onChange={(e) => setPortDeviceModel(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block text-neutral-300 font-medium">Inisial / Nama Pelanggan</label>
+                      <input
+                        type="text"
+                        placeholder="Contoh: Kak Dedi P. (Khatib Sulaiman)"
+                        value={portCustomerInitials}
+                        onChange={(e) => setPortCustomerInitials(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block text-neutral-300 font-medium">Deskripsi Kerusakan / Problem</label>
+                    <textarea
+                      rows={2}
+                      placeholder="Contoh: Unit short circuit di jalur power vCore 19V akibat tumpahan kopi..."
+                      value={portProblem}
+                      onChange={(e) => setPortProblem(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block text-neutral-300 font-medium">Solusi & Tindakan Teknisi</label>
+                    <textarea
+                      rows={2}
+                      placeholder="Contoh: Re-soldering IC controller PWM + ganti dual MOSFET + stress test Furmark 2 jam stabil..."
+                      value={portSolution}
+                      onChange={(e) => setPortSolution(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block text-neutral-300 font-medium">Komponen Diganti (Pisahkan koma)</label>
+                    <input
+                      type="text"
+                      placeholder="Contoh: MOSFET Nikos, IC PWM Controller, Thermal Pad Gelid"
+                      value={portComponents}
+                      onChange={(e) => setPortComponents(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="block text-neutral-300 font-medium">URL Foto / Thumbnail Gambar</label>
+                      <input
+                        type="url"
+                        placeholder="https://..."
+                        value={portThumbnailUrl}
+                        onChange={(e) => setPortThumbnailUrl(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block text-neutral-300 font-medium">Link Instagram Reels / Video Post</label>
+                      <input
+                        type="url"
+                        placeholder="https://instagram.com/reel/..."
+                        value={portInstagramUrl}
+                        onChange={(e) => setPortInstagramUrl(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-3 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => { setIsAddingPortfolio(false); resetPortfolioForm(); }}
+                      className="w-1/2 py-2.5 rounded-xl bg-neutral-800 text-neutral-300 font-semibold"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSavePortfolio}
+                      disabled={!portTitle.trim() || !portDeviceModel.trim()}
+                      className="w-1/2 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black font-bold"
+                    >
+                      {editingPortfolioId ? 'Simpan Perubahan' : 'Simpan Portofolio'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+        </div>
+      )}
+
       {/* Tab 4: Settings & QRIS */}
       {activeTab === 'settings' && (
         <div className="max-w-2xl mx-auto space-y-6">

@@ -20,11 +20,15 @@ import {
   Sparkles,
   Printer,
   ChevronRight,
-  ShieldCheck
+  ShieldCheck,
+  SearchX,
+  FileQuestion,
+  HelpCircle
 } from 'lucide-react';
 import { CompanyInfo, ServiceTicket, TicketStatus } from '../types';
 import { StorageService } from '../services/storage';
 import { initialCompanyInfo } from '../data/initialData';
+import { EmptyState } from './EmptyState';
 
 interface TicketTrackerProps {
   initialSearchQuery?: string;
@@ -77,17 +81,21 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
   const [activeMediaTab, setActiveMediaTab] = useState<'all' | 'before' | 'in_progress' | 'result'>('all');
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
+  const [allTickets, setAllTickets] = useState<ServiceTicket[]>([]);
+
   useEffect(() => {
+    const all = StorageService.getTickets();
+    setAllTickets(all);
     if (initialSearchQuery) {
       handleSearch(initialSearchQuery);
+    } else if (initialTicketId) {
+      handleSearch(initialTicketId);
+    } else if (all.length > 0) {
+      setTicket(all[0]);
     } else {
-      // Default to first active ticket for preview demo
-      const all = StorageService.getTickets();
-      if (all.length > 0) {
-        setTicket(all[0]);
-      }
+      setTicket(null);
     }
-  }, [initialSearchQuery]);
+  }, [initialSearchQuery, initialTicketId]);
 
   const handleSearch = (queryToSearch: string) => {
     const q = (queryToSearch || searchQuery).trim();
@@ -145,7 +153,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
           Lacak Status Pengerjaan & Rincian Biaya
         </h1>
         <p className="text-sm text-slate-400">
-          Masukkan nomor tiket servis (misal: <span className="font-mono text-[#FFC107] font-bold">LTK-202608-8821</span>) atau nomor WhatsApp yang Anda gunakan saat mendaftar.
+          Masukkan nomor tiket servis dari nota Anda atau nomor WhatsApp yang didaftarkan saat penyerahan unit.
         </p>
 
         {/* Search Bar */}
@@ -161,7 +169,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
             <input
               id="tracker-search-input"
               type="text"
-              placeholder="Contoh: LTK-202608-8821 atau 0812..."
+              placeholder="Masukkan Nomor Tiket Servis atau No. WhatsApp (08...)"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-11 pr-4 py-3 rounded-xl bg-[#141414] border border-[#2B2B2B] text-white placeholder-slate-500 text-sm focus:outline-none focus:border-[#FFC107] shadow-inner"
@@ -176,56 +184,74 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
           </button>
         </form>
 
-        {/* Quick Demo Selectors */}
-        <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-slate-400 pt-1">
-          <span>Lihat Contoh Tiket:</span>
-          <button 
-            onClick={() => {
-              setSearchQuery('LTK-202608-8821');
-              handleSearch('LTK-202608-8821');
-            }} 
-            className="px-2.5 py-1 rounded-lg bg-[#141414] border border-[#2B2B2B] text-[#FFC107] font-mono hover:border-[#FFC107]"
-          >
-            LTK-202608-8821 (Sedang Dikerjakan)
-          </button>
-          <button 
-            onClick={() => {
-              setSearchQuery('LTK-202608-8794');
-              handleSearch('LTK-202608-8794');
-            }} 
-            className="px-2.5 py-1 rounded-lg bg-[#141414] border border-[#2B2B2B] text-amber-500 font-mono hover:border-amber-500"
-          >
-            LTK-202608-8794 (Siap Diambil/Lunas)
-          </button>
-          <button 
-            onClick={() => {
-              setSearchQuery('LTK-202608-8750');
-              handleSearch('LTK-202608-8750');
-            }} 
-            className="px-2.5 py-1 rounded-lg bg-[#141414] border border-[#2B2B2B] text-amber-500 font-mono hover:border-amber-500"
-          >
-            LTK-202608-8750 (Selesai PC Rig)
-          </button>
-        </div>
+        {/* Quick Selectors if tickets exist */}
+        {allTickets.length > 0 && (
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-slate-400 pt-1">
+            <span>Pilih Tiket Terdaftar:</span>
+            {allTickets.slice(0, 3).map((t) => (
+              <button
+                key={t.id}
+                onClick={() => {
+                  setSearchQuery(t.id);
+                  handleSearch(t.id);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-[#141414] border border-[#2B2B2B] text-amber-400 font-mono hover:border-amber-400 transition-colors"
+              >
+                {t.id} ({t.deviceBrand || t.deviceModel || 'Unit'})
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Not Found Alert */}
+      {/* Not Found Empty State */}
       {notFound && (
-        <div className="max-w-xl mx-auto p-6 rounded-2xl bg-slate-900 border border-red-900/50 text-center space-y-3">
-          <div className="w-12 h-12 rounded-full bg-red-500/10 text-red-400 flex items-center justify-center mx-auto">
-            <AlertCircle className="w-6 h-6" />
-          </div>
-          <h3 className="font-heading font-bold text-lg text-white">Tiket Tidak Ditemukan</h3>
-          <p className="text-xs text-slate-300">
-            Nomor tiket <strong>"{searchQuery}"</strong> belum terdaftar. Pastikan penulisan nomor tiket benar atau daftarkan servis baru melalui form.
-          </p>
-          <button
-            onClick={onOpenBooking}
-            className="px-4 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs"
-          >
-            Buat Tiket Servis Baru
-          </button>
-        </div>
+        <EmptyState
+          icon={SearchX}
+          badgeText="Tiket Tidak Ditemukan"
+          title={`Nomor "${searchQuery || 'Tiket'}" Belum Terdaftar`}
+          description="Pastikan penulisan nomor tiket sudah sesuai dengan nota Anda, atau gunakan nomor WhatsApp yang didaftarkan saat penyerahan unit ke workshop Lutek."
+          suggestions={allTickets.length > 0 ? allTickets.slice(0, 3).map(t => t.id) : undefined}
+          onSelectSuggestion={(sugg) => {
+            setSearchQuery(sugg);
+            handleSearch(sugg);
+          }}
+          primaryAction={{
+            label: 'Booking Servis Baru',
+            onClick: onOpenBooking || (() => {}),
+            icon: Wrench,
+          }}
+          secondaryAction={{
+            label: 'Hubungi CS via WhatsApp',
+            href: `https://wa.me/${safeCompany.whatsapp}?text=Halo%20LUTECH%20Padang,%20saya%20ingin%20menanyakan%20status%20servis%20saya%20dengan%20nomor/kontak:%20${encodeURIComponent(searchQuery || '')}`,
+            icon: Phone,
+          }}
+        />
+      )}
+
+      {/* When no ticket is selected and not found is false */}
+      {!ticket && !notFound && (
+        <EmptyState
+          icon={FileQuestion}
+          badgeText="Pelacakan Servis Online"
+          title="Masukkan Nomor Tiket Servis Anda"
+          description="Cek status terkini pengerjaan laptop & PC Anda secara transparan lengkap dengan dokumentasi foto/video pengerjaan, rincian biaya komponen, dan nota digital bergaransi."
+          suggestions={allTickets.length > 0 ? allTickets.slice(0, 3).map(t => t.id) : undefined}
+          onSelectSuggestion={(sugg) => {
+            setSearchQuery(sugg);
+            handleSearch(sugg);
+          }}
+          primaryAction={{
+            label: 'Daftar Servis Baru',
+            onClick: onOpenBooking || (() => {}),
+            icon: Wrench,
+          }}
+          secondaryAction={{
+            label: 'Konsultasi WhatsApp',
+            href: `https://wa.me/${safeCompany.whatsapp}?text=Halo%20LUTECH%20Padang,%20saya%20ingin%20konsultasi%20servis%20PC/Laptop`,
+            icon: Phone,
+          }}
+        />
       )}
 
       {/* Ticket Result Details */}

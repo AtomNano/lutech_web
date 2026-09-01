@@ -20,8 +20,8 @@ import {
 } from '../data/initialData';
 
 const STORAGE_KEYS = {
-  TICKETS: 'lutek_tickets_v2',
-  PORTFOLIO: 'lutek_portfolio_v2',
+  TICKETS: 'lutek_tickets_v3',
+  PORTFOLIO: 'lutek_portfolio_v3',
   SERVICES: 'lutek_services_v2',
   COMPANY: 'lutek_company_v2',
   TECHNICIANS: 'lutek_technicians_v2',
@@ -177,6 +177,12 @@ export const StorageService = {
 
     const updatedList = [newTicket, ...tickets];
     saveToStorage(STORAGE_KEYS.TICKETS, updatedList);
+    
+    // Fire and forget sync to Firebase
+    import('./firebaseService').then(mod => {
+      mod.FirebaseService.createTicket(newTicket);
+    }).catch(console.error);
+    
     return newTicket;
   },
 
@@ -214,6 +220,12 @@ export const StorageService = {
 
     tickets[index] = updated;
     saveToStorage(STORAGE_KEYS.TICKETS, tickets);
+    
+    // Fire and forget sync to Firebase
+    import('./firebaseService').then(mod => {
+      mod.FirebaseService.updateTicket(id.toUpperCase(), updates);
+    }).catch(console.error);
+
     return updated;
   },
 
@@ -222,6 +234,12 @@ export const StorageService = {
     const filtered = tickets.filter(t => t.id.toUpperCase() !== id.toUpperCase());
     if (filtered.length === tickets.length) return false;
     saveToStorage(STORAGE_KEYS.TICKETS, filtered);
+    
+    // Fire and forget sync to Firebase
+    import('./firebaseService').then(mod => {
+      mod.FirebaseService.deleteTicket(id.toUpperCase());
+    }).catch(console.error);
+
     return true;
   },
 
@@ -286,6 +304,12 @@ export const StorageService = {
     };
     const updated = [newItem, ...list];
     saveToStorage(STORAGE_KEYS.PORTFOLIO, updated);
+
+    // Fire and forget sync to Firebase
+    import('./firebaseService').then(mod => {
+      mod.FirebaseService.createPortfolio(newItem);
+    }).catch(console.error);
+
     return newItem;
   },
 
@@ -296,6 +320,12 @@ export const StorageService = {
     const updated = { ...list[idx], ...updates };
     list[idx] = updated;
     saveToStorage(STORAGE_KEYS.PORTFOLIO, list);
+
+    // Fire and forget sync to Firebase
+    import('./firebaseService').then(mod => {
+      mod.FirebaseService.updatePortfolio(id, updates);
+    }).catch(console.error);
+
     return updated;
   },
 
@@ -304,6 +334,12 @@ export const StorageService = {
     const filtered = list.filter(p => p.id !== id);
     if (filtered.length === list.length) return false;
     saveToStorage(STORAGE_KEYS.PORTFOLIO, filtered);
+
+    // Fire and forget sync to Firebase
+    import('./firebaseService').then(mod => {
+      mod.FirebaseService.deletePortfolio(id);
+    }).catch(console.error);
+
     return true;
   },
 

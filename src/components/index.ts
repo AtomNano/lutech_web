@@ -8,5 +8,6 @@ export { AiConsultant } from './AiConsultant';
 export { QrisPaymentModal } from './QrisPaymentModal';
 export { InvoicePrintModal } from './InvoicePrintModal';
 export { AdminDashboard } from './AdminDashboard';
+export { EmptyState } from './EmptyState';
 export { Footer } from './Footer';
 export { LutechLogo } from './LutechLogo';

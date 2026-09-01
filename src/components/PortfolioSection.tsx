@@ -12,10 +12,14 @@ import {
   Cpu, 
   Server, 
   Filter,
-  X
+  X,
+  RotateCcw,
+  Film,
+  Wrench
 } from 'lucide-react';
 import { PortfolioItem } from '../types';
 import { StorageService } from '../services/storage';
+import { EmptyState } from './EmptyState';
 
 interface PortfolioSectionProps {
   portfolios: PortfolioItem[];
@@ -106,115 +110,136 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
         ))}
       </div>
 
-      {/* Video & Portfolio Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredItems.map((item) => {
-          const isLiked = likedIds[item.id];
-          return (
-            <div
-              key={item.id}
-              onClick={() => setActiveVideoItem(item)}
-              className="group rounded-2xl bg-slate-900 border border-slate-800 hover:border-amber-500/50 shadow-xl overflow-hidden cursor-pointer transition-all duration-300 flex flex-col justify-between hover:-translate-y-1"
-            >
-              {/* Media Thumbnail Container */}
-              <div className="relative aspect-video bg-slate-950 overflow-hidden">
-                <img
-                  src={item.thumbnailUrl}
-                  alt={item.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
+      {/* Video & Portfolio Grid or Empty State */}
+      {filteredItems.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredItems.map((item) => {
+            const isLiked = likedIds[item.id];
+            return (
+              <div
+                key={item.id}
+                onClick={() => setActiveVideoItem(item)}
+                className="group rounded-2xl bg-slate-900 border border-slate-800 hover:border-amber-500/50 shadow-xl overflow-hidden cursor-pointer transition-all duration-300 flex flex-col justify-between hover:-translate-y-1"
+              >
+                {/* Media Thumbnail Container */}
+                <div className="relative aspect-video bg-slate-950 overflow-hidden">
+                  <img
+                    src={item.thumbnailUrl}
+                    alt={item.title}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
 
-                {/* Badge Category */}
-                <div className="absolute top-3 left-3 flex items-center gap-2">
-                  <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-slate-950/80 backdrop-blur-md text-amber-500 border border-amber-500/30">
-                    {item.category}
-                  </span>
-                  {item.featured && (
-                    <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-amber-500/90 text-slate-950 flex items-center gap-1">
-                      <Sparkles className="w-3 h-3" />
-                      Featured
+                  {/* Badge Category */}
+                  <div className="absolute top-3 left-3 flex items-center gap-2">
+                    <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-slate-950/80 backdrop-blur-md text-amber-500 border border-amber-500/30">
+                      {item.category}
                     </span>
+                    {item.featured && (
+                      <span className="px-2 py-1 rounded-md text-[10px] font-bold bg-amber-500/90 text-slate-950 flex items-center gap-1">
+                        <Sparkles className="w-3 h-3" />
+                        Featured
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Video Play Trigger Center */}
+                  {item.mediaType === 'video' ? (
+                    <div className="absolute inset-0 flex items-center justify-center bg-slate-950/20 group-hover:bg-slate-950/40 transition-colors">
+                      <div className="w-12 h-12 rounded-full bg-amber-500/90 text-slate-950 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                        <Play className="w-5 h-5 fill-slate-950 ml-0.5" />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="absolute top-3 right-3 px-2 py-1 rounded bg-slate-900/80 backdrop-blur-md text-slate-300 text-[10px] font-medium">
+                      Foto Kasus
+                    </div>
                   )}
+
+                  {/* Bottom stats overlay on image */}
+                  <div className="absolute bottom-2 right-2 flex items-center gap-2 text-[11px] bg-slate-950/80 backdrop-blur-md px-2.5 py-1 rounded-md text-slate-300">
+                    {item.duration && (
+                      <span className="font-mono text-amber-500">{item.duration}</span>
+                    )}
+                    <span className="flex items-center gap-1">
+                      <Eye className="w-3 h-3 text-slate-400" />
+                      {item.viewsCount.toLocaleString('id-ID')}
+                    </span>
+                  </div>
                 </div>
 
-                {/* Video Play Trigger Center */}
-                {item.mediaType === 'video' ? (
-                  <div className="absolute inset-0 flex items-center justify-center bg-slate-950/20 group-hover:bg-slate-950/40 transition-colors">
-                    <div className="w-12 h-12 rounded-full bg-amber-500/90 text-slate-950 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
-                      <Play className="w-5 h-5 fill-slate-950 ml-0.5" />
+                {/* Content Body */}
+                <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span className="text-amber-500 font-semibold">{item.deviceModel}</span>
+                      <span>{item.date}</span>
+                    </div>
+
+                    <h3 className="font-heading font-bold text-base text-white group-hover:text-amber-400 transition-colors line-clamp-2">
+                      {item.title}
+                    </h3>
+
+                    {/* Problem & Solution Accordion-like brief */}
+                    <div className="space-y-1.5 text-xs text-slate-300 pt-1">
+                      <p className="line-clamp-2">
+                        <strong className="text-neutral-400">Kendala:</strong> {item.problem}
+                      </p>
+                      <p className="line-clamp-2">
+                        <strong className="text-amber-500">Solusi:</strong> {item.solution}
+                      </p>
                     </div>
                   </div>
-                ) : (
-                  <div className="absolute top-3 right-3 px-2 py-1 rounded bg-slate-900/80 backdrop-blur-md text-slate-300 text-[10px] font-medium">
-                    Foto Kasus
-                  </div>
-                )}
 
-                {/* Bottom stats overlay on image */}
-                <div className="absolute bottom-2 right-2 flex items-center gap-2 text-[11px] bg-slate-950/80 backdrop-blur-md px-2.5 py-1 rounded-md text-slate-300">
-                  {item.duration && (
-                    <span className="font-mono text-amber-500">{item.duration}</span>
-                  )}
-                  <span className="flex items-center gap-1">
-                    <Eye className="w-3 h-3 text-slate-400" />
-                    {item.viewsCount.toLocaleString('id-ID')}
-                  </span>
+                  {/* Tags & Action Bar */}
+                  <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between">
+                    <div className="flex flex-wrap gap-1">
+                      {item.tags.slice(0, 2).map((tag, idx) => (
+                        <span key={idx} className="text-[10px] text-slate-400 bg-slate-950 px-1.5 py-0.5 rounded border border-slate-800">
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={(e) => handleLike(item.id, e)}
+                        className={`flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg border transition-colors ${
+                          isLiked 
+                            ? 'bg-neutral-800 border-neutral-700 text-neutral-300' 
+                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-neutral-400'
+                        }`}
+                      >
+                        <Heart className={`w-3.5 h-3.5 ${isLiked ? 'fill-amber-500 text-amber-500' : ''}`} />
+                        <span>{(item.likesCount + (isLiked ? 1 : 0)).toLocaleString('id-ID')}</span>
+                      </button>
+                    </div>
+                  </div>
+
                 </div>
               </div>
-
-              {/* Content Body */}
-              <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-[11px] text-slate-400">
-                    <span className="text-amber-500 font-semibold">{item.deviceModel}</span>
-                    <span>{item.date}</span>
-                  </div>
-
-                  <h3 className="font-heading font-bold text-base text-white group-hover:text-amber-400 transition-colors line-clamp-2">
-                    {item.title}
-                  </h3>
-
-                  {/* Problem & Solution Accordion-like brief */}
-                  <div className="space-y-1.5 text-xs text-slate-300 pt-1">
-                    <p className="line-clamp-2">
-                      <strong className="text-neutral-400">Kendala:</strong> {item.problem}
-                    </p>
-                    <p className="line-clamp-2">
-                      <strong className="text-amber-500">Solusi:</strong> {item.solution}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Tags & Action Bar */}
-                <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between">
-                  <div className="flex flex-wrap gap-1">
-                    {item.tags.slice(0, 2).map((tag, idx) => (
-                      <span key={idx} className="text-[10px] text-slate-400 bg-slate-950 px-1.5 py-0.5 rounded border border-slate-800">
-                        #{tag}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={(e) => handleLike(item.id, e)}
-                      className={`flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg border transition-colors ${
-                        isLiked 
-                          ? 'bg-neutral-800 border-neutral-700 text-neutral-300' 
-                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-neutral-400'
-                      }`}
-                    >
-                      <Heart className={`w-3.5 h-3.5 ${isLiked ? 'fill-amber-500 text-amber-500' : ''}`} />
-                      <span>{(item.likesCount + (isLiked ? 1 : 0)).toLocaleString('id-ID')}</span>
-                    </button>
-                  </div>
-                </div>
-
-              </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      ) : (
+        <EmptyState
+          icon={Film}
+          badgeText="Galeri Dokumentasi"
+          title={`Belum Ada Portofolio di Kategori "${selectedCategory}"`}
+          description="Dokumentasi kasus servis untuk kategori ini sedang disiapkan oleh tim teknisi. Silakan telusuri kategori lainnya atau hubungi kami untuk konsultasi unit Anda."
+          primaryAction={{
+            label: 'Lihat Semua Portofolio',
+            onClick: () => setSelectedCategory('Semua'),
+            icon: RotateCcw,
+          }}
+          secondaryAction={
+            onOpenBookingWithDetails ? {
+              label: 'Konsultasi Kasus Serupa',
+              onClick: () => onOpenBookingWithDetails(`Konsultasi servis kategori: ${selectedCategory}`),
+              icon: Wrench,
+            } : undefined
+          }
+        />
+      )}
 
       {/* Video / Detail Modal */}
       {activeVideoItem && (

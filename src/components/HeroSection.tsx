@@ -15,12 +15,14 @@ import {
   Award,
   Users
 } from 'lucide-react';
-import { CompanyInfo } from '../types';
+import { CompanyInfo, PortfolioItem, ServiceTicket } from '../types';
 import { initialCompanyInfo } from '../data/initialData';
 import { LutechLogo } from './LutechLogo';
 
 interface HeroSectionProps {
   companyInfo?: CompanyInfo;
+  portfolios?: PortfolioItem[];
+  tickets?: ServiceTicket[];
   onOpenBooking?: () => void;
   onNavigateToBooking?: () => void;
   onSearchTicket?: (query: string) => void;
@@ -32,6 +34,8 @@ interface HeroSectionProps {
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
   companyInfo = initialCompanyInfo,
+  portfolios = [],
+  tickets = [],
   onOpenBooking,
   onNavigateToBooking,
   onSearchTicket,
@@ -51,6 +55,22 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     e.preventDefault();
     if (ticketInput.trim()) {
       handleSearch(ticketInput.trim());
+    }
+  };
+
+  const latestPortfolio = portfolios.length > 0 ? portfolios[0] : null;
+  const activeTicket = tickets.find(t => t.status === 'in_progress' || t.status === 'diagnosing' || t.status === 'waiting_part') || (tickets.length > 0 ? tickets[0] : null);
+
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case 'received': return '📥 Diterima';
+      case 'diagnosing': return '🔍 Pengecekan / Diagnosa';
+      case 'in_progress': return '⚙️ Sedang Dikerjakan';
+      case 'waiting_part': return '⏳ Menunggu Sparepart';
+      case 'testing': return '🧪 Quality Control & Testing';
+      case 'ready': return '📦 Siap Diambil';
+      case 'completed': return '✅ Selesai & Bergaransi';
+      default: return '⚙️ Diproses';
     }
   };
 
@@ -103,7 +123,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   <input
                     id="hero-ticket-search-input"
                     type="text"
-                    placeholder="Lacak tiket servis Anda (contoh: LTK-202608-8821 atau No. HP)..."
+                    placeholder="Lacak nomor tiket atau No. WhatsApp Anda..."
                     value={ticketInput}
                     onChange={(e) => setTicketInput(e.target.value)}
                     className="w-full bg-transparent border-none text-white placeholder-slate-400 text-sm focus:outline-none py-2 font-medium"
@@ -118,11 +138,25 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   <span>Cek Status</span>
                 </button>
               </form>
-              <div className="flex items-center justify-center lg:justify-start gap-4 mt-2 text-[11px] text-slate-400">
-                <span>Contoh Tiket Demo: <button type="button" onClick={() => handleSearch('LTK-202608-8821')} className="text-[#FFC107] underline hover:text-white font-mono">LTK-202608-8821</button></span>
-                <span>•</span>
-                <span><button type="button" onClick={() => handleSearch('LTK-202608-8794')} className="text-[#FFC107] underline hover:text-white font-mono">LTK-202608-8794</button></span>
-              </div>
+              {tickets.length > 0 ? (
+                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 mt-2 text-[11px] text-slate-400">
+                  <span>Tiket Terdaftar:</span>
+                  {tickets.slice(0, 2).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => handleSearch(t.id)}
+                      className="text-[#FFC107] underline hover:text-white font-mono"
+                    >
+                      {t.id}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[11px] text-slate-400 mt-2 text-center lg:text-left">
+                  Status pengerjaan unit & dokumentasi foto/video dapat dicek transparan kapan saja.
+                </p>
+              )}
             </div>
 
             {/* Action Buttons */}
@@ -179,29 +213,29 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 </div>
               </div>
 
-              {/* Instagram Reel Spotlight Mock */}
+              {/* Instagram Reel Spotlight / Workshop Highlight */}
               <div 
                 onClick={handlePortfolio}
                 className="relative rounded-xl overflow-hidden group cursor-pointer border border-[#2B2B2B] aspect-video bg-[#0D0D0D]"
               >
                 <img 
-                  src="https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?q=80&w=800&auto=format&fit=crop" 
-                  alt="Servis Motherboard LUTECH Padang"
+                  src={latestPortfolio?.thumbnailUrl || "https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?q=80&w=800&auto=format&fit=crop"} 
+                  alt={latestPortfolio?.title || "Workshop LUTECH Padang"}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0D0D0D] via-[#0D0D0D]/50 to-transparent flex flex-col justify-end p-4">
                   <div className="flex items-center gap-2 mb-1.5">
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-800 border border-neutral-700 text-neutral-200 flex items-center gap-1">
                       <Instagram className="w-3 h-3 text-neutral-400" />
-                      REELS TERBARU
+                      {latestPortfolio ? 'REELS TERBARU' : 'INSTAGRAM RESMI'}
                     </span>
                     <span className="text-[11px] text-neutral-300 font-semibold">{safeCompany.instagramHandle}</span>
                   </div>
                   <h4 className="text-sm font-bold text-white group-hover:text-[#FFC107] transition-colors line-clamp-1">
-                    Restorasi Asus TUF Mati Total Kena Air Es ⚡
+                    {latestPortfolio ? latestPortfolio.title : `Workshop Servis & Upgrade Terpercaya`}
                   </h4>
                   <p className="text-xs text-slate-300 line-clamp-1">
-                    Diagnosa jalur short IC & hemat jutaan rupiah dibanding ganti board!
+                    {latestPortfolio ? latestPortfolio.solution : `Transparansi video pengerjaan reparasi motherboard, ganti LCD, & rakit PC di Padang.`}
                   </p>
                 </div>
                 <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-[#0D0D0D]/80 border border-[#FFC107]/40 backdrop-blur-md flex items-center justify-center text-[#FFC107] group-hover:bg-[#FFC107] group-hover:text-black transition-colors">
@@ -210,24 +244,46 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               </div>
 
               {/* Live Tracking Showcase Pill */}
-              <div className="p-3.5 rounded-xl bg-[#1A1A1A] border border-[#2B2B2B] space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-400 font-mono font-semibold">Tiket: LTK-202608-8821</span>
-                  <span className="px-2 py-0.5 rounded-full bg-[#FFC107]/10 text-[#FFC107] border border-[#FFC107]/30 font-bold text-[11px]">
-                    ⚙️ Sedang Dikerjakan
-                  </span>
-                </div>
-                <div className="space-y-1">
-                  <div className="flex justify-between text-xs text-slate-200">
-                    <span>Asus ROG Strix - Ganti IC Power 19V</span>
-                    <span className="font-bold text-[#FFC107]">Progres 75%</span>
+              {activeTicket ? (
+                <div 
+                  onClick={() => handleSearch(activeTicket.id)}
+                  className="p-3.5 rounded-xl bg-[#1A1A1A] border border-[#2B2B2B] hover:border-amber-500/40 cursor-pointer space-y-2 transition-colors"
+                >
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-400 font-mono font-semibold">Tiket: {activeTicket.id}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#FFC107]/10 text-[#FFC107] border border-[#FFC107]/30 font-bold text-[11px]">
+                      {getStatusLabel(activeTicket.status)}
+                    </span>
                   </div>
-                  {/* Progress bar in Gold */}
-                  <div className="w-full h-1.5 bg-[#2B2B2B] rounded-full overflow-hidden">
-                    <div className="h-full bg-gradient-to-r from-[#FFC107] to-amber-500 w-3/4 rounded-full" />
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-xs text-slate-200">
+                      <span className="truncate max-w-[200px]">{activeTicket.deviceBrand || activeTicket.deviceModel} - {activeTicket.serviceCategory}</span>
+                      <span className="font-bold text-[#FFC107]">Lihat Detail →</span>
+                    </div>
+                    <div className="w-full h-1.5 bg-[#2B2B2B] rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-gradient-to-r from-[#FFC107] to-amber-500 rounded-full" 
+                        style={{ width: activeTicket.status === 'completed' ? '100%' : activeTicket.status === 'ready' ? '90%' : activeTicket.status === 'in_progress' ? '65%' : '35%' }}
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
+              ) : (
+                <div className="p-3.5 rounded-xl bg-[#1A1A1A] border border-[#2B2B2B] space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-300 font-semibold flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-[#FFC107]" />
+                      <span>Pelacakan Transparan & Bergaransi</span>
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-300 border border-neutral-700 font-medium text-[10px]">
+                      Real-time
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    Setiap unit servis didaftarkan ke sistem dengan nomor tiket unik & dokumentasi foto/video teknisi.
+                  </p>
+                </div>
+              )}
 
               {/* Stats Row */}
               <div className="grid grid-cols-3 gap-2 pt-1 text-center">

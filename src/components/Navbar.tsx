@@ -61,7 +61,15 @@ export const Navbar: React.FC<NavbarProps> = ({
   const safeCompany = companyInfo || initialCompanyInfo;
 
   // Public customer navigation items (strictly no internal dashboard)
-  const navItems = [
+  interface NavItem {
+    id: string;
+    label: string;
+    icon: any;
+    badge?: string;
+    highlight?: boolean;
+  }
+
+  const navItems: NavItem[] = [
     { id: 'home', label: 'Beranda', icon: ShieldCheck },
     { id: 'services', label: 'Layanan & Harga', icon: Wrench },
     { id: 'portfolio', label: 'Video & Reels', icon: Instagram, badge: 'Instagram' },

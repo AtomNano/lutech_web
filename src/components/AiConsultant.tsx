@@ -95,9 +95,9 @@ export const AiConsultant: React.FC<AiConsultantProps> = ({
       console.error('Error fetching AI consultation:', err);
       // Fallback
       setResult({
-        analysis: 'Berdasarkan gejala yang dipilih, terdapat indikasi permasalahan pada jalur supply daya atau manajemen termal perangkat. Disarankan segera diperiksa oleh teknisi Lutek Padang agar kerusakan tidak merembet ke chipset.',
+        analysis: 'Berdasarkan gejala yang dipilih, terdapat indikasi permasalahan pada jalur supply daya atau manajemen termal perangkat. Disarankan segera diperiksa oleh teknisi LUTECH Padang agar kerusakan tidak merembet ke chipset.',
         estimatedCostRange: 'Rp 85.000 - Rp 250.000',
-        recommendedAction: 'Bawa ke workshop Lutek Padang di Gunung Pangilun untuk cek multimeter & thermal imager gratis.',
+        recommendedAction: 'Bawa ke workshop LUTECH Padang di Jl. Jayapura No. F19 (Ulak Karang Selatan, Padang Utara) untuk pengecekan awal & konsultasi teknisi.',
         urgency: 'Medium',
         precautions: [
           'Jangan gunakan adaptor non-original bila output voltase tidak sesuai',

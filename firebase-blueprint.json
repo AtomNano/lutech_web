@@ -1,0 +1,61 @@
+{
+  "entities": {
+    "tickets": {
+      "title": "Service Tickets",
+      "description": "Customer service tickets for tracking device repairs",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "deviceType": { "type": "string" },
+        "brandModel": { "type": "string" },
+        "problemDescription": { "type": "string" },
+        "status": { "type": "string" },
+        "cost": { "type": "number" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "customerName", "deviceType", "status", "createdAt"]
+    },
+    "config": {
+      "title": "Application Configuration",
+      "description": "Workshop contact details, location, and metadata",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "whatsapp": { "type": "string" },
+        "address": { "type": "string" }
+      }
+    },
+    "portfolios": {
+      "title": "Portfolio Items",
+      "description": "Portfolio work showcase and Instagram reels",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "mediaType": { "type": "string" }
+      }
+    },
+    "services": {
+      "title": "Service Packages",
+      "description": "Repair pricing packages and services catalog",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "price": { "type": "number" }
+      }
+    },
+    "technicians": {
+      "title": "Technicians",
+      "description": "Workshop technician profiles and assignments",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "specialty": { "type": "string" }
+      }
+    }
+  }
+}
