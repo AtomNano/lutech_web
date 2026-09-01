@@ -1,0 +1,459 @@
+import { 
+  CompanyInfo, 
+  PortfolioItem, 
+  RepairItem, 
+  ServicePackage, 
+  ServiceTicket, 
+  StaffUser,
+  Technician, 
+  TicketMedia, 
+  TicketStatus 
+} from '../types';
+import { 
+  initialCompanyInfo, 
+  initialPortfolioItems, 
+  initialServicePackages, 
+  initialServiceTickets, 
+  initialStaffUsers,
+  initialTechnicians,
+  initialTrafficStats 
+} from '../data/initialData';
+
+const STORAGE_KEYS = {
+  TICKETS: 'lutek_tickets_v2',
+  PORTFOLIO: 'lutek_portfolio_v2',
+  SERVICES: 'lutek_services_v2',
+  COMPANY: 'lutek_company_v2',
+  TECHNICIANS: 'lutek_technicians_v2',
+  VISITS: 'lutek_visits_v2',
+  STAFF_USERS: 'lutek_staff_users_v1',
+  AUTH_SESSION: 'lutek_auth_session_v1',
+  LOGIN_ATTEMPTS: 'lutek_login_attempts_v1',
+};
+
+// Helper for LocalStorage
+function getFromStorage<T>(key: string, fallback: T): T {
+  try {
+    const item = localStorage.getItem(key);
+    if (!item) return fallback;
+    return JSON.parse(item);
+  } catch (e) {
+    console.error(`Error reading ${key} from localStorage`, e);
+    return fallback;
+  }
+}
+
+function saveToStorage<T>(key: string, value: T): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (e) {
+    console.error(`Error saving ${key} to localStorage`, e);
+  }
+}
+
+export const StorageService = {
+  // Company Info
+  getCompanyInfo(): CompanyInfo {
+    const info = getFromStorage(STORAGE_KEYS.COMPANY, initialCompanyInfo);
+    return {
+      ...initialCompanyInfo,
+      ...(info || {}),
+      whatsapp: info?.whatsapp || initialCompanyInfo.whatsapp || '6282284907711',
+      whatsappNumber: info?.whatsappNumber || info?.whatsapp || initialCompanyInfo.whatsapp || '0822-8490-7711',
+      phone: info?.phone || initialCompanyInfo.phone || '0822-8490-7711',
+      instagramHandle: info?.instagramHandle || initialCompanyInfo.instagramHandle || '@lutekpadang',
+      instagram: info?.instagram || initialCompanyInfo.instagram || 'https://instagram.com/lutekpadang',
+      address: info?.address || initialCompanyInfo.address,
+      city: info?.city || initialCompanyInfo.city,
+      bankAccount: info?.bankAccount || initialCompanyInfo.bankAccount,
+    };
+  },
+  
+  saveCompanyInfo(info: CompanyInfo): void {
+    saveToStorage(STORAGE_KEYS.COMPANY, info);
+  },
+
+  // Service Tickets
+  getTickets(): ServiceTicket[] {
+    const tickets = getFromStorage<ServiceTicket[]>(STORAGE_KEYS.TICKETS, initialServiceTickets);
+    // Normalize properties for backwards compatibility
+    return tickets.map(t => ({
+      ...t,
+      deviceModel: t.deviceModel || t.deviceBrand,
+      assignedTechnician: t.assignedTechnician || t.technicianName || 'Tim Teknisi Lutek',
+      technicianName: t.technicianName || t.assignedTechnician || 'Tim Teknisi Lutek',
+      issueDescription: t.issueDescription || t.problemDescription || '',
+      problemDescription: t.problemDescription || t.issueDescription || '',
+      diagnosis: t.diagnosis || t.diagnosedProblem || '',
+      diagnosedProblem: t.diagnosedProblem || t.diagnosis || '',
+      sparepartCost: t.sparepartCost !== undefined ? t.sparepartCost : (t.partsFee || 0),
+      serviceFee: t.serviceFee !== undefined ? t.serviceFee : (t.laborFee || 0),
+      category: t.category || (t.deviceType === 'pc' ? 'pc_desktop' : t.deviceType === 'custom_pc' ? 'pc_assembly' : 'laptop'),
+      progressLog: t.progressLog || [
+        {
+          id: 'log-1',
+          timestamp: t.createdAt,
+          status: 'pending',
+          title: 'Unit Diterima Workshop',
+          description: 'Perangkat masuk antrean inspeksi fisik & kelengkapan.',
+          technicianName: 'Admin Lutek'
+        }
+      ]
+    }));
+  },
+
+  getTicketById(id: string): ServiceTicket | undefined {
+    const tickets = this.getTickets();
+    const cleanId = id.trim().toUpperCase();
+    return tickets.find(t => t.id.toUpperCase() === cleanId);
+  },
+
+  searchTickets(query: string): ServiceTicket[] {
+    const tickets = this.getTickets();
+    const clean = query.trim().toLowerCase();
+    if (!clean) return [];
+    
+    return tickets.filter(t => 
+      t.id.toLowerCase().includes(clean) ||
+      t.customerPhone.replace(/\D/g, '').includes(clean.replace(/\D/g, '')) ||
+      t.customerName.toLowerCase().includes(clean) ||
+      t.deviceBrand.toLowerCase().includes(clean)
+    );
+  },
+
+  createTicket(data: Partial<ServiceTicket>): ServiceTicket {
+    const tickets = this.getTickets();
+    const now = new Date();
+    const dateStr = now.toISOString().slice(0, 7).replace('-', '');
+    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+    const newId = `LTK-${dateStr}-${randomSuffix}`;
+    
+    const newTicket: ServiceTicket = {
+      id: newId,
+      customerName: data.customerName || 'Pelanggan Lutek',
+      customerPhone: data.customerPhone || '',
+      customerAddress: data.customerAddress || 'Kota Padang',
+      city: data.city || 'Padang',
+      deviceType: data.deviceType || 'laptop',
+      deviceBrand: data.deviceBrand || 'Laptop',
+      deviceModel: data.deviceModel || data.deviceBrand || 'Laptop',
+      deviceSerial: data.deviceSerial || '-',
+      serviceCategory: data.serviceCategory || 'mati_total',
+      category: data.category || 'laptop',
+      problemDescription: data.problemDescription || data.issueDescription || '',
+      issueDescription: data.issueDescription || data.problemDescription || '',
+      symptoms: data.symptoms || [],
+      deliveryType: data.deliveryType || 'dropoff',
+      status: data.status || 'pending',
+      technicianName: data.technicianName || data.assignedTechnician || 'Tim Teknisi Lutek',
+      assignedTechnician: data.assignedTechnician || data.technicianName || 'Tim Teknisi Lutek',
+      diagnosedProblem: data.diagnosedProblem || '',
+      diagnosis: data.diagnosis || '',
+      solutionProvided: data.solutionProvided || '',
+      repairItems: data.repairItems || [],
+      laborFee: data.laborFee || 0,
+      partsFee: data.partsFee || 0,
+      sparepartCost: data.sparepartCost || 0,
+      serviceFee: data.serviceFee || 0,
+      discount: data.discount || 0,
+      totalFee: data.totalFee || 0,
+      paidAmount: data.paidAmount || 0,
+      warranty: data.warranty || '30 Hari Garansi Lutek',
+      paymentStatus: data.paymentStatus || 'unpaid',
+      media: data.media || [],
+      progressLog: data.progressLog || [
+        {
+          id: `log-${Date.now()}`,
+          timestamp: new Date().toISOString().replace('T', ' ').slice(0, 16),
+          status: 'pending',
+          title: 'Pendaftaran Tiket Servis',
+          description: 'Tiket berhasil dibuat melalui form online Lutek Padang. Menunggu kedatangan unit / penjemputan teknisi.',
+          technicianName: 'Sistem Lutek'
+        }
+      ],
+      createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+      updatedAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+    };
+
+    const updatedList = [newTicket, ...tickets];
+    saveToStorage(STORAGE_KEYS.TICKETS, updatedList);
+    return newTicket;
+  },
+
+  updateTicket(id: string, updates: Partial<ServiceTicket>): ServiceTicket | null {
+    const tickets = this.getTickets();
+    const index = tickets.findIndex(t => t.id.toUpperCase() === id.toUpperCase());
+    if (index === -1) return null;
+
+    const existing = tickets[index];
+    const updated: ServiceTicket = {
+      ...existing,
+      ...updates,
+      updatedAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+    };
+
+    if (updates.assignedTechnician) {
+      updated.technicianName = updates.assignedTechnician;
+    }
+    if (updates.diagnosis) {
+      updated.diagnosedProblem = updates.diagnosis;
+    }
+    if (updates.sparepartCost !== undefined || updates.serviceFee !== undefined) {
+      const parts = updates.sparepartCost !== undefined ? updates.sparepartCost : (existing.sparepartCost || 0);
+      const fee = updates.serviceFee !== undefined ? updates.serviceFee : (existing.serviceFee || 0);
+      updated.partsFee = parts;
+      updated.laborFee = fee;
+      updated.totalFee = parts + fee;
+    }
+
+    // Auto mark as completed timestamp
+    if (updates.status === 'completed' && !existing.completedAt) {
+      updated.completedAt = new Date().toISOString().replace('T', ' ').slice(0, 16);
+      updated.completedDate = new Date().toISOString().replace('T', ' ').slice(0, 10);
+    }
+
+    tickets[index] = updated;
+    saveToStorage(STORAGE_KEYS.TICKETS, tickets);
+    return updated;
+  },
+
+  deleteTicket(id: string): boolean {
+    const tickets = this.getTickets();
+    const filtered = tickets.filter(t => t.id.toUpperCase() !== id.toUpperCase());
+    if (filtered.length === tickets.length) return false;
+    saveToStorage(STORAGE_KEYS.TICKETS, filtered);
+    return true;
+  },
+
+  // Traffic & Visitors
+  recordVisitor(): { totalVisitors: number; todayVisitors: number } {
+    const visits = getFromStorage(STORAGE_KEYS.VISITS, initialTrafficStats);
+    visits.totalVisitors = (visits.totalVisitors || 8420) + 1;
+    visits.todayVisitors = (visits.todayVisitors || 142) + 1;
+
+    saveToStorage(STORAGE_KEYS.VISITS, visits);
+    return {
+      totalVisitors: visits.totalVisitors,
+      todayVisitors: visits.todayVisitors
+    };
+  },
+
+  getFinancialReport() {
+    const tickets = this.getTickets();
+    const visits = getFromStorage(STORAGE_KEYS.VISITS, initialTrafficStats);
+    
+    const totalTickets = tickets.length;
+    const activeTickets = tickets.filter(t => t.status !== 'completed' && t.status !== 'cancelled').length;
+    const completedTickets = tickets.filter(t => t.status === 'completed').length;
+
+    // Total revenue from paid tickets and partial DP
+    const totalRevenue = tickets.reduce((sum, t) => sum + (t.paidAmount || (t.paymentStatus === 'paid' ? t.totalFee : 0)), 0);
+
+    // Total base expense for spareparts purchased
+    const partsBaseExpense = tickets.reduce((sum, t) => {
+      const itemsCost = t.repairItems?.filter(i => i.category === 'sparepart').reduce((itemSum, item) => itemSum + (item.partBaseCost || (item.cost * 0.65)), 0) || 0;
+      return sum + itemsCost;
+    }, 0);
+
+    // Net profit = totalRevenue - partsBaseExpense
+    const netProfit = Math.max(0, totalRevenue - partsBaseExpense);
+
+    return {
+      totalVisitors: visits.totalVisitors,
+      todayVisitors: visits.todayVisitors,
+      totalTickets,
+      activeTickets,
+      completedTickets,
+      totalRevenue,
+      partsBaseExpense,
+      netProfit
+    };
+  },
+
+  // Portfolio
+  getPortfolios(): PortfolioItem[] {
+    return getFromStorage(STORAGE_KEYS.PORTFOLIO, initialPortfolioItems);
+  },
+
+  addPortfolio(item: Omit<PortfolioItem, 'id' | 'viewsCount' | 'likesCount' | 'date'>): PortfolioItem {
+    const list = this.getPortfolios();
+    const newItem: PortfolioItem = {
+      ...item,
+      id: `port-${Date.now()}`,
+      viewsCount: 1,
+      likesCount: 0,
+      date: new Date().toISOString().slice(0, 10),
+    };
+    const updated = [newItem, ...list];
+    saveToStorage(STORAGE_KEYS.PORTFOLIO, updated);
+    return newItem;
+  },
+
+  updatePortfolio(id: string, updates: Partial<PortfolioItem>): PortfolioItem | null {
+    const list = this.getPortfolios();
+    const idx = list.findIndex(p => p.id === id);
+    if (idx === -1) return null;
+    const updated = { ...list[idx], ...updates };
+    list[idx] = updated;
+    saveToStorage(STORAGE_KEYS.PORTFOLIO, list);
+    return updated;
+  },
+
+  deletePortfolio(id: string): boolean {
+    const list = this.getPortfolios();
+    const filtered = list.filter(p => p.id !== id);
+    if (filtered.length === list.length) return false;
+    saveToStorage(STORAGE_KEYS.PORTFOLIO, filtered);
+    return true;
+  },
+
+  likePortfolio(id: string): number {
+    const list = this.getPortfolios();
+    const idx = list.findIndex(p => p.id === id);
+    if (idx === -1) return 0;
+    list[idx].likesCount = (list[idx].likesCount || 0) + 1;
+    saveToStorage(STORAGE_KEYS.PORTFOLIO, list);
+    return list[idx].likesCount;
+  },
+
+  // Technicians
+  getTechnicians(): Technician[] {
+    const techs = getFromStorage<Technician[]>(STORAGE_KEYS.TECHNICIANS, initialTechnicians);
+    return techs.map(t => ({
+      ...t,
+      specialization: t.specialization || t.specialty || ['Hardware & Troubleshooting'],
+      activeTasksCount: t.activeTasksCount !== undefined ? t.activeTasksCount : (t.activeTicketsCount || 0),
+      completedTasksCount: t.completedTasksCount || 15
+    }));
+  },
+
+  addTechnician(tech: Omit<Technician, 'id'>): Technician {
+    const techs = this.getTechnicians();
+    const newTech: Technician = {
+      ...tech,
+      id: `tech-${Date.now()}`
+    };
+    const updated = [...techs, newTech];
+    saveToStorage(STORAGE_KEYS.TECHNICIANS, updated);
+    return newTech;
+  },
+
+  deleteTechnician(id: string): boolean {
+    const techs = this.getTechnicians();
+    const filtered = techs.filter(t => t.id !== id);
+    if (filtered.length === techs.length) return false;
+    saveToStorage(STORAGE_KEYS.TECHNICIANS, filtered);
+    return true;
+  },
+
+  // Services
+  getServices(): ServicePackage[] {
+    return getFromStorage(STORAGE_KEYS.SERVICES, initialServicePackages);
+  },
+
+  // Staff & RBAC Authentication
+  getStaffUsers(): StaffUser[] {
+    return getFromStorage<StaffUser[]>(STORAGE_KEYS.STAFF_USERS, initialStaffUsers);
+  },
+
+  getStaffUserById(id: string): StaffUser | undefined {
+    return this.getStaffUsers().find(u => u.id === id);
+  },
+
+  getStaffUserByUsernameOrEmail(identifier: string): StaffUser | undefined {
+    const clean = identifier.trim().toLowerCase();
+    return this.getStaffUsers().find(
+      u => u.username.toLowerCase() === clean || u.email.toLowerCase() === clean
+    );
+  },
+
+  // Login Rate Limiting & Lockout
+  getLoginAttempts(): { count: number; lockedUntil: number | null } {
+    return getFromStorage(STORAGE_KEYS.LOGIN_ATTEMPTS, { count: 0, lockedUntil: null });
+  },
+
+  recordFailedLoginAttempt(): { count: number; lockedUntil: number | null; isLocked: boolean } {
+    const current = this.getLoginAttempts();
+    const newCount = current.count + 1;
+    let lockedUntil = current.lockedUntil;
+    
+    // Lock for 60 seconds after 5 failed attempts
+    if (newCount >= 5) {
+      lockedUntil = Date.now() + 60 * 1000;
+    }
+    
+    const result = { count: newCount, lockedUntil };
+    saveToStorage(STORAGE_KEYS.LOGIN_ATTEMPTS, result);
+    return { ...result, isLocked: lockedUntil !== null && Date.now() < lockedUntil };
+  },
+
+  resetLoginAttempts(): void {
+    saveToStorage(STORAGE_KEYS.LOGIN_ATTEMPTS, { count: 0, lockedUntil: null });
+  },
+
+  authenticateStaff(identifier: string, passwordInput: string): { success: boolean; user?: StaffUser; error?: string; remainingAttempts?: number } {
+    const attempts = this.getLoginAttempts();
+    if (attempts.lockedUntil && Date.now() < attempts.lockedUntil) {
+      const remainingSeconds = Math.ceil((attempts.lockedUntil - Date.now()) / 1000);
+      return { 
+        success: false, 
+        error: `Akses ditangguhkan sementara demi keamanan. Silakan tunggu ${remainingSeconds} detik lagi.` 
+      };
+    }
+
+    const user = this.getStaffUserByUsernameOrEmail(identifier);
+    if (!user) {
+      const recorded = this.recordFailedLoginAttempt();
+      const remaining = Math.max(0, 5 - recorded.count);
+      return { 
+        success: false, 
+        error: `Akun staf '${identifier}' tidak ditemukan.`,
+        remainingAttempts: remaining
+      };
+    }
+
+    if (user.password !== passwordInput) {
+      const recorded = this.recordFailedLoginAttempt();
+      const remaining = Math.max(0, 5 - recorded.count);
+      return { 
+        success: false, 
+        error: `Kata sandi salah untuk akun ${user.name}.`,
+        remainingAttempts: remaining
+      };
+    }
+
+    // Success: reset attempts & save session
+    this.resetLoginAttempts();
+    const updatedUser: StaffUser = {
+      ...user,
+      lastLogin: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB'
+    };
+
+    this.saveAuthSession(updatedUser);
+    return { success: true, user: updatedUser };
+  },
+
+  getAuthSession(): StaffUser | null {
+    return getFromStorage<StaffUser | null>(STORAGE_KEYS.AUTH_SESSION, null);
+  },
+
+  saveAuthSession(user: StaffUser): void {
+    saveToStorage(STORAGE_KEYS.AUTH_SESSION, user);
+  },
+
+  clearAuthSession(): void {
+    localStorage.removeItem(STORAGE_KEYS.AUTH_SESSION);
+  },
+
+  resetToDefault(): void {
+    localStorage.removeItem(STORAGE_KEYS.TICKETS);
+    localStorage.removeItem(STORAGE_KEYS.PORTFOLIO);
+    localStorage.removeItem(STORAGE_KEYS.SERVICES);
+    localStorage.removeItem(STORAGE_KEYS.COMPANY);
+    localStorage.removeItem(STORAGE_KEYS.TECHNICIANS);
+    localStorage.removeItem(STORAGE_KEYS.VISITS);
+    localStorage.removeItem(STORAGE_KEYS.STAFF_USERS);
+    localStorage.removeItem(STORAGE_KEYS.AUTH_SESSION);
+    localStorage.removeItem(STORAGE_KEYS.LOGIN_ATTEMPTS);
+  }
+};

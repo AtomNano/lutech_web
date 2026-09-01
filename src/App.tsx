@@ -1,0 +1,444 @@
+import React, { useState, useEffect } from 'react';
+import { Navbar } from './components/Navbar';
+import { Footer } from './components/Footer';
+import { HeroSection } from './components/HeroSection';
+import { ServiceBookingForm } from './components/ServiceBookingForm';
+import { TicketTracker } from './components/TicketTracker';
+import { InstagramPortfolio } from './components/InstagramPortfolio';
+import { ServicesCatalog } from './components/ServicesCatalog';
+import { AiConsultant } from './components/AiConsultant';
+import { QrisPaymentModal } from './components/QrisPaymentModal';
+import { InvoicePrintModal } from './components/InvoicePrintModal';
+import { AdminDashboard } from './components/AdminDashboard';
+import { AdminLogin } from './components/AdminLogin';
+import { StorageService } from './services/storage';
+import { CompanyInfo, DeviceType, ServiceCategory, ServiceTicket, StaffUser } from './types';
+import { 
+  Wrench, 
+  Sparkles, 
+  Instagram, 
+  ShieldCheck, 
+  MapPin, 
+  Clock, 
+  ChevronRight, 
+  Cpu, 
+  Star,
+  CheckCircle2,
+  ArrowRight,
+  PhoneCall,
+  Laptop
+} from 'lucide-react';
+
+export function App() {
+  const [currentView, setCurrentView] = useState<'home' | 'booking' | 'tracking' | 'portfolio' | 'services' | 'admin'>('home');
+  const [companyInfo] = useState<CompanyInfo>(() => StorageService.getCompanyInfo());
+  
+  // Tracking query passed from Hero / Navbar
+  const [searchTicketId, setSearchTicketId] = useState<string>('');
+  const [prefilledServiceCategory, setPrefilledServiceCategory] = useState<ServiceCategory | undefined>(undefined);
+  const [prefilledAiData, setPrefilledAiData] = useState<{
+    deviceType: DeviceType;
+    deviceBrand: string;
+    description: string;
+  } | null>(null);
+
+  // Modals & Auth State
+  const [isAiModalOpen, setIsAiModalOpen] = useState(false);
+  const [activePaymentTicket, setActivePaymentTicket] = useState<ServiceTicket | null>(null);
+  const [activeInvoiceTicket, setActiveInvoiceTicket] = useState<ServiceTicket | null>(null);
+  const [currentStaffUser, setCurrentStaffUser] = useState<StaffUser | null>(() => StorageService.getAuthSession());
+  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => !!StorageService.getAuthSession());
+
+  // Auto record visitor view on mount
+  useEffect(() => {
+    StorageService.recordVisitor();
+  }, []);
+
+  const handleAdminLoginSuccess = (user: StaffUser) => {
+    setCurrentStaffUser(user);
+    setIsAdminAuthenticated(true);
+  };
+
+  const handleAdminLogout = () => {
+    StorageService.clearAuthSession();
+    setCurrentStaffUser(null);
+    setIsAdminAuthenticated(false);
+    setCurrentView('home');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Quick navigation helpers
+  const handleNavigateToTrack = (ticketId?: string) => {
+    if (ticketId) {
+      setSearchTicketId(ticketId.trim().toUpperCase());
+    }
+    setCurrentView('tracking');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleNavigateToBooking = (category?: ServiceCategory) => {
+    if (category) {
+      setPrefilledServiceCategory(category);
+    }
+    setCurrentView('booking');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBookingSuccess = (newTicket: ServiceTicket) => {
+    setSearchTicketId(newTicket.id);
+    setCurrentView('tracking');
+  };
+
+  const handleAiPrefillBooking = (data: { deviceType: DeviceType; deviceBrand: string; description: string }) => {
+    setPrefilledAiData(data);
+    setCurrentView('booking');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  return (
+    <div className="min-h-screen bg-black text-neutral-200 flex flex-col selection:bg-amber-500 selection:text-black font-sans">
+      
+      {/* Top Navbar */}
+      <Navbar
+        currentView={currentView}
+        onNavigate={(view) => {
+          setCurrentView(view as any);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        isAdminAuthenticated={isAdminAuthenticated}
+        currentStaffUser={currentStaffUser}
+        onAdminLoginClick={() => {
+          setCurrentView('admin');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onAdminLogout={handleAdminLogout}
+        onOpenAiConsultant={() => setIsAiModalOpen(true)}
+        onOpenBooking={() => handleNavigateToBooking()}
+      />
+
+      {/* Main Content View Switcher */}
+      <main className="flex-1">
+        
+        {/* VIEW: HOME / LANDING PAGE */}
+        {currentView === 'home' && (
+          <div className="space-y-20 pb-20">
+            
+            {/* Hero Section */}
+            <HeroSection
+              companyInfo={companyInfo}
+              onNavigateToTrack={handleNavigateToTrack}
+              onNavigateToBooking={() => handleNavigateToBooking()}
+              onOpenAiConsultant={() => setIsAiModalOpen(true)}
+            />
+
+            {/* Value Proposition Highlights */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                
+                <div className="p-6 rounded-2xl bg-black border border-neutral-800 space-y-3">
+                  <div className="w-12 h-12 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-center">
+                    <Wrench className="w-6 h-6 text-white" />
+                  </div>
+                  <h3 className="font-heading font-bold text-lg text-white">Transparansi Tiket Online</h3>
+                  <p className="text-xs text-neutral-400 leading-relaxed">
+                    Customer dapat memantau proses reparasi laptop detik demi detik, lengkap dengan foto komponen rusak & hasil pengukuran osiloskop.
+                  </p>
+                </div>
+
+                <div className="p-6 rounded-2xl bg-black border border-neutral-800 space-y-3">
+                  <div className="w-12 h-12 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-center">
+                    <Instagram className="w-6 h-6 text-white" />
+                  </div>
+                  <h3 className="font-heading font-bold text-lg text-white">Dokumentasi Video Instagram</h3>
+                  <p className="text-xs text-neutral-400 leading-relaxed">
+                    Setiap pengerjaan terekam jelas di akun <strong>@lutekpadang</strong>. Lihat portofolio restorasi motherboard dan rakitan PC gaming kami!
+                  </p>
+                </div>
+
+                <div className="p-6 rounded-2xl bg-black border border-neutral-800 space-y-3">
+                  <div className="w-12 h-12 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-center">
+                    <ShieldCheck className="w-6 h-6 text-white" />
+                  </div>
+                  <h3 className="font-heading font-bold text-lg text-white">Garansi Pasti & QRIS Resmi</h3>
+                  <p className="text-xs text-neutral-400 leading-relaxed">
+                    Garansi tertulis hingga 90 hari, nota digital resmi, dan kemudahan pembayaran via QRIS (BCA, Bank Nagari, GoPay, OVO, DANA).
+                  </p>
+                </div>
+
+              </div>
+            </section>
+
+            {/* Quick Preview: Instagram Reels & Portofolio */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                  <span className="text-xs font-bold text-amber-500 uppercase tracking-wider flex items-center gap-1.5 mb-1">
+                    <Instagram className="w-4 h-4" />
+                    <span>Reels & Video Dokumentasi @lutekpadang</span>
+                  </span>
+                  <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-white">
+                    Lihat Cara Kami Memperbaiki <span className="text-amber-500">Unit Pelanggan</span>
+                  </h2>
+                </div>
+
+                <button
+                  onClick={() => {
+                    setCurrentView('portfolio');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-500 hover:text-amber-400 transition-colors"
+                >
+                  <span>Buka Semua Video Portofolio</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Embedded Mini Reels Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {StorageService.getPortfolios().slice(0, 3).map((item) => (
+                  <div
+                    key={item.id}
+                    onClick={() => {
+                      setCurrentView('portfolio');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="group rounded-2xl bg-neutral-900 border border-neutral-800 hover:border-amber-500/50 shadow-xl overflow-hidden cursor-pointer transition-all hover:-translate-y-1"
+                  >
+                    <div className="relative aspect-[4/3] bg-black overflow-hidden">
+                      <img src={item.thumbnailUrl} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                      <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded text-[10px] font-bold bg-black/90 text-neutral-200 border border-neutral-700">
+                        {item.category}
+                      </span>
+                    </div>
+                    <div className="p-4 space-y-2">
+                      <span className="text-[11px] text-amber-400 font-semibold">{item.deviceModel}</span>
+                      <h4 className="font-heading font-bold text-xs text-white line-clamp-1">{item.title}</h4>
+                      <p className="text-[11px] text-neutral-400 line-clamp-2">{item.solution}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Services Preview */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="font-heading font-extrabold text-2xl text-white">
+                    Pilihan Jasa Servis & Perawatan
+                  </h2>
+                  <p className="text-xs text-neutral-400">Pilih kebutuhan perbaikan Anda atau konsultasikan dengan AI</p>
+                </div>
+                <button
+                  onClick={() => setCurrentView('services')}
+                  className="text-xs font-bold text-amber-500 hover:text-amber-400 flex items-center gap-1"
+                >
+                  <span>Lihat Katalog Lengkap</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {StorageService.getServices().slice(0, 3).map((srv) => (
+                  <div key={srv.id} className="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-3 flex flex-col justify-between">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-neutral-300 uppercase">{srv.category}</span>
+                        <span className="text-[11px] text-amber-500 font-medium">{srv.warranty}</span>
+                      </div>
+                      <h3 className="font-heading font-bold text-base text-white">{srv.title}</h3>
+                      <p className="text-xs text-neutral-400">{srv.shortDesc}</p>
+                    </div>
+                    <div className="pt-4 border-t border-neutral-800 flex items-center justify-between">
+                      <span className="font-mono font-bold text-amber-500 text-sm">
+                        Mulai Rp {srv.startingPrice.toLocaleString()}
+                      </span>
+                      <button
+                        onClick={() => handleNavigateToBooking()}
+                        className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs"
+                      >
+                        Pesan
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Workshop Location & Visit Info */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="p-8 rounded-3xl bg-neutral-900 border border-neutral-800 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+                <div className="space-y-4">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black border border-neutral-800 text-amber-500 text-xs font-semibold">
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>Workshop Resmi di Kota Padang</span>
+                  </div>
+                  <h3 className="font-heading font-extrabold text-2xl sm:text-3xl text-white">
+                    Kunjungi Workshop Lutek Padang
+                  </h3>
+                  <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
+                    {companyInfo.address}, {companyInfo.city}. Tempat bersih, teknisi ramah, dan tersedia konsultasi kerusakan gratis di tempat.
+                  </p>
+                  
+                  <div className="space-y-2 text-xs text-neutral-300">
+                    <p className="flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-neutral-400" />
+                      <span>{companyInfo.workingHours}</span>
+                    </p>
+                    <p className="flex items-center gap-2">
+                      <PhoneCall className="w-4 h-4 text-amber-500" />
+                      <span>WhatsApp Hotline: <strong>{companyInfo.phone}</strong></span>
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-3 pt-2">
+                    <a
+                      href={`https://wa.me/${companyInfo.whatsapp}?text=Halo%20Lutek%20Padang,%20saya%20mau%20antar%20laptop%20ke%20workshop`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-4 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-xs flex items-center gap-2 transition-all"
+                    >
+                      <PhoneCall className="w-3.5 h-3.5" />
+                      <span>Chat WhatsApp Sebelum Datang</span>
+                    </a>
+
+                    <button
+                      onClick={() => handleNavigateToBooking()}
+                      className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs flex items-center gap-2 transition-all"
+                    >
+                      <Wrench className="w-3.5 h-3.5" />
+                      <span>Booking Layanan Jemput Antar</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl overflow-hidden border border-neutral-700 bg-black aspect-video relative">
+                  <img
+                    src="https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?q=80&w=1200&auto=format&fit=crop"
+                    alt="Lutek Padang Workshop"
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent flex items-end p-6">
+                    <div>
+                      <p className="font-heading font-bold text-white text-sm">Lutek Padang IT Service Lab</p>
+                      <p className="text-[11px] text-neutral-300">Gunung Pangilun, Padang Utara</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+          </div>
+        )}
+
+        {/* VIEW: BOOKING FORM */}
+        {currentView === 'booking' && (
+          <div className="py-8">
+            <ServiceBookingForm
+              companyInfo={companyInfo}
+              prefilledCategory={prefilledServiceCategory}
+              prefilledData={prefilledAiData || undefined}
+              onBookingSuccess={handleBookingSuccess}
+              onOpenAiConsultant={() => setIsAiModalOpen(true)}
+              onClose={() => setCurrentView('home')}
+            />
+          </div>
+        )}
+
+        {/* VIEW: TRACKING TICKET */}
+        {currentView === 'tracking' && (
+          <div className="py-8">
+            <TicketTracker
+              companyInfo={companyInfo}
+              initialTicketId={searchTicketId}
+              onOpenInvoiceModal={(t) => setActiveInvoiceTicket(t)}
+              onOpenPaymentModal={(t) => setActivePaymentTicket(t)}
+              onOpenBooking={() => handleNavigateToBooking()}
+            />
+          </div>
+        )}
+
+        {/* VIEW: INSTAGRAM PORTFOLIO */}
+        {currentView === 'portfolio' && (
+          <InstagramPortfolio
+            companyInfo={companyInfo}
+            onOpenBooking={() => handleNavigateToBooking()}
+          />
+        )}
+
+        {/* VIEW: SERVICES CATALOG */}
+        {currentView === 'services' && (
+          <ServicesCatalog
+            companyInfo={companyInfo}
+            onSelectService={(cat) => handleNavigateToBooking(cat)}
+            onOpenBooking={() => handleNavigateToBooking()}
+          />
+        )}
+
+        {/* VIEW: ADMIN MANAGEMENT DASHBOARD */}
+        {currentView === 'admin' && (
+          !isAdminAuthenticated ? (
+            <AdminLogin 
+              onSuccess={handleAdminLoginSuccess}
+              onCancel={() => setCurrentView('home')}
+            />
+          ) : (
+            <AdminDashboard
+              tickets={StorageService.getTickets()}
+              technicians={StorageService.getTechnicians()}
+              companyInfo={companyInfo}
+              currentStaffUser={currentStaffUser}
+              onLogout={handleAdminLogout}
+              onRefreshData={() => {}}
+              onViewTicketDetail={(ticketId) => handleNavigateToTrack(ticketId)}
+            />
+          )
+        )}
+
+      </main>
+
+      {/* Global Modals */}
+      
+      {/* 1. AI Diagnostic Consultant */}
+      <AiConsultant
+        isOpen={isAiModalOpen}
+        onClose={() => setIsAiModalOpen(false)}
+        onProceedToBooking={handleAiPrefillBooking}
+      />
+
+      {/* 2. QRIS & Bank Payment Modal */}
+      <QrisPaymentModal
+        ticket={activePaymentTicket}
+        companyInfo={companyInfo}
+        isOpen={!!activePaymentTicket}
+        onClose={() => setActivePaymentTicket(null)}
+        onPaymentSuccess={(updated) => {
+          setActivePaymentTicket(null);
+          // Auto refresh view
+          if (currentView === 'tracking') {
+            setSearchTicketId(updated.id);
+          }
+        }}
+      />
+
+      {/* 3. Printable Invoice & Receipt Modal */}
+      <InvoicePrintModal
+        ticket={activeInvoiceTicket}
+        companyInfo={companyInfo}
+        isOpen={!!activeInvoiceTicket}
+        onClose={() => setActiveInvoiceTicket(null)}
+      />
+
+      {/* Footer */}
+      <Footer
+        companyInfo={companyInfo}
+        onNavigate={(view) => {
+          setCurrentView(view as any);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
+
+    </div>
+  );
+}
+export default App;

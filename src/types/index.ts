@@ -1,0 +1,220 @@
+export type DeviceType = 'laptop' | 'pc' | 'custom_pc' | 'printer' | 'other';
+
+export type ServiceCategory = 
+  | 'mati_total' 
+  | 'upgrade' 
+  | 'ganti_lcd' 
+  | 'engsel_body' 
+  | 'install_os' 
+  | 'thermal_maintenance' 
+  | 'rakit_pc' 
+  | 'motherboard_repair'
+  | 'konsultasi' 
+  | 'lainnya'
+  | 'laptop'
+  | 'pc_desktop'
+  | 'pc_assembly'
+  | 'consultation';
+
+export type TicketStatus = 
+  | 'pending'          // Menunggu Diterima / Antrean
+  | 'diagnosing'       // Tahap Pengecekan & Diagnosa
+  | 'waiting_approval' // Menunggu Persetujuan Biaya dari Pelanggan
+  | 'in_progress'      // Sedang Dikerjakan / Penggantian Part
+  | 'repairing'        // Alias for in_progress
+  | 'qc_testing'       // Quality Control & Stress Test
+  | 'testing'          // Alias for qc_testing
+  | 'ready_for_pickup' // Selesai, Siap Diambil / Diantar
+  | 'completed'        // Sudah Selesai & Diambil
+  | 'cancelled';       // Dibatalkan
+
+export type PaymentStatus = 'unpaid' | 'down_payment' | 'paid' | 'refunded';
+export type PaymentMethod = 'qris' | 'bank_transfer' | 'cash';
+export type DeliveryType = 'dropoff' | 'pickup' | 'onsite';
+
+export interface RepairItem {
+  id: string;
+  name: string;
+  category: 'sparepart' | 'labor' | 'software';
+  cost: number;        // Harga ke customer
+  partBaseCost: number; // Modal harga beli part
+  warranty: string;    // e.g., "30 Hari", "3 Bulan", "1 Tahun"
+}
+
+export interface TicketMedia {
+  id: string;
+  type: 'image' | 'video';
+  url: string;
+  caption: string;
+  stage: 'before' | 'in_progress' | 'after' | 'result';
+  createdAt: string;
+}
+
+export interface ProgressLogEntry {
+  id: string;
+  timestamp: string;
+  status: TicketStatus;
+  title: string;
+  description: string;
+  technicianName?: string;
+  photoUrl?: string;
+}
+
+export interface ServiceTicket {
+  id: string; // e.g. "LTK-202608-8821"
+  customerName: string;
+  customerPhone: string;
+  customerAddress?: string;
+  city?: string; // Default: "Padang"
+  deviceType?: DeviceType;
+  deviceBrand: string; // e.g. "Asus ROG", "Lenovo ThinkPad", "Custom Gaming PC"
+  deviceModel?: string;
+  deviceSerial?: string;
+  serviceCategory?: ServiceCategory;
+  category?: string;
+  problemDescription?: string;
+  issueDescription?: string;
+  symptoms?: string[];
+  deliveryType?: DeliveryType;
+  
+  status: TicketStatus;
+  statusNotes?: string;
+  technicianName?: string;
+  assignedTechnician?: string;
+  
+  diagnosedProblem?: string;
+  diagnosis?: string;
+  solutionProvided?: string;
+  repairItems?: RepairItem[];
+  
+  laborFee?: number;
+  partsFee?: number;
+  sparepartCost?: number;
+  serviceFee?: number;
+  discount?: number;
+  totalFee: number;
+  paidAmount?: number;
+  warranty?: string;
+  
+  paymentStatus: PaymentStatus;
+  paymentMethod?: PaymentMethod;
+  paymentProof?: string;
+  paymentDate?: string;
+  
+  media?: TicketMedia[];
+  progressLog?: ProgressLogEntry[];
+  
+  estimatedCompletion?: string;
+  createdAt: string;
+  updatedAt?: string;
+  completedAt?: string;
+  completedDate?: string;
+  
+  technicianNotes?: string;
+  customerFeedbackRating?: number;
+  customerFeedbackComment?: string;
+}
+
+export interface PortfolioItem {
+  id: string;
+  title: string;
+  category: 'Laptop' | 'PC Desktop' | 'Rakit PC' | 'Konsultasi IT' | 'Restorasi' | string;
+  deviceModel: string;
+  customerInitials?: string;
+  problem: string;
+  solution: string;
+  replacedComponents?: string[];
+  instagramUrl: string;
+  mediaType: 'video' | 'image';
+  mediaUrl: string;
+  thumbnailUrl: string;
+  duration?: string;
+  viewsCount: number;
+  likesCount: number;
+  date: string;
+  featured?: boolean;
+  tags: string[];
+}
+
+export interface ServicePackage {
+  id: string;
+  title: string;
+  category: string;
+  shortDesc: string;
+  fullDesc: string;
+  startingPrice: number;
+  estimatedTime: string;
+  warranty: string;
+  iconName: string;
+  popular?: boolean;
+  includedFeatures: string[];
+}
+
+export interface Technician {
+  id: string;
+  name: string;
+  role: string;
+  phone: string;
+  specialty?: string[];
+  specialization?: string[];
+  activeTicketsCount?: number;
+  activeTasksCount?: number;
+  completedTasksCount?: number;
+  rating?: number;
+  avatarUrl: string;
+}
+
+export interface CompanyInfo {
+  name: string;
+  tagline: string;
+  description: string;
+  address: string;
+  city: string;
+  phone: string;
+  whatsapp: string;
+  whatsappNumber?: string;
+  instagram: string;
+  instagramHandle: string;
+  tiktok: string;
+  operatingHours: string;
+  mapsUrl: string;
+  qrisImageUrl: string;
+  bankAccount: {
+    bankName: string;
+    accountNumber: string;
+    accountHolder: string;
+  };
+}
+
+export interface AiConsultationRequest {
+  deviceType: string;
+  brandModel: string;
+  issueCategory: string;
+  issueDescription: string;
+  symptoms: string[];
+}
+
+export interface AiConsultationResult {
+  preliminaryDiagnosis: string;
+  urgencyLevel: 'low' | 'medium' | 'high' | 'critical';
+  estimatedCostRange: string;
+  suggestedAction: string;
+  repairTimeEstimate: string;
+  precautions: string[];
+  recommendedParts?: string[];
+}
+
+export type StaffRole = 'owner' | 'lead_tech' | 'technician' | 'frontdesk';
+
+export interface StaffUser {
+  id: string;
+  name: string;
+  username: string;
+  email: string;
+  role: StaffRole;
+  roleLabel: string;
+  avatarUrl: string;
+  phone: string;
+  password?: string;
+  lastLogin?: string;
+}

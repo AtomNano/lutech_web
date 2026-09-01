@@ -1,0 +1,8 @@
+{
+  "name": "Copy of Lutek Padang IT Hub",
+  "description": "Comprehensive IT service platform featuring repair ticketing, Instagram portfolio integration, payment gateways, and business performance management tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

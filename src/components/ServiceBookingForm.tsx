@@ -1,0 +1,524 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  Laptop, 
+  Monitor, 
+  Cpu, 
+  Wrench, 
+  CheckCircle2, 
+  Phone, 
+  User, 
+  MapPin, 
+  AlertTriangle, 
+  Share2, 
+  ArrowRight, 
+  Copy, 
+  Sparkles,
+  X,
+  Clock,
+  ShieldCheck,
+  Send
+} from 'lucide-react';
+import confetti from 'canvas-confetti';
+import { CompanyInfo, DeliveryType, DeviceType, ServiceCategory, ServiceTicket } from '../types';
+import { StorageService } from '../services/storage';
+import { initialCompanyInfo } from '../data/initialData';
+
+interface ServiceBookingFormProps {
+  isOpen?: boolean;
+  onClose?: () => void;
+  onTicketCreated?: (_ticket: ServiceTicket) => void;
+  onBookingSuccess?: (_ticket: ServiceTicket) => void;
+  initialCategory?: ServiceCategory;
+  prefilledCategory?: ServiceCategory;
+  prefilledData?: {
+    deviceType: DeviceType;
+    deviceBrand: string;
+    description: string;
+  };
+  companyInfo?: CompanyInfo;
+  onOpenAiConsultant?: () => void;
+}
+
+const COMMON_SYMPTOMS = [
+  'Mati total / tidak ada respon',
+  'Lampu charger nyala tapi layar gelap (Blank)',
+  'Layar pecah / retak / bergaris',
+  'Engsel patah / casing terangkat',
+  'Suhu sangat panas / kipas meraung kencang',
+  'Sering blue screen (BSOD) / restart sendiri',
+  'Keyboard beberapa tombol tidak jalan',
+  'Kena tumpahan air / cairan (Water Damage)',
+  'Kapasitas penyimpanan / RAM penuh lambat',
+  'Mau rakit PC baru dari awal'
+];
+
+export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
+  isOpen = true,
+  onClose,
+  onTicketCreated,
+  onBookingSuccess,
+  initialCategory = 'mati_total',
+  prefilledCategory,
+  prefilledData,
+  companyInfo = initialCompanyInfo,
+  onOpenAiConsultant: _onOpenAiConsultant,
+}) => {
+  const safeCompany = companyInfo || initialCompanyInfo;
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [customerAddress, setCustomerAddress] = useState('');
+  const [deviceType, setDeviceType] = useState<DeviceType>('laptop');
+  const [deviceBrand, setDeviceBrand] = useState('');
+  const [deviceSerial, setDeviceSerial] = useState('');
+  const [serviceCategory, setServiceCategory] = useState<ServiceCategory>(prefilledCategory || initialCategory);
+  const [symptoms, setSymptoms] = useState<string[]>([]);
+  const [problemDescription, setProblemDescription] = useState('');
+  const [deliveryType, setDeliveryType] = useState<DeliveryType>('dropoff');
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [createdTicket, setCreatedTicket] = useState<ServiceTicket | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (prefilledCategory) {
+      setServiceCategory(prefilledCategory);
+    }
+  }, [prefilledCategory]);
+
+  useEffect(() => {
+    if (prefilledData) {
+      if (prefilledData.deviceType) setDeviceType(prefilledData.deviceType);
+      if (prefilledData.deviceBrand) setDeviceBrand(prefilledData.deviceBrand);
+      if (prefilledData.description) setProblemDescription(prefilledData.description);
+    }
+  }, [prefilledData]);
+
+  if (!isOpen) return null;
+
+  const toggleSymptom = (item: string) => {
+    if (symptoms.includes(item)) {
+      setSymptoms(symptoms.filter(s => s !== item));
+    } else {
+      setSymptoms([...symptoms, item]);
+    }
+  };
+
+  const handleSubmitOk = (newTicket: ServiceTicket) => {
+    if (onTicketCreated) onTicketCreated(newTicket);
+    if (onBookingSuccess) onBookingSuccess(newTicket);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customerName.trim() || !customerPhone.trim() || !deviceBrand.trim() || !problemDescription.trim()) {
+      alert('Mohon lengkapi Nama, No. WhatsApp, Tipe/Merk Perangkat, dan Deskripsi Kendala.');
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const newTicket = StorageService.createTicket({
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        customerAddress: customerAddress.trim() || 'Kota Padang',
+        city: 'Kota Padang',
+        deviceType,
+        deviceBrand: deviceBrand.trim(),
+        deviceSerial: deviceSerial.trim() || undefined,
+        serviceCategory,
+        problemDescription: problemDescription.trim(),
+        symptoms,
+        deliveryType,
+        status: 'pending',
+        statusNotes: 'Tiket berhasil dibuat online. Menunggu penerimaan unit di workshop LUTECH Padang.',
+        technicianName: 'Tim Teknisi LUTECH Padang',
+        repairItems: [],
+        laborFee: 0,
+        partsFee: 0,
+        discount: 0,
+        totalFee: 0,
+        paidAmount: 0,
+        paymentStatus: 'unpaid',
+        media: [],
+        estimatedCompletion: 'Menunggu konfirmasi diagnosa',
+        technicianNotes: 'Didaftarkan melalui form website LUTECH Padang.'
+      });
+
+      // trigger confetti celebration
+      confetti({
+        particleCount: 80,
+        spread: 70,
+        origin: { y: 0.6 }
+      });
+
+      setCreatedTicket(newTicket);
+      handleSubmitOk(newTicket);
+    } catch (err) {
+      console.error('Failed to create ticket', err);
+      alert('Terjadi kesalahan saat membuat tiket servis.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const copyTicketId = () => {
+    if (createdTicket) {
+      navigator.clipboard.writeText(createdTicket.id);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    }
+  };
+
+  const getWhatsAppShareUrl = () => {
+    if (!createdTicket) return '#';
+    const msg = `Halo Tim LUTECH Padang! 👋\nSaya sudah membuat tiket booking servis di website:\n\n*No. Tiket:* ${createdTicket.id}\n*Nama:* ${createdTicket.customerName}\n*Perangkat:* ${createdTicket.deviceBrand}\n*Kendala:* ${createdTicket.problemDescription}\n*Metode:* ${createdTicket.deliveryType === 'dropoff' ? 'Antar ke Workshop (Ulak Karang)' : createdTicket.deliveryType === 'pickup' ? 'Request Jemput Kurir Padang' : 'Kunjungan On-Site'}\n\nMohon dicek ya min. Terima kasih!`;
+    return `https://wa.me/${safeCompany.whatsapp}?text=${encodeURIComponent(msg)}`;
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-6">
+      <div className="relative w-full max-w-2xl bg-[#141414] border border-[#2B2B2B] rounded-2xl shadow-2xl overflow-hidden my-8">
+        
+        {/* Header Modal */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#2B2B2B] bg-[#0D0D0D]">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#FFC107]/10 border border-[#FFC107]/30 flex items-center justify-center">
+              <Wrench className="w-5 h-5 text-[#FFC107]" />
+            </div>
+            <div>
+              <h2 className="font-heading font-black text-lg text-white">
+                {createdTicket ? 'Tiket Servis Berhasil Dibuat!' : 'Form Booking Servis PC & Laptop'}
+              </h2>
+              <p className="text-xs text-slate-400 font-medium">
+                {createdTicket ? 'Simpan nomor tiket untuk cek progres pengerjaan' : 'LUTECH Service & Solution • Solusi Terpercaya PC & Laptop'}
+              </p>
+            </div>
+          </div>
+          <button
+            id="close-booking-modal-btn"
+            onClick={onClose}
+            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-[#2B2B2B] transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Success View */}
+        {createdTicket ? (
+          <div className="p-6 sm:p-8 space-y-6 text-center">
+            
+            <div className="w-16 h-16 rounded-full bg-[#FFC107]/15 border border-[#FFC107]/40 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-8 h-8 text-[#FFC107]" />
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="font-heading font-black text-2xl text-white">
+                Pendaftaran Servis Sukses!
+              </h3>
+              <p className="text-sm text-slate-300 max-w-md mx-auto">
+                Halo <strong className="text-[#FFC107]">{createdTicket.customerName}</strong>, perangkat <strong className="text-white">{createdTicket.deviceBrand}</strong> Anda telah terdaftar di sistem LUTECH Padang.
+              </p>
+            </div>
+
+            {/* Ticket Card */}
+            <div className="p-5 rounded-xl bg-[#0D0D0D] border border-[#FFC107]/40 max-w-md mx-auto space-y-3 text-left">
+              <div className="flex items-center justify-between text-xs text-slate-400 border-b border-[#2B2B2B] pb-2">
+                <span>Nomor Tiket Anda:</span>
+                <span className="text-[#FFC107] font-bold">Status: Antrean Diagnosa</span>
+              </div>
+              
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono font-black text-xl sm:text-2xl text-[#FFC107] tracking-wider">
+                  {createdTicket.id}
+                </span>
+                <button
+                  id="copy-ticket-btn"
+                  onClick={copyTicketId}
+                  className="px-3 py-1.5 rounded-lg bg-[#2B2B2B] hover:bg-[#3B3B3B] text-xs font-bold text-white flex items-center gap-1.5 transition-colors"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>{copied ? 'Tersalin!' : 'Salin'}</span>
+                </button>
+              </div>
+
+              <div className="text-xs text-slate-300 space-y-1 pt-1">
+                <p>📍 Lokasi: {createdTicket.customerAddress}</p>
+                <p>⚙️ Kendala: {createdTicket.problemDescription}</p>
+              </div>
+            </div>
+
+            {/* WhatsApp CTA */}
+            <div className="space-y-3 max-w-md mx-auto pt-2">
+              <a
+                id="share-whatsapp-btn"
+                href={getWhatsAppShareUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-3.5 px-4 rounded-xl bg-[#FFC107] hover:bg-[#ffcd38] text-black font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#FFC107]/20 transition-all"
+              >
+                <Send className="w-4 h-4 text-black" />
+                <span>Kirim Notifikasi ke WhatsApp LUTECH Padang</span>
+              </a>
+
+              <button
+                id="done-booking-btn"
+                onClick={onClose}
+                className="w-full py-3 px-4 rounded-xl bg-[#2B2B2B] hover:bg-[#3A3A3A] text-slate-200 font-bold text-sm transition-colors"
+              >
+                Tutup & Lacak Status Nanti
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[#1A1A1A] border border-[#FFC107]/30 text-xs text-slate-200 text-left flex items-start gap-2.5">
+              <ShieldCheck className="w-4 h-4 text-[#FFC107] shrink-0 mt-0.5" />
+              <span>
+                <strong className="text-[#FFC107]">Komitmen LUTECH:</strong> Kami memberikan jaminan <em>Bergaransi, Cepat, Profesional & Terpercaya</em>. Setiap progres servis dapat Anda pantau via menu <em>Lacak Tiket</em>!
+              </span>
+            </div>
+
+          </div>
+        ) : (
+          /* Input Form */
+          <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+            
+            {/* Customer Information */}
+            <div className="space-y-3">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#FFC107] flex items-center gap-1.5">
+                <User className="w-3.5 h-3.5 text-[#FFC107]" />
+                <span>1. Data Pelanggan</span>
+              </h3>
+              
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-slate-300 font-medium mb-1">Nama Lengkap *</label>
+                  <input
+                    id="booking-name-input"
+                    type="text"
+                    required
+                    placeholder="Contoh: Muhammad Ilham"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D0D] border border-[#2B2B2B] text-white text-sm focus:border-[#FFC107] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs text-slate-300 font-medium mb-1">Nomor WhatsApp Aktif *</label>
+                  <input
+                    id="booking-phone-input"
+                    type="tel"
+                    required
+                    placeholder="Contoh: 0812-3456-7890"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D0D] border border-[#2B2B2B] text-white text-sm focus:border-[#FFC107] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs text-slate-300 font-medium mb-1">Alamat / Area di Kota Padang</label>
+                <input
+                  id="booking-address-input"
+                  type="text"
+                  placeholder="Contoh: Jl. Khatib Sulaiman / Ulak Karang / Kuranji, Padang"
+                  value={customerAddress}
+                  onChange={(e) => setCustomerAddress(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D0D] border border-[#2B2B2B] text-white text-sm focus:border-[#FFC107] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Device Info */}
+            <div className="space-y-3 pt-2 border-t border-[#2B2B2B]">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#FFC107] flex items-center gap-1.5">
+                <Laptop className="w-3.5 h-3.5 text-[#FFC107]" />
+                <span>2. Identitas Perangkat</span>
+              </h3>
+
+              {/* Device Type Radio Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {[
+                  { id: 'laptop', label: 'Laptop', icon: Laptop },
+                  { id: 'pc', label: 'PC Desktop', icon: Monitor },
+                  { id: 'custom_pc', label: 'Rakit PC', icon: Cpu },
+                  { id: 'other', label: 'Lainnya', icon: Wrench },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const isSelected = deviceType === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setDeviceType(item.id as DeviceType)}
+                      className={`p-2.5 rounded-xl border text-center flex flex-col items-center gap-1 transition-all ${
+                        isSelected 
+                          ? 'bg-[#FFC107]/15 border-[#FFC107] text-[#FFC107]' 
+                          : 'bg-[#0D0D0D] border-[#2B2B2B] text-slate-400 hover:border-slate-600'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span className="text-xs font-bold">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-slate-300 font-medium mb-1">Merk & Tipe / Seri *</label>
+                  <input
+                    id="booking-brand-input"
+                    type="text"
+                    required
+                    placeholder="Contoh: Asus ROG Strix / Lenovo ThinkPad / Acer Nitro"
+                    value={deviceBrand}
+                    onChange={(e) => setDeviceBrand(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D0D] border border-[#2B2B2B] text-white text-sm focus:border-[#FFC107] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs text-slate-300 font-medium mb-1">Kategori Permintaan Servis</label>
+                  <select
+                    id="booking-category-select"
+                    value={serviceCategory}
+                    onChange={(e) => setServiceCategory(e.target.value as ServiceCategory)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D0D] border border-[#2B2B2B] text-white text-sm focus:border-[#FFC107] focus:outline-none"
+                  >
+                    <option value="mati_total">Diagnosa & Perbaikan (Mati Total / Short IC)</option>
+                    <option value="install_os">Install & Upgrade (OS & Software)</option>
+                    <option value="thermal_maintenance">Cleaning & Perawatan (Deep Clean Fan & Thermal)</option>
+                    <option value="upgrade">Upgrade Performa (SSD NVMe / Tambah RAM)</option>
+                    <option value="ganti_lcd">Ganti Layar LCD / Garis / Pecah</option>
+                    <option value="engsel_body">Engsel Patah / Casing Retak</option>
+                    <option value="rakit_pc">Rakit PC Gaming / Render Custom</option>
+                    <option value="konsultasi">Konsultasi IT & Jaringan Kantor</option>
+                    <option value="lainnya">Lainnya / Belum Tahu Pasti</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* Symptoms Checklist */}
+            <div className="space-y-2 pt-2 border-t border-[#2B2B2B]">
+              <label className="block text-xs font-extrabold uppercase tracking-wider text-[#FFC107]">
+                3. Checklist Gejala yang Dirasakan
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {COMMON_SYMPTOMS.map((symptom) => {
+                  const checked = symptoms.includes(symptom);
+                  return (
+                    <button
+                      key={symptom}
+                      type="button"
+                      onClick={() => toggleSymptom(symptom)}
+                      className={`text-left px-3 py-2 rounded-xl text-xs border transition-colors flex items-center gap-2 ${
+                        checked 
+                          ? 'bg-[#FFC107]/15 border-[#FFC107] text-[#FFC107]' 
+                          : 'bg-[#0D0D0D] border-[#2B2B2B] text-slate-400 hover:border-slate-600'
+                      }`}
+                    >
+                      <div className={`w-3.5 h-3.5 rounded flex items-center justify-center border ${
+                        checked ? 'bg-[#FFC107] border-[#FFC107] text-black' : 'border-slate-700'
+                      }`}>
+                        {checked && <CheckCircle2 className="w-3 h-3 text-black" />}
+                      </div>
+                      <span className="line-clamp-1 font-medium">{symptom}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Problem Details */}
+            <div className="space-y-1 pt-2 border-t border-[#2B2B2B]">
+              <label className="block text-xs font-extrabold uppercase tracking-wider text-[#FFC107]">
+                4. Deskripsi Kronologi / Kendala Detail *
+              </label>
+              <textarea
+                id="booking-description-input"
+                required
+                rows={3}
+                placeholder="Ceritakan kronologinya (misal: terkena tumpahan air, tiba-tiba mati saat render, suhu sangat panas, atau layar bergaris)..."
+                value={problemDescription}
+                onChange={(e) => setProblemDescription(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D0D] border border-[#2B2B2B] text-white text-sm focus:border-[#FFC107] focus:outline-none placeholder-slate-500"
+              />
+            </div>
+
+            {/* Delivery Option */}
+            <div className="space-y-2 pt-2 border-t border-[#2B2B2B]">
+              <label className="block text-xs font-extrabold uppercase tracking-wider text-[#FFC107]">
+                5. Cara Penyerahan Unit
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {[
+                  { 
+                    id: 'dropoff', 
+                    title: 'Antar Langsung', 
+                    desc: 'Ke Workshop LUTECH di Ulak Karang Sel., Padang Utara' 
+                  },
+                  { 
+                    id: 'pickup', 
+                    title: 'Jemput Kurir LUTECH', 
+                    desc: 'Kurir kami jemput ke alamat Anda di Kota Padang' 
+                  },
+                  { 
+                    id: 'onsite', 
+                    title: 'Kunjungan On-Site', 
+                    desc: 'Teknisi datang ke kantor / rumah Anda' 
+                  },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setDeliveryType(opt.id as DeliveryType)}
+                    className={`p-3 rounded-xl border text-left transition-all ${
+                      deliveryType === opt.id 
+                        ? 'bg-[#FFC107]/15 border-[#FFC107] text-[#FFC107]' 
+                        : 'bg-[#0D0D0D] border-[#2B2B2B] text-slate-400 hover:border-slate-700'
+                    }`}
+                  >
+                    <p className="font-bold text-xs text-white">{opt.title}</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">{opt.desc}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Submit Button */}
+            <div className="pt-4 border-t border-[#2B2B2B] flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2.5 rounded-xl bg-[#2B2B2B] hover:bg-[#3A3A3A] text-slate-300 text-xs font-bold"
+              >
+                Batal
+              </button>
+
+              <button
+                type="submit"
+                id="submit-booking-btn"
+                disabled={isSubmitting}
+                className="px-6 py-2.5 rounded-xl bg-[#FFC107] hover:bg-[#ffcd38] text-black font-black text-sm shadow-md shadow-[#FFC107]/25 flex items-center gap-2 active:scale-95 transition-all disabled:opacity-50"
+              >
+                {isSubmitting ? (
+                  <span>Memproses Tiket...</span>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-4 h-4 text-black" />
+                    <span>Daftarkan & Dapatkan Nomor Tiket</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+          </form>
+        )}
+
+      </div>
+    </div>
+  );
+};
