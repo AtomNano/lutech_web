@@ -46,6 +46,15 @@ function getFromStorage<T>(key: string, fallback: T): T {
 function saveToStorage<T>(key: string, value: T): void {
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('lutek_storage_updated', { detail: { key, value } }));
+      if (key === STORAGE_KEYS.PORTFOLIO) {
+        window.dispatchEvent(new CustomEvent('lutek_portfolio_updated', { detail: value }));
+      }
+      if (key === STORAGE_KEYS.TICKETS) {
+        window.dispatchEvent(new CustomEvent('lutek_tickets_updated', { detail: value }));
+      }
+    }
   } catch (e) {
     console.error(`Error saving ${key} to localStorage`, e);
   }
@@ -332,6 +341,10 @@ export const StorageService = {
   // Portfolio
   getPortfolios(): PortfolioItem[] {
     return getFromStorage(STORAGE_KEYS.PORTFOLIO, initialPortfolioItems);
+  },
+
+  savePortfolios(items: PortfolioItem[]): void {
+    saveToStorage(STORAGE_KEYS.PORTFOLIO, items);
   },
 
   addPortfolio(item: Omit<PortfolioItem, 'id' | 'viewsCount' | 'likesCount' | 'date'>): PortfolioItem {

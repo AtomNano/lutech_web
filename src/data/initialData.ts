@@ -170,7 +170,70 @@ export const initialServicePackages: ServicePackage[] = [
   }
 ];
 
-export const initialPortfolioItems: PortfolioItem[] = [];
+export const initialPortfolioItems: PortfolioItem[] = [
+  {
+    id: 'port-showcase-1',
+    title: 'Asus ROG Strix G15 - Mati Total Korosi Jalur 19V',
+    category: 'Service Motherboard',
+    deviceModel: 'Asus ROG Strix G15 (G513)',
+    customerInitials: 'Kak Rendy (Ulak Karang)',
+    problem: 'Laptop mati total setelah tersiram air teh manis. Lampu indikator charger tidak menyala sama sekali dan tercium bau hangus.',
+    solution: 'Pembersihan korosi ultrasonic cleaner, penggantian 2x MOSFET high-side 19V yang short, re-soldering IC PWM Controller, dan stress test Furmark 2 jam.',
+    replacedComponents: ['Dual N-Channel MOSFET Nikos', 'IC PWM Controller 19V', 'Thermal Paste Arctic MX-4'],
+    instagramUrl: 'https://www.instagram.com/lutech_padang/',
+    mediaType: 'video',
+    mediaUrl: 'https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?q=80&w=800&auto=format&fit=crop',
+    thumbnailUrl: 'https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?q=80&w=800&auto=format&fit=crop',
+    duration: '01:24',
+    viewsCount: 1420,
+    likesCount: 184,
+    date: '2026-08-28',
+    featured: true,
+    tags: ['motherboard', 'matitotal', 'asusrog', 'waterdamage'],
+    technicianName: 'Fikri IT'
+  },
+  {
+    id: 'port-showcase-2',
+    title: 'Acer Nitro 5 - Layar Pecah & Upgrade Panel 144Hz IPS',
+    category: 'Ganti Layar LCD / OLED',
+    deviceModel: 'Acer Nitro 5 AN515',
+    customerInitials: 'Kak Dinda (Kuranji)',
+    problem: 'Layar LCD retak parah akibat tertindih di dalam ransel, timbul garis-garis pelangi vertikal.',
+    solution: 'Penggantian modul panel LCD 15.6 inch 144Hz IPS sRGB 100% Original, kalibrasi warna, dan pembersihan engsel agar buka-tutup halus.',
+    replacedComponents: ['Panel LCD IPS 144Hz 40-Pin Slim FHD Original'],
+    instagramUrl: 'https://www.instagram.com/lutech_padang/',
+    mediaType: 'image',
+    mediaUrl: 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?q=80&w=800&auto=format&fit=crop',
+    thumbnailUrl: 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?q=80&w=800&auto=format&fit=crop',
+    viewsCount: 980,
+    likesCount: 112,
+    date: '2026-08-25',
+    featured: true,
+    tags: ['lcd', 'acernitro', 'gantilayar', '144hz'],
+    technicianName: 'Rian Service'
+  },
+  {
+    id: 'port-showcase-3',
+    title: 'Custom PC Rig Gaming RTX 4070 Ti Super White Aesthetics',
+    category: 'Rakit PC Gaming & Rig',
+    deviceModel: 'Custom Rig PC Gaming Intel i7-14700KF',
+    customerInitials: 'Bang Fajar (Jati)',
+    problem: 'Klien membutuhkan rakitan PC gaming dan render 3D bertema full white, cable management rapi tanpa kabel berserakan, dan suhu adem.',
+    solution: 'Perakitan komponen bertema salju putih, pemasangan Liquid Cooler 360mm ARGB, cable management presisi custom sleeve, dan benchmarking Cinebench + 3DMark.',
+    replacedComponents: ['Lian Li O11 Dynamic White', 'AIO Liquid 360 ARGB', 'Custom Cable Extension White'],
+    instagramUrl: 'https://www.instagram.com/lutech_padang/',
+    mediaType: 'video',
+    mediaUrl: 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?q=80&w=800&auto=format&fit=crop',
+    thumbnailUrl: 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?q=80&w=800&auto=format&fit=crop',
+    duration: '00:58',
+    viewsCount: 2310,
+    likesCount: 340,
+    date: '2026-08-20',
+    featured: true,
+    tags: ['rakitpc', 'rtx4070', 'whitebuild', 'gamingpadang'],
+    technicianName: 'Ilham Pratama'
+  }
+];
 
 export const initialServiceTickets: ServiceTicket[] = [];
 

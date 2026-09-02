@@ -156,6 +156,18 @@ export const FirebaseService = {
   },
 
   // Portfolio Operations
+  async fetchPortfolios(): Promise<PortfolioItem[]> {
+    try {
+      const q = query(collection(db, 'portfolios'), orderBy('date', 'desc'));
+      const snapshot = await getDocs(q);
+      const items = snapshot.docs.map(d => d.data() as PortfolioItem);
+      return items;
+    } catch (err) {
+      console.warn('Failed to fetch portfolios from Firestore:', err);
+      return [];
+    }
+  },
+
   async createPortfolio(item: PortfolioItem) {
     const clean = sanitizeForFirestore(item);
     await setDoc(doc(db, 'portfolios', item.id), clean);

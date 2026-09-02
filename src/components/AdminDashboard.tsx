@@ -51,7 +51,8 @@ import {
   PaymentStatus,
   ServiceCategory,
   StaffUser,
-  NotificationLog
+  NotificationLog,
+  PortfolioItem
 } from '../types';
 import { StorageService } from '../services/storage';
 import { FirebaseService } from '../services/firebaseService';
@@ -65,6 +66,7 @@ interface AdminDashboardProps {
   technicians?: Technician[];
   companyInfo?: CompanyInfo;
   currentStaffUser?: StaffUser | null;
+  portfolios?: PortfolioItem[];
   onLogout?: () => void;
   onRefreshData?: () => void;
   onViewTicketDetail?: (ticketId: string) => void;
@@ -75,6 +77,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   technicians = [],
   companyInfo = initialCompanyInfo,
   currentStaffUser = null,
+  portfolios: propPortfolios,
   onLogout = () => {},
   onRefreshData = () => {},
   onViewTicketDetail = (_ticketId: string) => {},
@@ -115,9 +118,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newTechSpecialization, setNewTechSpecialization] = useState('Hardware Motherboard & Chipset');
 
   // Portfolio Admin
-  const [portfolios, setPortfolios] = useState(() => StorageService.getPortfolios());
+  const [portfolios, setPortfolios] = useState<PortfolioItem[]>(() => {
+    if (propPortfolios && propPortfolios.length > 0) return propPortfolios;
+    return StorageService.getPortfolios();
+  });
   const [isAddingPortfolio, setIsAddingPortfolio] = useState(false);
   const [editingPortfolioId, setEditingPortfolioId] = useState<string | null>(null);
+  const [isSyncingPortfolios, setIsSyncingPortfolios] = useState(false);
+  const [syncFeedback, setSyncFeedback] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
+
+  // Sync state with parent props
+  useEffect(() => {
+    if (propPortfolios && propPortfolios.length > 0) {
+      setPortfolios(propPortfolios);
+    }
+  }, [propPortfolios]);
   
   const [selectedTicketIdForPortfolio, setSelectedTicketIdForPortfolio] = useState<string>('');
   const [portTitle, setPortTitle] = useState('');
@@ -263,6 +278,53 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setIsAddingPortfolio(true);
   };
 
+  const handleSyncPortfolios = async () => {
+    setIsSyncingPortfolios(true);
+    setSyncFeedback(null);
+    try {
+      // 1. Fetch live portfolios from Cloud Firestore
+      const cloudItems = await FirebaseService.fetchPortfolios();
+      const localItems = StorageService.getPortfolios();
+
+      let targetList: PortfolioItem[] = [];
+
+      if (cloudItems && cloudItems.length > 0) {
+        targetList = cloudItems;
+        StorageService.savePortfolios(cloudItems);
+      } else if (localItems && localItems.length > 0) {
+        targetList = localItems;
+        // Backup local items to Firestore
+        for (const it of localItems) {
+          await FirebaseService.createPortfolio(it);
+        }
+      }
+
+      setPortfolios(targetList);
+      setSyncFeedback({
+        type: 'success',
+        message: `✅ Berhasil menyinkronkan ${targetList.length} portofolio dengan Cloud Firestore & Galeri!`
+      });
+
+      // Notify parent & all open tabs
+      onRefreshData();
+      window.dispatchEvent(new CustomEvent('lutek_portfolio_updated', { detail: targetList }));
+      window.dispatchEvent(new CustomEvent('lutek_storage_updated'));
+    } catch (err: any) {
+      console.error('Portfolio sync failed:', err);
+      const fallbackList = StorageService.getPortfolios();
+      setPortfolios(fallbackList);
+      setSyncFeedback({
+        type: 'error',
+        message: `⚠️ Sinkronisasi Cloud tertunda: ${err.message || 'Koneksi lambat'}. Menggunakan cache lokal (${fallbackList.length} item).`
+      });
+    } finally {
+      setIsSyncingPortfolios(false);
+      setTimeout(() => {
+        setSyncFeedback(null);
+      }, 5000);
+    }
+  };
+
   const handleSavePortfolio = () => {
     const componentsList = portComponents.split(',').map(s => s.trim()).filter(Boolean);
     const fallbackThumb = portThumbnailUrl || portAfterImageUrl || portBeforeImageUrl || 'https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?q=80&w=800&auto=format&fit=crop';
@@ -286,20 +348,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       tags: [portCategory.split(' ')[0].toLowerCase()]
     };
 
+    let updatedList: PortfolioItem[] = [];
     if (editingPortfolioId) {
       StorageService.updatePortfolio(editingPortfolioId, newPort);
     } else {
       StorageService.addPortfolio(newPort as any);
     }
-    setPortfolios(StorageService.getPortfolios());
+    updatedList = StorageService.getPortfolios();
+    setPortfolios(updatedList);
     setIsAddingPortfolio(false);
     resetPortfolioForm();
+
+    // Trigger immediate refresh on parent and storage event
+    onRefreshData();
+    window.dispatchEvent(new CustomEvent('lutek_portfolio_updated', { detail: updatedList }));
+    window.dispatchEvent(new CustomEvent('lutek_storage_updated'));
   };
 
   const handleDeletePortfolio = (id: string) => {
     if (window.confirm('Yakin ingin menghapus portofolio ini?')) {
       StorageService.deletePortfolio(id);
-      setPortfolios(StorageService.getPortfolios());
+      const updatedList = StorageService.getPortfolios();
+      setPortfolios(updatedList);
+      onRefreshData();
+      window.dispatchEvent(new CustomEvent('lutek_portfolio_updated', { detail: updatedList }));
+      window.dispatchEvent(new CustomEvent('lutek_storage_updated'));
     }
   };
 
@@ -1197,17 +1270,49 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 Kelola hasil dokumentasi video/foto pengerjaan servis untuk ditampilkan di halaman depan dan galeri.
               </p>
             </div>
-            <button
-              onClick={() => {
-                resetPortfolioForm();
-                setIsAddingPortfolio(true);
-              }}
-              className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs flex items-center gap-2 shadow-lg transition-all shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Tambah Konten Portofolio</span>
-            </button>
+            
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleSyncPortfolios}
+                disabled={isSyncingPortfolios}
+                className="px-3.5 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700 hover:border-amber-500/50 font-bold text-xs flex items-center gap-2 shadow transition-all shrink-0 disabled:opacity-50"
+                title="Tarik data portofolio dari Cloud Firestore & perbarui galeri"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-amber-400 ${isSyncingPortfolios ? 'animate-spin' : ''}`} />
+                <span>{isSyncingPortfolios ? 'Menyinkronkan Cloud...' : 'Sync Portfolio Data'}</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  resetPortfolioForm();
+                  setIsAddingPortfolio(true);
+                }}
+                className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs flex items-center gap-2 shadow-lg transition-all shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Tambah Konten Portofolio</span>
+              </button>
+            </div>
           </div>
+
+          {/* Sync Feedback Toast / Alert */}
+          {syncFeedback && (
+            <div className={`p-4 rounded-xl text-xs font-medium flex items-center gap-2.5 border transition-all ${
+              syncFeedback.type === 'success' 
+                ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
+                : syncFeedback.type === 'error'
+                ? 'bg-rose-950/40 border-rose-500/40 text-rose-300'
+                : 'bg-amber-950/40 border-amber-500/40 text-amber-300'
+            }`}>
+              {syncFeedback.type === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              ) : (
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+              )}
+              <span>{syncFeedback.message}</span>
+            </div>
+          )}
 
           {/* Portfolio Items List */}
           {portfolios.length === 0 ? (
@@ -1218,19 +1323,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="space-y-1">
                 <h4 className="font-heading font-bold text-white text-base">Belum Ada Konten Portofolio</h4>
                 <p className="text-xs text-neutral-400 max-w-md mx-auto">
-                  Semua data dummy telah dikosongkan. Klik tombol di bawah untuk mulai menginput portofolio servis asli workshop Anda.
+                  Portofolio di browser Anda saat ini kosong. Anda dapat menyinkronkan data dari Cloud Firestore atau menginput portofolio baru.
                 </p>
               </div>
-              <button
-                onClick={() => {
-                  resetPortfolioForm();
-                  setIsAddingPortfolio(true);
-                }}
-                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs inline-flex items-center gap-2"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Input Portofolio Pertama</span>
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={handleSyncPortfolios}
+                  disabled={isSyncingPortfolios}
+                  className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700 font-bold text-xs inline-flex items-center gap-2"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 text-amber-400 ${isSyncingPortfolios ? 'animate-spin' : ''}`} />
+                  <span>{isSyncingPortfolios ? 'Menyinkronkan...' : 'Sync Data dari Firestore'}</span>
+                </button>
+                <button
+                  onClick={() => {
+                    resetPortfolioForm();
+                    setIsAddingPortfolio(true);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs inline-flex items-center gap-2"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Input Portofolio Baru</span>
+                </button>
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

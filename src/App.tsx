@@ -34,7 +34,7 @@ import {
 } from 'lucide-react';
 
 export function App() {
-  const { loading, companyInfo, tickets, portfolios, services, technicians } = useAppData();
+  const { loading, companyInfo, tickets, portfolios, services, technicians, refreshAllData } = useAppData();
   const [currentView, setCurrentView] = useState<'home' | 'booking' | 'tracking' | 'portfolio' | 'services' | 'admin'>('home');
   
   // Tracking query passed from Hero / Navbar
@@ -425,6 +425,7 @@ export function App() {
           <InstagramPortfolio
             companyInfo={companyInfo}
             isLoading={loading}
+            portfolios={portfolios}
             onOpenBooking={() => handleNavigateToBooking()}
           />
         )}
@@ -452,8 +453,9 @@ export function App() {
               technicians={technicians}
               companyInfo={companyInfo}
               currentStaffUser={currentStaffUser}
+              portfolios={portfolios}
               onLogout={handleAdminLogout}
-              onRefreshData={() => {}}
+              onRefreshData={refreshAllData}
               onViewTicketDetail={(ticketId) => handleNavigateToTrack(ticketId)}
             />
           )
