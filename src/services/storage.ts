@@ -58,14 +58,19 @@ export const StorageService = {
     return {
       ...initialCompanyInfo,
       ...(info || {}),
-      whatsapp: info?.whatsapp || initialCompanyInfo.whatsapp || '6282284907711',
-      whatsappNumber: info?.whatsappNumber || info?.whatsapp || initialCompanyInfo.whatsapp || '0822-8490-7711',
-      phone: info?.phone || initialCompanyInfo.phone || '0822-8490-7711',
-      instagramHandle: info?.instagramHandle || initialCompanyInfo.instagramHandle || '@lutekpadang',
-      instagram: info?.instagram || initialCompanyInfo.instagram || 'https://instagram.com/lutekpadang',
+      whatsapp: info?.whatsapp || initialCompanyInfo.whatsapp || '6285805786626',
+      whatsappNumber: info?.whatsappNumber || info?.whatsapp || initialCompanyInfo.whatsapp || '0858 0578 6626',
+      phone: info?.phone || initialCompanyInfo.phone || '0858 0578 6626',
+      instagramHandle: info?.instagramHandle || initialCompanyInfo.instagramHandle || '@lutech_padang',
+      instagram: info?.instagram || initialCompanyInfo.instagram || 'https://instagram.com/lutech_padang',
       address: info?.address || initialCompanyInfo.address,
       city: info?.city || initialCompanyInfo.city,
       bankAccount: info?.bankAccount || initialCompanyInfo.bankAccount,
+      technicianEmail: info?.technicianEmail || initialCompanyInfo.technicianEmail || 'luthfi2264a@gmail.com',
+      enableEmailNotification: info?.enableEmailNotification !== undefined ? info.enableEmailNotification : true,
+      enableWhatsAppRedirect: info?.enableWhatsAppRedirect !== undefined ? info.enableWhatsAppRedirect : true,
+      whatsappWebhookUrl: info?.whatsappWebhookUrl || '',
+      whatsappWebhookToken: info?.whatsappWebhookToken || '',
     };
   },
   
@@ -80,8 +85,8 @@ export const StorageService = {
     return tickets.map(t => ({
       ...t,
       deviceModel: t.deviceModel || t.deviceBrand,
-      assignedTechnician: t.assignedTechnician || t.technicianName || 'Tim Teknisi Lutek',
-      technicianName: t.technicianName || t.assignedTechnician || 'Tim Teknisi Lutek',
+      assignedTechnician: t.assignedTechnician || t.technicianName || 'Tim Teknisi LUTECH',
+      technicianName: t.technicianName || t.assignedTechnician || 'Tim Teknisi LUTECH',
       issueDescription: t.issueDescription || t.problemDescription || '',
       problemDescription: t.problemDescription || t.issueDescription || '',
       diagnosis: t.diagnosis || t.diagnosedProblem || '',
@@ -96,7 +101,7 @@ export const StorageService = {
           status: 'pending',
           title: 'Unit Diterima Workshop',
           description: 'Perangkat masuk antrean inspeksi fisik & kelengkapan.',
-          technicianName: 'Admin Lutek'
+          technicianName: 'Admin LUTECH'
         }
       ]
     }));
@@ -130,7 +135,7 @@ export const StorageService = {
     
     const newTicket: ServiceTicket = {
       id: newId,
-      customerName: data.customerName || 'Pelanggan Lutek',
+      customerName: data.customerName || 'Pelanggan LUTECH',
       customerPhone: data.customerPhone || '',
       customerAddress: data.customerAddress || 'Kota Padang',
       city: data.city || 'Padang',
@@ -145,8 +150,8 @@ export const StorageService = {
       symptoms: data.symptoms || [],
       deliveryType: data.deliveryType || 'dropoff',
       status: data.status || 'pending',
-      technicianName: data.technicianName || data.assignedTechnician || 'Tim Teknisi Lutek',
-      assignedTechnician: data.assignedTechnician || data.technicianName || 'Tim Teknisi Lutek',
+      technicianName: data.technicianName || data.assignedTechnician || 'Tim Teknisi LUTECH',
+      assignedTechnician: data.assignedTechnician || data.technicianName || 'Tim Teknisi LUTECH',
       diagnosedProblem: data.diagnosedProblem || '',
       diagnosis: data.diagnosis || '',
       solutionProvided: data.solutionProvided || '',
@@ -158,7 +163,7 @@ export const StorageService = {
       discount: data.discount || 0,
       totalFee: data.totalFee || 0,
       paidAmount: data.paidAmount || 0,
-      warranty: data.warranty || '30 Hari Garansi Lutek',
+      warranty: data.warranty || '30 Hari Garansi LUTECH',
       paymentStatus: data.paymentStatus || 'unpaid',
       media: data.media || [],
       progressLog: data.progressLog || [
@@ -167,8 +172,8 @@ export const StorageService = {
           timestamp: new Date().toISOString().replace('T', ' ').slice(0, 16),
           status: 'pending',
           title: 'Pendaftaran Tiket Servis',
-          description: 'Tiket berhasil dibuat melalui form online Lutek Padang. Menunggu kedatangan unit / penjemputan teknisi.',
-          technicianName: 'Sistem Lutek'
+          description: 'Tiket berhasil dibuat melalui form online LUTECH Padang. Menunggu kedatangan unit / penjemputan teknisi.',
+          technicianName: 'Sistem LUTECH'
         }
       ],
       createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
@@ -218,12 +223,48 @@ export const StorageService = {
       updated.completedDate = new Date().toISOString().replace('T', ' ').slice(0, 10);
     }
 
+    // Synchronize media array with before/progress/after images
+    const mediaList: TicketMedia[] = [...(updated.media || [])];
+    const nowIso = new Date().toISOString();
+    
+    if (updated.beforeImageUrl && !mediaList.some(m => m.url === updated.beforeImageUrl)) {
+      mediaList.push({
+        id: `med-bef-${Date.now()}`,
+        type: 'image',
+        url: updated.beforeImageUrl,
+        caption: `Kondisi Awal Unit (${updated.deviceBrand})`,
+        stage: 'before',
+        createdAt: nowIso
+      });
+    }
+    if (updated.progressImageUrl && !mediaList.some(m => m.url === updated.progressImageUrl)) {
+      mediaList.push({
+        id: `med-prog-${Date.now()}`,
+        type: 'image',
+        url: updated.progressImageUrl,
+        caption: `Proses Servis & Komponen Pengganti`,
+        stage: 'in_progress',
+        createdAt: nowIso
+      });
+    }
+    if (updated.afterImageUrl && !mediaList.some(m => m.url === updated.afterImageUrl)) {
+      mediaList.push({
+        id: `med-aft-${Date.now()}`,
+        type: 'image',
+        url: updated.afterImageUrl,
+        caption: `Unit Selesai & Berfungsi Normal`,
+        stage: 'result',
+        createdAt: nowIso
+      });
+    }
+    updated.media = mediaList;
+
     tickets[index] = updated;
     saveToStorage(STORAGE_KEYS.TICKETS, tickets);
     
     // Fire and forget sync to Firebase
     import('./firebaseService').then(mod => {
-      mod.FirebaseService.updateTicket(id.toUpperCase(), updates);
+      mod.FirebaseService.updateTicket(id.toUpperCase(), updated);
     }).catch(console.error);
 
     return updated;
@@ -385,6 +426,40 @@ export const StorageService = {
   // Services
   getServices(): ServicePackage[] {
     return getFromStorage(STORAGE_KEYS.SERVICES, initialServicePackages);
+  },
+
+  addService(pkg: Omit<ServicePackage, 'id'>): ServicePackage {
+    const list = this.getServices();
+    const newPkg: ServicePackage = {
+      ...pkg,
+      id: `srv-${Date.now()}`
+    };
+    const updated = [...list, newPkg];
+    saveToStorage(STORAGE_KEYS.SERVICES, updated);
+    return newPkg;
+  },
+
+  updateService(id: string, updates: Partial<ServicePackage>): ServicePackage | null {
+    const list = this.getServices();
+    const idx = list.findIndex(s => s.id === id);
+    if (idx === -1) return null;
+    const updated = { ...list[idx], ...updates };
+    list[idx] = updated;
+    saveToStorage(STORAGE_KEYS.SERVICES, list);
+    return updated;
+  },
+
+  deleteService(id: string): boolean {
+    const list = this.getServices();
+    const filtered = list.filter(s => s.id !== id);
+    if (filtered.length === list.length) return false;
+    saveToStorage(STORAGE_KEYS.SERVICES, filtered);
+    return true;
+  },
+
+  resetServicesToDefault(): ServicePackage[] {
+    saveToStorage(STORAGE_KEYS.SERVICES, initialServicePackages);
+    return initialServicePackages;
   },
 
   // Staff & RBAC Authentication

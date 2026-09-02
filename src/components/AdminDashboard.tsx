@@ -28,7 +28,20 @@ import {
   X,
   UserCheck,
   LogOut,
-  User
+  User,
+  Bell,
+  Mail,
+  RefreshCw,
+  Wrench,
+  PlusCircle,
+  Upload,
+  UploadCloud,
+  Link,
+  ImageIcon,
+  Camera,
+  Layers,
+  ArrowRight,
+  FileText
 } from 'lucide-react';
 import { 
   ServiceTicket, 
@@ -37,11 +50,15 @@ import {
   CompanyInfo, 
   PaymentStatus,
   ServiceCategory,
-  StaffUser
+  StaffUser,
+  NotificationLog
 } from '../types';
 import { StorageService } from '../services/storage';
-
+import { FirebaseService } from '../services/firebaseService';
 import { initialCompanyInfo } from '../data/initialData';
+import { ServicesManagementTab } from './admin/ServicesManagementTab';
+import { WalkInTicketModal } from './admin/WalkInTicketModal';
+import { QrisUploadField } from './admin/QrisUploadField';
 
 interface AdminDashboardProps {
   tickets?: ServiceTicket[];
@@ -63,10 +80,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onViewTicketDetail = (_ticketId: string) => {},
 }) => {
   const safeCompany = companyInfo || initialCompanyInfo;
-  const [activeTab, setActiveTab] = useState<'tickets' | 'analytics' | 'technicians' | 'portfolio' | 'settings'>('tickets');
+  const [activeTab, setActiveTab] = useState<'tickets' | 'analytics' | 'technicians' | 'services' | 'portfolio' | 'settings'>('tickets');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [technicianFilter, setTechnicianFilter] = useState<string>('all');
+
+  // Walk-In POS Modal
+  const [isWalkInModalOpen, setIsWalkInModalOpen] = useState(false);
   
   // Quick Edit Modal
   const [editingTicket, setEditingTicket] = useState<ServiceTicket | null>(null);
@@ -80,6 +100,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newProgressNote, setNewProgressNote] = useState<string>('');
   const [newProgressTech, setNewProgressTech] = useState<string>('');
 
+  // Photo & Documentation States for Ticket Quick Edit
+  const [editBeforeImage, setEditBeforeImage] = useState<string>('');
+  const [editProgressImage, setEditProgressImage] = useState<string>('');
+  const [editAfterImage, setEditAfterImage] = useState<string>('');
+  const [editReplacedComponents, setEditReplacedComponents] = useState<string>('');
+  const [isProcessingPhoto, setIsProcessingPhoto] = useState<boolean>(false);
+
   // New Technician Modal
   const [isAddingTech, setIsAddingTech] = useState(false);
   const [newTechName, setNewTechName] = useState('');
@@ -87,12 +114,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newTechPhone, setNewTechPhone] = useState('08');
   const [newTechSpecialization, setNewTechSpecialization] = useState('Hardware Motherboard & Chipset');
 
-  
   // Portfolio Admin
   const [portfolios, setPortfolios] = useState(() => StorageService.getPortfolios());
   const [isAddingPortfolio, setIsAddingPortfolio] = useState(false);
   const [editingPortfolioId, setEditingPortfolioId] = useState<string | null>(null);
   
+  const [selectedTicketIdForPortfolio, setSelectedTicketIdForPortfolio] = useState<string>('');
   const [portTitle, setPortTitle] = useState('');
   const [portCategory, setPortCategory] = useState('Service Motherboard');
   const [portDeviceModel, setPortDeviceModel] = useState('');
@@ -104,13 +131,113 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [portMediaType, setPortMediaType] = useState<'video' | 'image'>('video');
   const [portMediaUrl, setPortMediaUrl] = useState('');
   const [portThumbnailUrl, setPortThumbnailUrl] = useState('');
+  const [portBeforeImageUrl, setPortBeforeImageUrl] = useState('');
+  const [portAfterImageUrl, setPortAfterImageUrl] = useState('');
+  const [portTicketId, setPortTicketId] = useState('');
+  const [portTechnicianName, setPortTechnicianName] = useState('');
+  const [syncSuccessMessage, setSyncSuccessMessage] = useState('');
+
+  // Image compression utility
+  const compressImageFile = (file: File, callback: (base64: string) => void) => {
+    if (!file) return;
+    setIsProcessingPhoto(true);
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new window.Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxDim = 1200;
+        let width = img.width;
+        let height = img.height;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx?.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.84);
+        callback(dataUrl);
+        setIsProcessingPhoto(false);
+      };
+      img.onerror = () => setIsProcessingPhoto(false);
+      img.src = e.target?.result as string;
+    };
+    reader.onerror = () => setIsProcessingPhoto(false);
+    reader.readAsDataURL(file);
+  };
 
   const resetPortfolioForm = () => {
+    setSelectedTicketIdForPortfolio('');
     setPortTitle(''); setPortCategory('Service Motherboard'); setPortDeviceModel('');
     setPortCustomerInitials(''); setPortProblem(''); setPortSolution('');
     setPortComponents(''); setPortInstagramUrl(''); setPortMediaType('video');
     setPortMediaUrl(''); setPortThumbnailUrl('');
+    setPortBeforeImageUrl(''); setPortAfterImageUrl('');
+    setPortTicketId(''); setPortTechnicianName('');
+    setSyncSuccessMessage('');
     setEditingPortfolioId(null);
+  };
+
+  const populatePortfolioFromTicket = (ticket: ServiceTicket) => {
+    let mappedCategory = 'Service Motherboard';
+    const catLower = (ticket.category || ticket.serviceCategory || '').toLowerCase();
+    const descLower = `${ticket.problemDescription} ${ticket.diagnosis} ${ticket.diagnosedProblem}`.toLowerCase();
+    if (descLower.includes('layar') || descLower.includes('lcd') || catLower.includes('lcd') || descLower.includes('oled')) {
+      mappedCategory = 'Ganti Layar LCD / OLED';
+    } else if (descLower.includes('vga') || descLower.includes('gpu')) {
+      mappedCategory = 'Perbaikan VGA / GPU';
+    } else if (descLower.includes('thermal') || descLower.includes('cleaning') || descLower.includes('pasta') || descLower.includes('panas')) {
+      mappedCategory = 'Cleaning & Thermal Pasta';
+    } else if (catLower.includes('assembly') || catLower.includes('rakit') || descLower.includes('rakit')) {
+      mappedCategory = 'Rakit PC Gaming & Rig';
+    } else if (descLower.includes('instal') || descLower.includes('windows') || descLower.includes('recovery') || descLower.includes('bios')) {
+      mappedCategory = 'Instalasi & Recovery Data';
+    }
+
+    const cleanDevice = `${ticket.deviceBrand} ${ticket.deviceModel || ''}`.trim();
+    const customerFirstName = ticket.customerName.split(' ')[0] || 'Pelanggan';
+    const locationPart = ticket.customerAddress ? ticket.customerAddress.split(',')[0].trim() : 'Padang';
+    const cleanInitials = `Kak ${customerFirstName} (${locationPart})`;
+    const cleanTitle = `${cleanDevice} - ${ticket.diagnosedProblem || ticket.diagnosis || ticket.problemDescription || 'Servis & Perbaikan Normal'}`;
+    
+    const compStr = (ticket.replacedComponents && ticket.replacedComponents.length > 0)
+      ? ticket.replacedComponents.join(', ')
+      : (editReplacedComponents || '');
+
+    const befImg = ticket.beforeImageUrl || (ticket.media?.find(m => m.stage === 'before')?.url) || editBeforeImage || '';
+    const progImg = ticket.progressImageUrl || (ticket.media?.find(m => m.stage === 'in_progress')?.url) || editProgressImage || '';
+    const aftImg = ticket.afterImageUrl || (ticket.media?.find(m => m.stage === 'result')?.url) || editAfterImage || '';
+    const chosenThumb = aftImg || progImg || befImg || (ticket.media && ticket.media.length > 0 ? ticket.media[0].url : 'https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?q=80&w=800&auto=format&fit=crop');
+
+    setPortTitle(cleanTitle);
+    setPortCategory(mappedCategory);
+    setPortDeviceModel(cleanDevice);
+    setPortCustomerInitials(cleanInitials);
+    setPortProblem(ticket.problemDescription || ticket.issueDescription || '');
+    setPortSolution(ticket.diagnosis || ticket.diagnosedProblem || ticket.technicianNotes || 'Pemeriksaan menyeluruh, penggantian komponen rusak, dan running test stabil normal.');
+    setPortComponents(compStr);
+    setPortThumbnailUrl(chosenThumb);
+    setPortBeforeImageUrl(befImg);
+    setPortAfterImageUrl(aftImg);
+    setPortTicketId(ticket.id);
+    setPortTechnicianName(ticket.assignedTechnician || ticket.technicianName || '');
+    setSelectedTicketIdForPortfolio(ticket.id);
+    setSyncSuccessMessage(`✅ Data terhubung dari Tiket ${ticket.id} (${ticket.customerName}): Semua keluhan, diagnosa teknisi, dan foto tersinkron otomatis!`);
+  };
+
+  const convertTicketToPortfolio = (ticket: ServiceTicket) => {
+    populatePortfolioFromTicket(ticket);
+    setEditingPortfolioId(null);
+    setEditingTicket(null);
+    setActiveTab('portfolio');
+    setIsAddingPortfolio(true);
   };
 
   const handleEditPortfolio = (id: string) => {
@@ -127,12 +254,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPortMediaType(p.mediaType);
     setPortMediaUrl(p.mediaUrl);
     setPortThumbnailUrl(p.thumbnailUrl || '');
+    setPortBeforeImageUrl(p.beforeImageUrl || '');
+    setPortAfterImageUrl(p.afterImageUrl || '');
+    setPortTicketId(p.ticketId || '');
+    setPortTechnicianName(p.technicianName || '');
+    setSelectedTicketIdForPortfolio(p.ticketId || '');
     setEditingPortfolioId(p.id);
     setIsAddingPortfolio(true);
   };
 
   const handleSavePortfolio = () => {
     const componentsList = portComponents.split(',').map(s => s.trim()).filter(Boolean);
+    const fallbackThumb = portThumbnailUrl || portAfterImageUrl || portBeforeImageUrl || 'https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?q=80&w=800&auto=format&fit=crop';
+    
     const newPort = {
       title: portTitle,
       category: portCategory,
@@ -143,10 +277,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       replacedComponents: componentsList,
       instagramUrl: portInstagramUrl,
       mediaType: portMediaType,
-      mediaUrl: portMediaUrl,
-      thumbnailUrl: portThumbnailUrl,
+      mediaUrl: portMediaUrl || fallbackThumb,
+      thumbnailUrl: fallbackThumb,
+      beforeImageUrl: portBeforeImageUrl,
+      afterImageUrl: portAfterImageUrl,
+      ticketId: portTicketId,
+      technicianName: portTechnicianName,
       tags: [portCategory.split(' ')[0].toLowerCase()]
     };
+
     if (editingPortfolioId) {
       StorageService.updatePortfolio(editingPortfolioId, newPort);
     } else {
@@ -167,6 +306,68 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Company Settings
   const [tempCompanyInfo, setTempCompanyInfo] = useState<CompanyInfo>(safeCompany);
   const [isSavedCompany, setIsSavedCompany] = useState(false);
+
+  // Real-time Notification Logs & Test Status
+  const [notificationLogs, setNotificationLogs] = useState<NotificationLog[]>([]);
+  const [isLoadingLogs, setIsLoadingLogs] = useState(false);
+  const [isTestingEmail, setIsTestingEmail] = useState(false);
+  const [isTestingWa, setIsTestingWa] = useState(false);
+  const [testResult, setTestResult] = useState<{ message: string; success: boolean } | null>(null);
+
+  const fetchNotificationLogs = async () => {
+    setIsLoadingLogs(true);
+    try {
+      const res = await fetch('/api/notifications/recent');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.logs) {
+          setNotificationLogs(data.logs);
+        }
+      }
+    } catch (e) {
+      console.warn('Could not fetch notification logs:', e);
+    } finally {
+      setIsLoadingLogs(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'settings') {
+      fetchNotificationLogs();
+    }
+  }, [activeTab]);
+
+  const handleTestNotification = async (channel: 'email' | 'whatsapp') => {
+    if (channel === 'email') setIsTestingEmail(true);
+    if (channel === 'whatsapp') setIsTestingWa(true);
+    setTestResult(null);
+
+    try {
+      const res = await fetch('/api/notifications/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          channel,
+          recipientEmail: tempCompanyInfo.technicianEmail || 'luthfi2264a@gmail.com',
+          recipientPhone: tempCompanyInfo.whatsappNumber || '0858-0578-6626',
+          webhookUrl: tempCompanyInfo.whatsappWebhookUrl
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setTestResult({ message: data.message || 'Tes notifikasi berhasil dikirim!', success: true });
+        fetchNotificationLogs();
+      } else {
+        setTestResult({ message: data.error || data.message || 'Gagal mengirim tes notifikasi.', success: false });
+      }
+    } catch (err: any) {
+      setTestResult({ message: err.message || 'Terjadi kesalahan koneksi server.', success: false });
+    } finally {
+      if (channel === 'email') setIsTestingEmail(false);
+      if (channel === 'whatsapp') setIsTestingWa(false);
+      setTimeout(() => setTestResult(null), 6000);
+    }
+  };
 
   useEffect(() => {
     if (companyInfo) {
@@ -208,13 +409,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setEditingTicket(ticket);
     setEditStatus(ticket.status);
     setEditTechnician(ticket.assignedTechnician || '');
-    setEditDiagnosis(ticket.diagnosis || '');
-    setEditSparepartCost(ticket.sparepartCost || 0);
-    setEditServiceFee(ticket.serviceFee || 0);
+    setEditDiagnosis(ticket.diagnosis || ticket.diagnosedProblem || '');
+    setEditSparepartCost(ticket.sparepartCost || ticket.partsFee || 0);
+    setEditServiceFee(ticket.serviceFee || ticket.laborFee || 0);
     setEditWarranty(ticket.warranty || '30 Hari Garansi Resmi LUTECH');
     setEditPaymentStatus(ticket.paymentStatus);
     setNewProgressNote('');
     setNewProgressTech(ticket.assignedTechnician || 'Tim Teknisi LUTECH');
+
+    // Load documentation photos & replaced components
+    setEditBeforeImage(ticket.beforeImageUrl || (ticket.media?.find(m => m.stage === 'before')?.url) || '');
+    setEditProgressImage(ticket.progressImageUrl || (ticket.media?.find(m => m.stage === 'in_progress')?.url) || '');
+    setEditAfterImage(ticket.afterImageUrl || (ticket.media?.find(m => m.stage === 'result')?.url) || '');
+    setEditReplacedComponents(ticket.replacedComponents ? ticket.replacedComponents.join(', ') : '');
   };
 
   const handleSaveTicket = () => {
@@ -234,6 +441,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       });
     }
 
+    const replacedList = editReplacedComponents.split(',').map(s => s.trim()).filter(Boolean);
+
     StorageService.updateTicket(editingTicket.id, {
       status: editStatus,
       assignedTechnician: editTechnician,
@@ -244,8 +453,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       warranty: editWarranty,
       paymentStatus: editPaymentStatus,
       paidAmount: editPaymentStatus === 'paid' ? total : 0,
+      beforeImageUrl: editBeforeImage,
+      progressImageUrl: editProgressImage,
+      afterImageUrl: editAfterImage,
+      replacedComponents: replacedList,
       progressLog: updatedLogs,
-      completedDate: editStatus === 'completed' ? new Date().toISOString().replace('T', ' ').slice(0, 10) : editingTicket.completedDate
+      completedDate: editStatus === 'completed' ? new Date().toISOString().replace('T', ' ').slice(0, 10) : (editingTicket.completedDate || '')
     });
 
     setEditingTicket(null);
@@ -272,12 +485,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     onRefreshData();
   };
 
-  const handleSaveCompanySettings = (e: React.FormEvent) => {
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
+
+  const handleSaveCompanySettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    StorageService.saveCompanyInfo(tempCompanyInfo);
-    setIsSavedCompany(true);
-    setTimeout(() => setIsSavedCompany(false), 2500);
-    onRefreshData();
+    setIsSavingSettings(true);
+    try {
+      // 1. Persist to Cloud Firestore
+      await FirebaseService.saveCompanyInfo(tempCompanyInfo);
+      // 2. Persist to LocalStorage cache
+      StorageService.saveCompanyInfo(tempCompanyInfo);
+      setIsSavedCompany(true);
+      setTimeout(() => setIsSavedCompany(false), 2500);
+      onRefreshData();
+    } catch (err) {
+      console.error("Error saving company settings to Firestore:", err);
+      // Fallback local persistence
+      StorageService.saveCompanyInfo(tempCompanyInfo);
+      setIsSavedCompany(true);
+      setTimeout(() => setIsSavedCompany(false), 2500);
+      onRefreshData();
+    } finally {
+      setIsSavingSettings(false);
+    }
   };
 
   const sendWhatsAppUpdate = (ticket: ServiceTicket) => {
@@ -374,8 +604,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         
         {/* Total Omset */}
-        <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 shadow-lg space-y-2">
-          <div className="flex items-center justify-between text-slate-400">
+        <div className="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-lg space-y-2">
+          <div className="flex items-center justify-between text-neutral-400">
             <span className="text-xs font-medium">Total Omset Lunas</span>
             <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
               <DollarSign className="w-4 h-4" />
@@ -384,70 +614,70 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <p className="font-heading font-extrabold text-xl sm:text-2xl text-amber-500 font-mono">
             Rp {totalRevenue.toLocaleString('id-ID')}
           </p>
-          <div className="flex items-center gap-1 text-[11px] text-slate-400">
+          <div className="flex items-center gap-1 text-[11px] text-neutral-400">
             <TrendingUp className="w-3.5 h-3.5 text-amber-500" />
-            <span>Laba Bersih: <strong className="text-slate-200 font-mono">Rp {netProfit.toLocaleString('id-ID')}</strong></span>
+            <span>Laba Bersih: <strong className="text-neutral-200 font-mono">Rp {netProfit.toLocaleString('id-ID')}</strong></span>
           </div>
         </div>
 
         {/* Active Repairs */}
-        <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 shadow-lg space-y-2">
-          <div className="flex items-center justify-between text-slate-400">
+        <div className="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-lg space-y-2">
+          <div className="flex items-center justify-between text-neutral-400">
             <span className="text-xs font-medium">Servis Dalam Pengerjaan</span>
             <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
               <Clock className="w-4 h-4" />
             </div>
           </div>
           <p className="font-heading font-extrabold text-xl sm:text-2xl text-amber-500 font-mono">
-            {activeServices} <span className="text-xs text-slate-400 font-normal">Unit</span>
+            {activeServices} <span className="text-xs text-neutral-400 font-normal">Unit</span>
           </p>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-neutral-400">
             {readyPickup} unit siap diambil customer
           </p>
         </div>
 
         {/* Completed Services */}
-        <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 shadow-lg space-y-2">
-          <div className="flex items-center justify-between text-slate-400">
+        <div className="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-lg space-y-2">
+          <div className="flex items-center justify-between text-neutral-400">
             <span className="text-xs font-medium">Unit Sukses Selesai</span>
             <div className="w-8 h-8 rounded-lg bg-neutral-800 border border-neutral-700 flex items-center justify-center text-amber-500">
               <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
           <p className="font-heading font-extrabold text-xl sm:text-2xl text-amber-500 font-mono">
-            {completedServices} <span className="text-xs text-slate-400 font-normal">Unit</span>
+            {completedServices} <span className="text-xs text-neutral-400 font-normal">Unit</span>
           </p>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-neutral-400">
             Tingkat kepuasan customer 99.4%
           </p>
         </div>
 
         {/* Active Technicians */}
-        <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 shadow-lg space-y-2">
-          <div className="flex items-center justify-between text-slate-400">
+        <div className="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-lg space-y-2">
+          <div className="flex items-center justify-between text-neutral-400">
             <span className="text-xs font-medium">Teknisi Bertugas</span>
             <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
               <Users className="w-4 h-4" />
             </div>
           </div>
           <p className="font-heading font-extrabold text-xl sm:text-2xl text-amber-400 font-mono">
-            {technicians.length} <span className="text-xs text-slate-400 font-normal">Orang</span>
+            {technicians.length} <span className="text-xs text-neutral-400 font-normal">Orang</span>
           </p>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-neutral-400">
             Standar SOP pengerjaan video Instagram
           </p>
         </div>
 
       </div>
 
-      {/* Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-800 pb-3">
+      {/* Navigation Tabs (Mobile Scrollable) */}
+      <div className="flex items-center gap-2 border-b border-neutral-800 pb-3 overflow-x-auto no-scrollbar scroll-smooth whitespace-nowrap min-w-full">
         <button
           onClick={() => setActiveTab('tickets')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
+          className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shrink-0 ${
             activeTab === 'tickets'
-              ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-900/20'
-              : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-800'
+              ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-900/20'
+              : 'bg-neutral-900 text-neutral-300 hover:text-white border border-neutral-800'
           }`}
         >
           <Laptop className="w-4 h-4" />
@@ -455,11 +685,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </button>
 
         <button
+          onClick={() => setActiveTab('services')}
+          className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shrink-0 ${
+            activeTab === 'services'
+              ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-900/20'
+              : 'bg-neutral-900 text-neutral-300 hover:text-white border border-neutral-800'
+          }`}
+        >
+          <Wrench className="w-4 h-4" />
+          <span>Kelola Layanan & Tarif</span>
+        </button>
+
+        <button
           onClick={() => setActiveTab('analytics')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
+          className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shrink-0 ${
             activeTab === 'analytics'
-              ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-900/20'
-              : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-800'
+              ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-900/20'
+              : 'bg-neutral-900 text-neutral-300 hover:text-white border border-neutral-800'
           }`}
         >
           <BarChart3 className="w-4 h-4" />
@@ -468,21 +710,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
         <button
           onClick={() => setActiveTab('technicians')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
+          className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shrink-0 ${
             activeTab === 'technicians'
-              ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-900/20'
-              : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-800'
+              ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-900/20'
+              : 'bg-neutral-900 text-neutral-300 hover:text-white border border-neutral-800'
           }`}
         >
           <Users className="w-4 h-4" />
           <span>Manajemen Teknisi ({technicians.length})</span>
         </button>
+
         <button
           onClick={() => setActiveTab('portfolio')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
+          className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shrink-0 ${
             activeTab === 'portfolio'
-              ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-900/20'
-              : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-800'
+              ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-900/20'
+              : 'bg-neutral-900 text-neutral-300 hover:text-white border border-neutral-800'
           }`}
         >
           <Instagram className="w-4 h-4" />
@@ -491,10 +734,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
         <button
           onClick={() => setActiveTab('settings')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
+          className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shrink-0 ${
             activeTab === 'settings'
-              ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-900/20'
-              : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-800'
+              ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-900/20'
+              : 'bg-neutral-900 text-neutral-300 hover:text-white border border-neutral-800'
           }`}
         >
           <Settings className="w-4 h-4" />
@@ -506,61 +749,72 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {activeTab === 'tickets' && (
         <div className="space-y-6">
           
-          {/* Controls Bar */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          {/* Controls & Walk-In Intake Bar */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             
-            {/* Search Input */}
-            <div className="sm:col-span-6 relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Cari ID tiket, nama customer, no WA, atau tipe laptop..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 flex-1">
+              {/* Search Input */}
+              <div className="sm:col-span-6 relative">
+                <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -tranneutral-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Cari ID tiket, customer, WhatsApp, unit..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white placeholder:text-neutral-500 focus:outline-none focus:border-amber-500"
+                />
+              </div>
+
+              {/* Status Filter */}
+              <div className="sm:col-span-3">
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-neutral-200 focus:outline-none focus:border-amber-500"
+                >
+                  <option value="all">Semua Status</option>
+                  <option value="pending">Pending (Menunggu)</option>
+                  <option value="diagnosing">Diagnosa</option>
+                  <option value="waiting_approval">Menunggu Persetujuan</option>
+                  <option value="repairing">Sedang Dikerjakan</option>
+                  <option value="testing">Running Test</option>
+                  <option value="ready_for_pickup">Siap Diambil</option>
+                  <option value="completed">Selesai</option>
+                  <option value="cancelled">Dibatalkan</option>
+                </select>
+              </div>
+
+              {/* Technician Filter */}
+              <div className="sm:col-span-3">
+                <select
+                  value={technicianFilter}
+                  onChange={(e) => setTechnicianFilter(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-neutral-200 focus:outline-none focus:border-amber-500"
+                >
+                  <option value="all">Semua Teknisi</option>
+                  {technicians.map((t) => (
+                    <option key={t.id} value={t.name}>{t.name}</option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            {/* Status Filter */}
-            <div className="sm:col-span-3">
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
-              >
-                <option value="all">Semua Status</option>
-                <option value="pending">Pending (Menunggu)</option>
-                <option value="diagnosing">Diagnosa</option>
-                <option value="waiting_approval">Menunggu Persetujuan</option>
-                <option value="repairing">Sedang Dikerjakan</option>
-                <option value="testing">Running Test</option>
-                <option value="ready_for_pickup">Siap Diambil</option>
-                <option value="completed">Selesai</option>
-                <option value="cancelled">Dibatalkan</option>
-              </select>
-            </div>
-
-            {/* Technician Filter */}
-            <div className="sm:col-span-3">
-              <select
-                value={technicianFilter}
-                onChange={(e) => setTechnicianFilter(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
-              >
-                <option value="all">Semua Teknisi</option>
-                {technicians.map((t) => (
-                  <option key={t.id} value={t.name}>{t.name}</option>
-                ))}
-              </select>
-            </div>
+            {/* Walk-In Quick Intake Button for Technicians/Staff */}
+            <button
+              onClick={() => setIsWalkInModalOpen(true)}
+              className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-900/20 transition-all shrink-0"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span>+ Input Servis Walk-In (Pelanggan Datang)</span>
+            </button>
 
           </div>
 
-          {/* Tickets Table */}
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 shadow-xl overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-950/80 border-b border-slate-800 text-slate-400 uppercase font-semibold">
+          {/* Tickets Table (Swipeable on Mobile) */}
+          <div className="rounded-2xl bg-neutral-900 border border-neutral-800 shadow-xl overflow-hidden">
+            <div className="overflow-x-auto no-scrollbar touch-pan-x min-w-full">
+              <table className="w-full min-w-[840px] text-left text-xs">
+                <thead className="bg-neutral-950/80 border-b border-neutral-800 text-neutral-400 uppercase font-semibold">
                   <tr>
                     <th className="py-3.5 px-4">ID & Tanggal</th>
                     <th className="py-3.5 px-4">Customer</th>
@@ -571,10 +825,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <th className="py-3.5 px-4 text-center">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60">
+                <tbody className="divide-y divide-neutral-800/60">
                   {filteredTickets.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-12 text-center text-slate-500">
+                      <td colSpan={7} className="py-12 text-center text-neutral-500">
                         Tidak ada data servis yang sesuai dengan filter pencarian.
                       </td>
                     </tr>
@@ -592,18 +846,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       }[ticket.status];
 
                       return (
-                        <tr key={ticket.id} className="hover:bg-slate-800/40 transition-colors">
+                        <tr key={ticket.id} className="hover:bg-neutral-800/40 transition-colors">
                           
                           {/* ID & Date */}
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             <div className="font-mono font-bold text-amber-500">{ticket.id}</div>
-                            <span className="text-[10px] text-slate-500">{ticket.createdAt}</span>
+                            <span className="text-[10px] text-neutral-500">{ticket.createdAt}</span>
                           </td>
 
                           {/* Customer */}
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             <div className="font-bold text-white">{ticket.customerName}</div>
-                            <div className="flex items-center gap-1 text-[11px] text-slate-400">
+                            <div className="flex items-center gap-1 text-[11px] text-neutral-400">
                               <Phone className="w-3 h-3 text-amber-500" />
                               <span>{ticket.customerPhone}</span>
                             </div>
@@ -611,15 +865,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                           {/* Device & Issue */}
                           <td className="py-3.5 px-4 max-w-xs">
-                            <div className="font-semibold text-slate-200 truncate">
+                            <div className="font-semibold text-neutral-200 truncate">
                               {ticket.deviceBrand} {ticket.deviceModel}
                             </div>
-                            <p className="text-[11px] text-slate-400 truncate">{ticket.issueDescription}</p>
+                            <p className="text-[11px] text-neutral-400 truncate">{ticket.issueDescription}</p>
                           </td>
 
                           {/* Technician */}
                           <td className="py-3.5 px-4 whitespace-nowrap">
-                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-[11px] text-slate-300">
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-950 border border-neutral-800 text-[11px] text-neutral-300">
                               <UserCheck className="w-3 h-3 text-amber-500" />
                               {ticket.assignedTechnician || 'Belum di-assign'}
                             </span>
@@ -634,7 +888,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                           {/* Fee & Payment */}
                           <td className="py-3.5 px-4 whitespace-nowrap">
-                            <div className="font-mono font-bold text-slate-200">
+                            <div className="font-mono font-bold text-neutral-200">
                               Rp {(ticket.totalFee || 0).toLocaleString('id-ID')}
                             </div>
                             <span className={`inline-block text-[10px] font-bold ${
@@ -657,6 +911,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <Edit3 className="w-3.5 h-3.5" />
                               </button>
 
+                              {/* Convert to Portfolio */}
+                              <button
+                                onClick={() => convertTicketToPortfolio(ticket)}
+                                title="Jadikan Konten Portofolio / Showcase Instagram"
+                                className="p-1.5 rounded-lg bg-pink-500/10 text-pink-400 hover:bg-pink-500/20 border border-pink-500/30 transition-colors"
+                              >
+                                <Instagram className="w-3.5 h-3.5" />
+                              </button>
+
                               {/* WhatsApp Notify */}
                               <button
                                 onClick={() => sendWhatsAppUpdate(ticket)}
@@ -670,7 +933,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <button
                                 onClick={() => onViewTicketDetail(ticket.id)}
                                 title="Lihat Halaman Pelanggan"
-                                className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors"
+                                className="p-1.5 rounded-lg bg-neutral-800 text-neutral-300 hover:bg-neutral-700 transition-colors"
                               >
                                 <Eye className="w-3.5 h-3.5" />
                               </button>
@@ -697,19 +960,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             
             {/* Financial Summary */}
-            <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
+            <div className="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-4">
               <h3 className="font-heading font-bold text-lg text-white flex items-center gap-2">
                 <DollarSign className="w-5 h-5 text-amber-500" />
                 <span>Rincian Pembukuan Kas</span>
               </h3>
 
               <div className="space-y-3 text-xs">
-                <div className="flex justify-between p-3 rounded-xl bg-slate-950 border border-slate-800">
-                  <span className="text-slate-400">Total Pendapatan Kotor (Gross):</span>
+                <div className="flex justify-between p-3 rounded-xl bg-neutral-950 border border-neutral-800">
+                  <span className="text-neutral-400">Total Pendapatan Kotor (Gross):</span>
                   <span className="font-mono font-bold text-amber-500">Rp {totalRevenue.toLocaleString('id-ID')}</span>
                 </div>
-                <div className="flex justify-between p-3 rounded-xl bg-slate-950 border border-slate-800">
-                  <span className="text-slate-400">Total Belanja Sparepart/Modal:</span>
+                <div className="flex justify-between p-3 rounded-xl bg-neutral-950 border border-neutral-800">
+                  <span className="text-neutral-400">Total Belanja Sparepart/Modal:</span>
                   <span className="font-mono font-bold text-neutral-400">- Rp {totalSparepartCost.toLocaleString('id-ID')}</span>
                 </div>
                 <div className="flex justify-between p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
@@ -718,14 +981,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-slate-400 space-y-1">
+              <div className="p-3.5 rounded-xl bg-neutral-950 border border-neutral-800 text-[11px] text-neutral-400 space-y-1">
                 <span className="font-bold text-amber-500">Catatan Keuangan:</span>
                 <p>Data dikalkulasi secara otomatis dari setiap tiket servis yang berstatus Lunas.</p>
               </div>
             </div>
 
             {/* Service Volume Breakdown */}
-            <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4 lg:col-span-2">
+            <div className="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-4 lg:col-span-2">
               <h3 className="font-heading font-bold text-lg text-white flex items-center gap-2">
                 <BarChart3 className="w-5 h-5 text-amber-500" />
                 <span>Distribusi Kategori Servis</span>
@@ -738,33 +1001,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   { label: 'Rakit PC Gaming', count: tickets.filter(t => t.category === 'pc_assembly').length, color: 'text-neutral-300' },
                   { label: 'Konsultasi IT', count: tickets.filter(t => t.category === 'consultation').length, color: 'text-amber-400' },
                 ].map((item, idx) => (
-                  <div key={idx} className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-center space-y-1">
-                    <span className="text-[11px] text-slate-400">{item.label}</span>
+                  <div key={idx} className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 text-center space-y-1">
+                    <span className="text-[11px] text-neutral-400">{item.label}</span>
                     <p className={`font-heading font-extrabold text-2xl ${item.color} font-mono`}>
                       {item.count}
                     </p>
-                    <span className="text-[10px] text-slate-500">Perangkat</span>
+                    <span className="text-[10px] text-neutral-500">Perangkat</span>
                   </div>
                 ))}
               </div>
 
               {/* Status Pipeline Tracker */}
-              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+              <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-3">
                 <span className="text-xs font-semibold text-white">Pipeline Status Keseluruhan</span>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                  <div className="p-2 rounded-lg bg-slate-900 flex justify-between">
+                  <div className="p-2 rounded-lg bg-neutral-900 flex justify-between">
                     <span className="text-amber-400">Pending:</span>
                     <span className="font-mono font-bold text-white">{tickets.filter(t => t.status === 'pending').length}</span>
                   </div>
-                  <div className="p-2 rounded-lg bg-slate-900 flex justify-between">
+                  <div className="p-2 rounded-lg bg-neutral-900 flex justify-between">
                     <span className="text-amber-500">Pengerjaan:</span>
                     <span className="font-mono font-bold text-white">{tickets.filter(t => t.status === 'repairing').length}</span>
                   </div>
-                  <div className="p-2 rounded-lg bg-slate-900 flex justify-between">
+                  <div className="p-2 rounded-lg bg-neutral-900 flex justify-between">
                     <span className="text-neutral-400">Siap Ambil:</span>
                     <span className="font-mono font-bold text-white">{readyPickup}</span>
                   </div>
-                  <div className="p-2 rounded-lg bg-slate-900 flex justify-between">
+                  <div className="p-2 rounded-lg bg-neutral-900 flex justify-between">
                     <span className="text-amber-500">Selesai:</span>
                     <span className="font-mono font-bold text-white">{completedServices}</span>
                   </div>
@@ -785,7 +1048,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <h3 className="font-heading font-bold text-xl text-white">Daftar Teknisi & Spesialisasi</h3>
             <button
               onClick={() => setIsAddingTech(true)}
-              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-2 shadow-md shadow-amber-900/20"
+              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-2 shadow-md shadow-amber-900/20"
             >
               <Plus className="w-4 h-4" />
               <span>Tambah Teknisi Baru</span>
@@ -794,7 +1057,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {technicians.map((tech) => (
-              <div key={tech.id} className="p-5 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
+              <div key={tech.id} className="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-xl space-y-4">
                 <div className="flex items-center gap-3">
                   <img
                     src={tech.avatarUrl}
@@ -807,26 +1070,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 text-xs">
-                  <div className="flex justify-between text-slate-400">
+                <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5 text-xs">
+                  <div className="flex justify-between text-neutral-400">
                     <span>Tugas Aktif Saat Ini:</span>
                     <span className="font-mono font-bold text-amber-400">{tech.activeTasksCount} Unit</span>
                   </div>
-                  <div className="flex justify-between text-slate-400">
+                  <div className="flex justify-between text-neutral-400">
                     <span>Total Servis Berhasil:</span>
                     <span className="font-mono font-bold text-amber-500">{tech.completedTasksCount} Unit</span>
                   </div>
-                  <div className="flex justify-between text-slate-400">
+                  <div className="flex justify-between text-neutral-400">
                     <span>Kontak WhatsApp:</span>
-                    <span className="text-slate-200">{tech.phone}</span>
+                    <span className="text-neutral-200">{tech.phone}</span>
                   </div>
                 </div>
 
                 <div className="space-y-1">
-                  <span className="text-[11px] text-slate-400">Spesialisasi:</span>
+                  <span className="text-[11px] text-neutral-400">Spesialisasi:</span>
                   <div className="flex flex-wrap gap-1">
                     {tech.specialization.map((spec, i) => (
-                      <span key={i} className="text-[10px] bg-slate-950 text-slate-300 px-2 py-0.5 rounded-md border border-slate-800">
+                      <span key={i} className="text-[10px] bg-neutral-950 text-neutral-300 px-2 py-0.5 rounded-md border border-neutral-800">
                         {spec}
                       </span>
                     ))}
@@ -838,58 +1101,58 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           {/* Add Technician Modal */}
           {isAddingTech && (
-            <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
-              <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden p-6 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <h4 className="font-heading font-bold text-white text-base">Tambah Teknisi Lutek Padang</h4>
-                  <button onClick={() => setIsAddingTech(false)} className="text-slate-400 hover:text-white">
+            <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 touch-pan-y">
+              <div className="w-full max-w-md bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] flex flex-col">
+                <div className="flex items-center justify-between border-b border-neutral-800 p-5 bg-neutral-950/60 shrink-0">
+                  <h4 className="font-heading font-bold text-white text-base">Tambah Teknisi LUTECH Padang</h4>
+                  <button onClick={() => setIsAddingTech(false)} className="text-neutral-400 hover:text-white">
                     <X className="w-5 h-5" />
                   </button>
                 </div>
 
-                <form onSubmit={handleAddTechnician} className="space-y-3 text-xs">
+                <form onSubmit={handleAddTechnician} className="space-y-3 text-xs p-5 overflow-y-auto overscroll-contain flex-1 touch-pan-y">
                   <div className="space-y-1">
-                    <label className="block text-slate-300 font-medium">Nama Teknisi</label>
+                    <label className="block text-neutral-300 font-medium">Nama Teknisi</label>
                     <input
                       type="text"
                       required
                       placeholder="Contoh: Rian Pratama"
                       value={newTechName}
                       onChange={(e) => setNewTechName(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-amber-500"
+                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-slate-300 font-medium">Jabatan / Role</label>
+                    <label className="block text-neutral-300 font-medium">Jabatan / Role</label>
                     <input
                       type="text"
                       required
                       value={newTechRole}
                       onChange={(e) => setNewTechRole(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-amber-500"
+                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-slate-300 font-medium">Nomor WhatsApp</label>
+                    <label className="block text-neutral-300 font-medium">Nomor WhatsApp</label>
                     <input
                       type="text"
                       required
                       value={newTechPhone}
                       onChange={(e) => setNewTechPhone(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-amber-500"
+                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-slate-300 font-medium">Keahlian Utama</label>
+                    <label className="block text-neutral-300 font-medium">Keahlian Utama</label>
                     <input
                       type="text"
                       required
                       value={newTechSpecialization}
                       onChange={(e) => setNewTechSpecialization(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-amber-500"
+                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
                     />
                   </div>
 
@@ -897,13 +1160,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsAddingTech(false)}
-                      className="w-1/2 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-semibold"
+                      className="w-1/2 py-2.5 rounded-xl bg-neutral-800 text-neutral-300 font-semibold"
                     >
                       Batal
                     </button>
                     <button
                       type="submit"
-                      className="w-1/2 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-500 text-slate-950 font-bold"
+                      className="w-1/2 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold"
                     >
                       Simpan Teknisi
                     </button>
@@ -914,6 +1177,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           )}
 
         </div>
+      )}
+
+      {/* Tab 4: Services Catalog Management (CRUD) */}
+      {activeTab === 'services' && (
+        <ServicesManagementTab onRefreshData={onRefreshData} />
       )}
 
       {/* Tab 3: Portfolio & Instagram Reels */}
@@ -1037,24 +1305,71 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           {/* Add / Edit Portfolio Modal */}
           {isAddingPortfolio && (
-            <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
-              <div className="w-full max-w-xl bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden p-6 space-y-4 my-6">
-                <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
-                  <h4 className="font-heading font-bold text-white text-base">
-                    {editingPortfolioId ? 'Edit Konten Portofolio' : 'Tambah Portofolio / Dokumentasi Baru'}
-                  </h4>
-                  <button onClick={() => { setIsAddingPortfolio(false); resetPortfolioForm(); }} className="text-neutral-400 hover:text-white">
+            <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 touch-pan-y">
+              <div className="w-full max-w-2xl bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] flex flex-col">
+                <div className="flex items-center justify-between border-b border-neutral-800 p-5 bg-neutral-950/60 shrink-0">
+                  <div>
+                    <h4 className="font-heading font-bold text-white text-base flex items-center gap-2">
+                      <Instagram className="w-4 h-4 text-pink-500" />
+                      <span>{editingPortfolioId ? 'Edit Konten Portofolio' : 'Tambah Portofolio / Dokumentasi Servis'}</span>
+                    </h4>
+                    <p className="text-[11px] text-neutral-400 mt-0.5">
+                      Sinkronkan data pengerjaan tiket servis ke etalase Instagram tanpa perlu mengisi ulang.
+                    </p>
+                  </div>
+                  <button onClick={() => { setIsAddingPortfolio(false); resetPortfolioForm(); }} className="text-neutral-400 hover:text-white p-1 rounded-lg hover:bg-neutral-800">
                     <X className="w-5 h-5" />
                   </button>
                 </div>
 
-                <div className="space-y-3 text-xs">
+                <div className="space-y-4 text-xs p-5 overflow-y-auto overscroll-contain flex-1 touch-pan-y">
+                  
+                  {/* Quick Sync From Ticket Selector */}
+                  <div className="p-3.5 rounded-xl bg-neutral-950 border border-amber-500/30 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-amber-500 font-bold flex items-center gap-1.5 text-xs">
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>⚡ Ambil Cepat dari Tiket Servis:</span>
+                      </label>
+                      <span className="text-[10px] text-neutral-400">Otomatis isi keluhan, solusi & foto</span>
+                    </div>
+
+                    <select
+                      value={selectedTicketIdForPortfolio}
+                      onChange={(e) => {
+                        const tId = e.target.value;
+                        setSelectedTicketIdForPortfolio(tId);
+                        if (tId) {
+                          const matched = tickets.find(t => t.id === tId);
+                          if (matched) {
+                            populatePortfolioFromTicket(matched);
+                          }
+                        }
+                      }}
+                      className="w-full px-3 py-2.5 rounded-xl bg-neutral-900 border border-neutral-700 text-white focus:outline-none focus:border-amber-500 font-medium text-xs"
+                    >
+                      <option value="">— Pilih Tiket Servis (Auto-Populate Data) —</option>
+                      {tickets.map(t => (
+                        <option key={t.id} value={t.id}>
+                          [{t.id}] {t.customerName} - {t.deviceBrand} {t.deviceModel || ''} ({t.status.toUpperCase()})
+                        </option>
+                      ))}
+                    </select>
+
+                    {syncSuccessMessage && (
+                      <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] flex items-center gap-2">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>{syncSuccessMessage}</span>
+                      </div>
+                    )}
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="block text-neutral-300 font-medium">Judul Konten / Kasus</label>
+                      <label className="block text-neutral-300 font-medium">Judul Konten Portofolio *</label>
                       <input
                         type="text"
-                        placeholder="Contoh: Asus ROG Mati Total Kena Air"
+                        placeholder="Contoh: Asus ROG Zephyrus G14 - Perbaikan Motherboard Kena Air"
                         value={portTitle}
                         onChange={(e) => setPortTitle(e.target.value)}
                         className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
@@ -1062,7 +1377,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
 
                     <div className="space-y-1">
-                      <label className="block text-neutral-300 font-medium">Kategori Servis</label>
+                      <label className="block text-neutral-300 font-medium">Kategori Servis *</label>
                       <select
                         value={portCategory}
                         onChange={(e) => setPortCategory(e.target.value)}
@@ -1080,7 +1395,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="block text-neutral-300 font-medium">Model / Tipe Perangkat</label>
+                      <label className="block text-neutral-300 font-medium">Model Perangkat *</label>
                       <input
                         type="text"
                         placeholder="Contoh: Asus ROG Strix G15"
@@ -1103,10 +1418,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-neutral-300 font-medium">Deskripsi Kerusakan / Problem</label>
+                    <label className="block text-neutral-300 font-medium">Deskripsi Kerusakan / Problem Unit</label>
                     <textarea
                       rows={2}
-                      placeholder="Contoh: Unit short circuit di jalur power vCore 19V akibat tumpahan kopi..."
+                      placeholder="Contoh: Unit short circuit di jalur power vCore 19V akibat tumpahan cairan..."
                       value={portProblem}
                       onChange={(e) => setPortProblem(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
@@ -1117,7 +1432,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <label className="block text-neutral-300 font-medium">Solusi & Tindakan Teknisi</label>
                     <textarea
                       rows={2}
-                      placeholder="Contoh: Re-soldering IC controller PWM + ganti dual MOSFET + stress test Furmark 2 jam stabil..."
+                      placeholder="Contoh: Re-soldering IC PWM Controller + ganti dual MOSFET + stress test Furmark 2 jam stabil..."
                       value={portSolution}
                       onChange={(e) => setPortSolution(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
@@ -1125,45 +1440,171 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-neutral-300 font-medium">Komponen Diganti (Pisahkan koma)</label>
+                    <label className="block text-neutral-300 font-medium">Komponen/Sparepart yang Diganti (Pisahkan koma)</label>
                     <input
                       type="text"
-                      placeholder="Contoh: MOSFET Nikos, IC PWM Controller, Thermal Pad Gelid"
+                      placeholder="Contoh: IC PWM Controller, MOSFET Nikos, Thermal Pad Gelid"
                       value={portComponents}
                       onChange={(e) => setPortComponents(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-1">
-                      <label className="block text-neutral-300 font-medium">URL Foto / Thumbnail Gambar</label>
-                      <input
-                        type="url"
-                        placeholder="https://..."
-                        value={portThumbnailUrl}
-                        onChange={(e) => setPortThumbnailUrl(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
-                      />
-                    </div>
+                  {/* Photos Section: Before, After & Thumbnail */}
+                  <div className="space-y-2 pt-2 border-t border-neutral-800">
+                    <span className="font-bold text-neutral-300 flex items-center gap-1.5">
+                      <ImageIcon className="w-3.5 h-3.5 text-amber-500" />
+                      <span>Foto Dokumentasi Pengerjaan:</span>
+                    </span>
 
-                    <div className="space-y-1">
-                      <label className="block text-neutral-300 font-medium">Link Instagram Reels / Video Post</label>
-                      <input
-                        type="url"
-                        placeholder="https://instagram.com/reel/..."
-                        value={portInstagramUrl}
-                        onChange={(e) => setPortInstagramUrl(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
-                      />
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {/* Before Photo */}
+                      <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-2">
+                        <span className="text-[10px] font-bold text-amber-500 uppercase block">1. Foto Kondisi Awal</span>
+                        {portBeforeImageUrl ? (
+                          <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-800 group">
+                            <img src={portBeforeImageUrl} alt="Kondisi Awal" className="w-full h-full object-cover" />
+                            <button
+                              type="button"
+                              onClick={() => setPortBeforeImageUrl('')}
+                              className="absolute top-1 right-1 p-1 rounded-md bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <label className="flex flex-col items-center justify-center p-3 rounded-lg border border-dashed border-neutral-700 hover:border-amber-500 bg-neutral-900/50 cursor-pointer text-center transition-colors">
+                            <Camera className="w-4 h-4 text-neutral-400 mb-1" />
+                            <span className="text-[10px] text-neutral-400 font-medium">Upload Foto Awal</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) compressImageFile(file, (base64) => setPortBeforeImageUrl(base64));
+                              }}
+                            />
+                          </label>
+                        )}
+                        <input
+                          type="text"
+                          placeholder="Atau paste URL foto..."
+                          value={portBeforeImageUrl}
+                          onChange={(e) => setPortBeforeImageUrl(e.target.value)}
+                          className="w-full px-2 py-1 rounded bg-neutral-900 border border-neutral-800 text-[10px] text-neutral-300"
+                        />
+                      </div>
+
+                      {/* After Photo */}
+                      <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-2">
+                        <span className="text-[10px] font-bold text-emerald-400 uppercase block">2. Foto Hasil Akhir</span>
+                        {portAfterImageUrl ? (
+                          <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-800 group">
+                            <img src={portAfterImageUrl} alt="Hasil Akhir" className="w-full h-full object-cover" />
+                            <button
+                              type="button"
+                              onClick={() => setPortAfterImageUrl('')}
+                              className="absolute top-1 right-1 p-1 rounded-md bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <label className="flex flex-col items-center justify-center p-3 rounded-lg border border-dashed border-neutral-700 hover:border-amber-500 bg-neutral-900/50 cursor-pointer text-center transition-colors">
+                            <Camera className="w-4 h-4 text-neutral-400 mb-1" />
+                            <span className="text-[10px] text-neutral-400 font-medium">Upload Foto Akhir</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                  compressImageFile(file, (base64) => {
+                                    setPortAfterImageUrl(base64);
+                                    if (!portThumbnailUrl) setPortThumbnailUrl(base64);
+                                  });
+                                }
+                              }}
+                            />
+                          </label>
+                        )}
+                        <input
+                          type="text"
+                          placeholder="Atau paste URL foto..."
+                          value={portAfterImageUrl}
+                          onChange={(e) => {
+                            setPortAfterImageUrl(e.target.value);
+                            if (!portThumbnailUrl) setPortThumbnailUrl(e.target.value);
+                          }}
+                          className="w-full px-2 py-1 rounded bg-neutral-900 border border-neutral-800 text-[10px] text-neutral-300"
+                        />
+                      </div>
+
+                      {/* Main Cover / Thumbnail */}
+                      <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-2">
+                        <span className="text-[10px] font-bold text-pink-400 uppercase block">3. Thumbnail Utama</span>
+                        {portThumbnailUrl ? (
+                          <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-800 group">
+                            <img src={portThumbnailUrl} alt="Thumbnail Utama" className="w-full h-full object-cover" />
+                            <button
+                              type="button"
+                              onClick={() => setPortThumbnailUrl('')}
+                              className="absolute top-1 right-1 p-1 rounded-md bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <label className="flex flex-col items-center justify-center p-3 rounded-lg border border-dashed border-neutral-700 hover:border-amber-500 bg-neutral-900/50 cursor-pointer text-center transition-colors">
+                            <Upload className="w-4 h-4 text-neutral-400 mb-1" />
+                            <span className="text-[10px] text-neutral-400 font-medium">Upload Thumbnail</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) compressImageFile(file, (base64) => setPortThumbnailUrl(base64));
+                              }}
+                            />
+                          </label>
+                        )}
+                        <input
+                          type="text"
+                          placeholder="URL Foto Thumbnail..."
+                          value={portThumbnailUrl}
+                          onChange={(e) => setPortThumbnailUrl(e.target.value)}
+                          className="w-full px-2 py-1 rounded bg-neutral-900 border border-neutral-800 text-[10px] text-neutral-300"
+                        />
+                      </div>
                     </div>
+                  </div>
+
+                  {/* Instagram Reels Link */}
+                  <div className="p-3.5 rounded-xl bg-neutral-950 border border-pink-500/30 space-y-1.5">
+                    <label className="block text-pink-400 font-bold flex items-center gap-1.5 text-xs">
+                      <Instagram className="w-4 h-4" />
+                      <span>Link Instagram Reels / Video Post (Wajib jika ingin terhubung ke IG):</span>
+                    </label>
+                    <input
+                      type="url"
+                      placeholder="https://www.instagram.com/reel/..."
+                      value={portInstagramUrl}
+                      onChange={(e) => setPortInstagramUrl(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl bg-neutral-900 border border-neutral-700 text-white focus:outline-none focus:border-pink-500 font-mono text-xs"
+                    />
+                    <p className="text-[10px] text-neutral-400">
+                      Pengunjung dapat langsung memutar video atau membuka Reels ini dari portofolio website.
+                    </p>
                   </div>
 
                   <div className="pt-3 flex gap-2">
                     <button
                       type="button"
                       onClick={() => { setIsAddingPortfolio(false); resetPortfolioForm(); }}
-                      className="w-1/2 py-2.5 rounded-xl bg-neutral-800 text-neutral-300 font-semibold"
+                      className="w-1/2 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-semibold"
                     >
                       Batal
                     </button>
@@ -1171,9 +1612,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       type="button"
                       onClick={handleSavePortfolio}
                       disabled={!portTitle.trim() || !portDeviceModel.trim()}
-                      className="w-1/2 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black font-bold"
+                      className="w-1/2 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-neutral-950 font-bold shadow-md shadow-amber-900/20"
                     >
-                      {editingPortfolioId ? 'Simpan Perubahan' : 'Simpan Portofolio'}
+                      {editingPortfolioId ? 'Simpan Perubahan' : 'Simpan ke Portofolio'}
                     </button>
                   </div>
                 </div>
@@ -1187,60 +1628,60 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* Tab 4: Settings & QRIS */}
       {activeTab === 'settings' && (
         <div className="max-w-2xl mx-auto space-y-6">
-          <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-6">
-            <div className="space-y-1 border-b border-slate-800 pb-4">
+          <div className="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-xl space-y-6">
+            <div className="space-y-1 border-b border-neutral-800 pb-4">
               <h3 className="font-heading font-bold text-xl text-white">Profil Toko, Rekening & QRIS</h3>
-              <p className="text-xs text-slate-400">Pengaturan ini akan ditampilkan di nota pembayaran dan WhatsApp invoice pelanggan.</p>
+              <p className="text-xs text-neutral-400">Pengaturan ini akan ditampilkan di nota pembayaran dan WhatsApp invoice pelanggan.</p>
             </div>
 
             <form onSubmit={handleSaveCompanySettings} className="space-y-4 text-xs">
               <div className="space-y-1">
-                <label className="block text-slate-300 font-medium">Nama Brand / Perusahaan</label>
+                <label className="block text-neutral-300 font-medium">Nama Brand / Perusahaan</label>
                 <input
                   type="text"
                   value={tempCompanyInfo.name}
                   onChange={(e) => setTempCompanyInfo({ ...tempCompanyInfo, name: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-amber-500"
+                  className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="block text-slate-300 font-medium">Alamat Workshop / Toko</label>
+                <label className="block text-neutral-300 font-medium">Alamat Workshop / Toko</label>
                 <input
                   type="text"
                   value={tempCompanyInfo.address}
                   onChange={(e) => setTempCompanyInfo({ ...tempCompanyInfo, address: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-amber-500"
+                  className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block text-slate-300 font-medium">No WhatsApp CS</label>
+                  <label className="block text-neutral-300 font-medium">No WhatsApp CS</label>
                   <input
                     type="text"
                     value={tempCompanyInfo.whatsappNumber}
                     onChange={(e) => setTempCompanyInfo({ ...tempCompanyInfo, whatsappNumber: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-amber-500"
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-slate-300 font-medium">Username Instagram</label>
+                  <label className="block text-neutral-300 font-medium">Username Instagram</label>
                   <input
                     type="text"
                     value={tempCompanyInfo.instagramHandle}
                     onChange={(e) => setTempCompanyInfo({ ...tempCompanyInfo, instagramHandle: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-amber-500"
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
                   />
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-slate-800 space-y-3">
+              <div className="pt-2 border-t border-neutral-800 space-y-3">
                 <span className="font-bold text-amber-500">Informasi Bank Transfer:</span>
                 
                 <div className="grid grid-cols-3 gap-2">
                   <div className="space-y-1">
-                    <label className="block text-slate-400">Bank</label>
+                    <label className="block text-neutral-400">Bank</label>
                     <input
                       type="text"
                       value={tempCompanyInfo.bankAccount.bankName}
@@ -1248,12 +1689,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         ...tempCompanyInfo,
                         bankAccount: { ...tempCompanyInfo.bankAccount, bankName: e.target.value }
                       })}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs"
+                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white text-xs"
                     />
                   </div>
 
                   <div className="space-y-1 col-span-2">
-                    <label className="block text-slate-400">Nomor Rekening</label>
+                    <label className="block text-neutral-400">Nomor Rekening</label>
                     <input
                       type="text"
                       value={tempCompanyInfo.bankAccount.accountNumber}
@@ -1261,13 +1702,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         ...tempCompanyInfo,
                         bankAccount: { ...tempCompanyInfo.bankAccount, accountNumber: e.target.value }
                       })}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono"
+                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white text-xs font-mono"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-slate-400">Atas Nama Rekening</label>
+                  <label className="block text-neutral-400">Atas Nama Rekening</label>
                   <input
                     type="text"
                     value={tempCompanyInfo.bankAccount.accountHolder}
@@ -1275,57 +1716,93 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       ...tempCompanyInfo,
                       bankAccount: { ...tempCompanyInfo.bankAccount, accountHolder: e.target.value }
                     })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs"
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white text-xs"
                   />
                 </div>
               </div>
 
+              {/* QRIS Upload Component with Firestore Synchronization */}
+              <QrisUploadField
+                value={tempCompanyInfo.qrisImageUrl || ''}
+                onChange={(newUrl) => {
+                  setTempCompanyInfo(prev => ({ ...prev, qrisImageUrl: newUrl }));
+                }}
+                onSaveDirect={async (newUrl) => {
+                  setTempCompanyInfo(prev => ({ ...prev, qrisImageUrl: newUrl }));
+                  await FirebaseService.updateCompanyInfo({ qrisImageUrl: newUrl });
+                  const current = StorageService.getCompanyInfo();
+                  StorageService.saveCompanyInfo({ ...current, qrisImageUrl: newUrl });
+                  onRefreshData();
+                }}
+              />
+
               <button
                 type="submit"
-                className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-500 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-lg"
+                disabled={isSavingSettings}
+                className="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.99] disabled:opacity-50"
               >
-                <Save className="w-4 h-4" />
-                <span>{isSavedCompany ? 'Tersimpan dengan Sukses!' : 'Simpan Pengaturan'}</span>
+                {isSavingSettings ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>Menyimpan ke Cloud Firestore...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" />
+                    <span>{isSavedCompany ? 'Tersimpan dengan Sukses di Cloud!' : 'Simpan Semua Pengaturan Bisnis'}</span>
+                  </>
+                )}
               </button>
             </form>
           </div>
         </div>
       )}
 
+      {/* Walk-In POS Modal (Intake Servis Pelanggan Datang) */}
+      <WalkInTicketModal
+        isOpen={isWalkInModalOpen}
+        onClose={() => setIsWalkInModalOpen(false)}
+        technicians={technicians}
+        companyInfo={safeCompany}
+        onSuccess={(_newTicket) => {
+          onRefreshData();
+        }}
+      />
+
       {/* Quick Edit Ticket Modal */}
       {editingTicket && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="relative w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden my-6">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 touch-pan-y">
+          <div className="relative w-full max-w-2xl bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col">
             
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950">
+            <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-neutral-800 bg-neutral-950 shrink-0">
               <div>
-                <h3 className="font-heading font-bold text-white text-base">
+                <h3 className="font-heading font-bold text-white text-sm sm:text-base">
                   Update Pengerjaan Tiket: {editingTicket.id}
                 </h3>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[10px] sm:text-[11px] text-neutral-400">
                   {editingTicket.customerName} • {editingTicket.deviceBrand} {editingTicket.deviceModel}
                 </p>
               </div>
               <button
                 onClick={() => setEditingTicket(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
+            <div className="p-5 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 touch-pan-y text-xs">
               
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Status Selection */}
                 <div className="space-y-1">
-                  <label className="block text-slate-300 font-medium">Status Pengerjaan</label>
+                  <label className="block text-neutral-300 font-medium">Status Pengerjaan</label>
                   <select
                     value={editStatus}
                     onChange={(e) => setEditStatus(e.target.value as TicketStatus)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-amber-500"
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
                   >
                     <option value="pending">Pending (Menunggu Antrian)</option>
                     <option value="diagnosing">Diagnosa / Pengecekan Awal</option>
@@ -1340,11 +1817,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 {/* Assigned Technician */}
                 <div className="space-y-1">
-                  <label className="block text-slate-300 font-medium">Teknisi Penanggung Jawab</label>
+                  <label className="block text-neutral-300 font-medium">Teknisi Penanggung Jawab</label>
                   <select
                     value={editTechnician}
                     onChange={(e) => setEditTechnician(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-amber-500"
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
                   >
                     <option value="">Pilih Teknisi</option>
                     {technicians.map((t) => (
@@ -1356,41 +1833,185 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               {/* Diagnosis Field */}
               <div className="space-y-1">
-                <label className="block text-slate-300 font-medium">Hasil Diagnosa & Analisa Teknisi</label>
+                <label className="block text-neutral-300 font-medium">Hasil Diagnosa & Analisa Teknisi</label>
                 <textarea
                   rows={2}
                   value={editDiagnosis}
                   onChange={(e) => setEditDiagnosis(e.target.value)}
                   placeholder="Contoh: Terjadi short pada jalur power 3V/5V motherboard karena korosi..."
-                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-amber-500"
+                  className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
 
+              {/* Replaced Components Field */}
+              <div className="space-y-1">
+                <label className="block text-neutral-300 font-medium">Komponen / Sparepart yang Diganti (Pisahkan dengan koma)</label>
+                <input
+                  type="text"
+                  value={editReplacedComponents}
+                  onChange={(e) => setEditReplacedComponents(e.target.value)}
+                  placeholder="Contoh: IC PWM Controller, 2x MOSFET Nikos, Thermal Paste Arctic MX-4"
+                  className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                />
+              </div>
+
+              {/* Photos & Documentation Section (Before, Progress, After) */}
+              <div className="p-3.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-neutral-200 flex items-center gap-1.5 text-xs">
+                    <Camera className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Dokumentasi Foto Pengerjaan Teknisi (Awal, Progres, Hasil):</span>
+                  </span>
+                  {isProcessingPhoto && (
+                    <span className="text-[10px] text-amber-400 animate-pulse flex items-center gap-1">
+                      <RefreshCw className="w-3 h-3 animate-spin" />
+                      <span>Mengompres foto...</span>
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {/* Before Image */}
+                  <div className="p-2.5 rounded-xl bg-neutral-900 border border-neutral-800 space-y-2">
+                    <span className="text-[10px] font-bold text-amber-500 uppercase block">1. Kondisi Awal Masuk</span>
+                    {editBeforeImage ? (
+                      <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700 group">
+                        <img src={editBeforeImage} alt="Kondisi Awal" className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setEditBeforeImage('')}
+                          className="absolute top-1 right-1 p-1 rounded-md bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <label className="flex flex-col items-center justify-center p-3 rounded-lg border border-dashed border-neutral-700 hover:border-amber-500 bg-neutral-950 cursor-pointer text-center transition-colors">
+                        <Camera className="w-4 h-4 text-neutral-400 mb-1" />
+                        <span className="text-[10px] text-neutral-400 font-medium">Upload Foto Awal</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) compressImageFile(file, (base64) => setEditBeforeImage(base64));
+                          }}
+                        />
+                      </label>
+                    )}
+                    <input
+                      type="text"
+                      placeholder="URL foto awal..."
+                      value={editBeforeImage}
+                      onChange={(e) => setEditBeforeImage(e.target.value)}
+                      className="w-full px-2 py-1 rounded bg-neutral-950 border border-neutral-800 text-[10px] text-neutral-300"
+                    />
+                  </div>
+
+                  {/* Progress Image */}
+                  <div className="p-2.5 rounded-xl bg-neutral-900 border border-neutral-800 space-y-2">
+                    <span className="text-[10px] font-bold text-amber-400 uppercase block">2. Progres & Komponen</span>
+                    {editProgressImage ? (
+                      <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700 group">
+                        <img src={editProgressImage} alt="Progres Pengerjaan" className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setEditProgressImage('')}
+                          className="absolute top-1 right-1 p-1 rounded-md bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <label className="flex flex-col items-center justify-center p-3 rounded-lg border border-dashed border-neutral-700 hover:border-amber-500 bg-neutral-950 cursor-pointer text-center transition-colors">
+                        <Camera className="w-4 h-4 text-neutral-400 mb-1" />
+                        <span className="text-[10px] text-neutral-400 font-medium">Upload Foto Progres</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) compressImageFile(file, (base64) => setEditProgressImage(base64));
+                          }}
+                        />
+                      </label>
+                    )}
+                    <input
+                      type="text"
+                      placeholder="URL foto progres..."
+                      value={editProgressImage}
+                      onChange={(e) => setEditProgressImage(e.target.value)}
+                      className="w-full px-2 py-1 rounded bg-neutral-950 border border-neutral-800 text-[10px] text-neutral-300"
+                    />
+                  </div>
+
+                  {/* After Image */}
+                  <div className="p-2.5 rounded-xl bg-neutral-900 border border-neutral-800 space-y-2">
+                    <span className="text-[10px] font-bold text-emerald-400 uppercase block">3. Hasil Akhir / Normal</span>
+                    {editAfterImage ? (
+                      <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700 group">
+                        <img src={editAfterImage} alt="Hasil Akhir" className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setEditAfterImage('')}
+                          className="absolute top-1 right-1 p-1 rounded-md bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <label className="flex flex-col items-center justify-center p-3 rounded-lg border border-dashed border-neutral-700 hover:border-amber-500 bg-neutral-950 cursor-pointer text-center transition-colors">
+                        <Camera className="w-4 h-4 text-neutral-400 mb-1" />
+                        <span className="text-[10px] text-neutral-400 font-medium">Upload Foto Akhir</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) compressImageFile(file, (base64) => setEditAfterImage(base64));
+                          }}
+                        />
+                      </label>
+                    )}
+                    <input
+                      type="text"
+                      placeholder="URL foto akhir..."
+                      value={editAfterImage}
+                      onChange={(e) => setEditAfterImage(e.target.value)}
+                      className="w-full px-2 py-1 rounded bg-neutral-950 border border-neutral-800 text-[10px] text-neutral-300"
+                    />
+                  </div>
+                </div>
+              </div>
+
               {/* Financial Costs */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-slate-950 border border-slate-800">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-neutral-950 border border-neutral-800">
                 <div className="space-y-1">
-                  <label className="block text-slate-400 font-medium">Biaya Sparepart (Rp)</label>
+                  <label className="block text-neutral-400 font-medium">Biaya Sparepart (Rp)</label>
                   <input
                     type="number"
                     value={editSparepartCost}
                     onChange={(e) => setEditSparepartCost(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white font-mono text-xs"
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white font-mono text-xs"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-slate-400 font-medium">Biaya Jasa Servis (Rp)</label>
+                  <label className="block text-neutral-400 font-medium">Biaya Jasa Servis (Rp)</label>
                   <input
                     type="number"
                     value={editServiceFee}
                     onChange={(e) => setEditServiceFee(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white font-mono text-xs"
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white font-mono text-xs"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-slate-400 font-medium">Total Tagihan (Rp)</label>
-                  <div className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-amber-500 font-mono font-bold text-xs flex items-center">
+                  <label className="block text-neutral-400 font-medium">Total Tagihan (Rp)</label>
+                  <div className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-amber-500 font-mono font-bold text-xs flex items-center">
                     {(Number(editSparepartCost) + Number(editServiceFee)).toLocaleString('id-ID')}
                   </div>
                 </div>
@@ -1399,11 +2020,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {/* Payment & Warranty */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="block text-slate-300 font-medium">Status Pembayaran</label>
+                  <label className="block text-neutral-300 font-medium">Status Pembayaran</label>
                   <select
                     value={editPaymentStatus}
                     onChange={(e) => setEditPaymentStatus(e.target.value as PaymentStatus)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-amber-500"
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
                   >
                     <option value="unpaid">Belum Dibayar (Unpaid)</option>
                     <option value="down_payment">Uang Muka / DP</option>
@@ -1413,19 +2034,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-slate-300 font-medium">Masa Garansi</label>
+                  <label className="block text-neutral-300 font-medium">Masa Garansi</label>
                   <input
                     type="text"
                     value={editWarranty}
                     onChange={(e) => setEditWarranty(e.target.value)}
-                    placeholder="Contoh: 30 Hari Garansi Lutek"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-amber-500"
+                    placeholder="Contoh: 30 Hari Garansi LUTECH"
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
                   />
                 </div>
               </div>
 
               {/* Add Progress Log Step */}
-              <div className="pt-2 border-t border-slate-800 space-y-2">
+              <div className="pt-2 border-t border-neutral-800 space-y-2">
                 <label className="block text-amber-500 font-bold">
                   Tambah Catatan Log Progres Baru (Akan tampil di tracker pelanggan):
                 </label>
@@ -1435,14 +2056,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     placeholder="Nama Teknisi"
                     value={newProgressTech}
                     onChange={(e) => setNewProgressTech(e.target.value)}
-                    className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white"
+                    className="px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white"
                   />
                   <input
                     type="text"
                     placeholder="Deskripsi langkah pengerjaan (misal: Komponen IC diganti & solder ulang)..."
                     value={newProgressNote}
                     onChange={(e) => setNewProgressNote(e.target.value)}
-                    className="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white"
+                    className="sm:col-span-2 px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white"
                   />
                 </div>
               </div>
@@ -1450,20 +2071,45 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* Modal Footer */}
-            <div className="flex items-center justify-between px-6 py-4 border-t border-slate-800 bg-slate-950">
+            <div className="flex items-center justify-between px-6 py-4 border-t border-neutral-800 bg-neutral-950">
               <button
                 type="button"
                 onClick={() => setEditingTicket(null)}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs"
+                className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-semibold text-xs"
               >
                 Batal
               </button>
 
               <div className="flex items-center gap-2">
+                {/* 1-Click Convert to Portfolio Button */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleSaveTicket();
+                    if (editingTicket) {
+                      convertTicketToPortfolio({
+                        ...editingTicket,
+                        status: editStatus,
+                        assignedTechnician: editTechnician,
+                        diagnosis: editDiagnosis,
+                        beforeImageUrl: editBeforeImage,
+                        progressImageUrl: editProgressImage,
+                        afterImageUrl: editAfterImage,
+                        replacedComponents: editReplacedComponents.split(',').map(s => s.trim()).filter(Boolean)
+                      });
+                    }
+                  }}
+                  title="Simpan & Buka Form Portofolio Terisi Otomatis"
+                  className="px-3.5 py-2 rounded-xl bg-pink-500/10 hover:bg-pink-500/20 text-pink-400 border border-pink-500/30 font-bold text-xs flex items-center gap-1.5 transition-colors"
+                >
+                  <Instagram className="w-3.5 h-3.5" />
+                  <span>Jadikan Portofolio</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => sendWhatsAppUpdate(editingTicket)}
-                  className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-md"
+                  className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-1.5 shadow-md"
                 >
                   <MessageCircle className="w-3.5 h-3.5" />
                   <span>Kirim WA</span>
@@ -1472,7 +2118,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <button
                   type="button"
                   onClick={handleSaveTicket}
-                  className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-amber-900/20"
+                  className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-amber-900/20"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>Simpan Perubahan</span>

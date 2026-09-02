@@ -18,7 +18,12 @@ export const initialCompanyInfo: CompanyInfo = {
     bankName: 'Bank Nagari / BCA',
     accountNumber: '7100 0201 99281',
     accountHolder: 'LUTECH Padang / Ilham Pratama'
-  }
+  },
+  technicianEmail: 'luthfi2264a@gmail.com',
+  enableEmailNotification: true,
+  enableWhatsAppRedirect: true,
+  whatsappWebhookUrl: '',
+  whatsappWebhookToken: ''
 };
 
 export const initialTechnicians: Technician[] = [

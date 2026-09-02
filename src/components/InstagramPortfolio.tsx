@@ -25,21 +25,28 @@ import { CompanyInfo, PortfolioItem } from '../types';
 import { StorageService } from '../services/storage';
 import { initialCompanyInfo } from '../data/initialData';
 import { EmptyState } from './EmptyState';
+import { PortfolioSkeleton } from './Skeletons';
 
 interface InstagramPortfolioProps {
   companyInfo?: CompanyInfo;
   onOpenBooking?: () => void;
+  isLoading?: boolean;
 }
 
 export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
   companyInfo = initialCompanyInfo,
   onOpenBooking = () => {},
+  isLoading = false,
 }) => {
   const safeCompany = companyInfo || initialCompanyInfo;
   const [items, setItems] = useState<PortfolioItem[]>(() => StorageService.getPortfolios());
   const [activeCategory, setActiveCategory] = useState<string>('Semua');
   const [selectedItem, setSelectedItem] = useState<PortfolioItem | null>(null);
   const [isMuted, setIsMuted] = useState(true);
+
+  if (isLoading) {
+    return <PortfolioSkeleton />;
+  }
 
   const categories = ['Semua', 'Laptop', 'PC Desktop', 'Rakit PC', 'Konsultasi IT', 'Restorasi'];
 
@@ -69,7 +76,7 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
           <h1 className="font-heading font-black text-3xl sm:text-4xl text-white">
             Galeri Portofolio & <span className="text-[#FFC107]">Reels Servis</span>
           </h1>
-          <p className="text-sm text-slate-300 max-w-2xl">
+          <p className="text-sm text-neutral-300 max-w-2xl">
             Transparansi pengerjaan adalah prinsip utama LUTECH Padang. Saksikan bagaimana kami mengatasi masalah motherboard mati total, rekonstruksi engsel, repaste suhu dingin, hingga perakitan PC gaming custom!
           </p>
         </div>
@@ -98,7 +105,7 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
 
       {/* Category Pills Filter */}
       <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-        <Filter className="w-4 h-4 text-slate-400 shrink-0 mr-1" />
+        <Filter className="w-4 h-4 text-neutral-400 shrink-0 mr-1" />
         {categories.map((cat) => (
           <button
             key={cat}
@@ -121,7 +128,7 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
             <div
               key={item.id}
               onClick={() => setSelectedItem(item)}
-              className="group rounded-2xl bg-black border border-neutral-800 hover:border-amber-500/50 shadow-xl overflow-hidden cursor-pointer transition-all duration-300 flex flex-col hover:-translate-y-1"
+              className="group rounded-2xl bg-black border border-neutral-800 hover:border-amber-500/50 shadow-xl overflow-hidden cursor-pointer transition-all duration-300 flex flex-col hover:-tranneutral-y-1"
             >
               {/* Media Thumbnail Box */}
               <div className="relative aspect-[4/3] bg-black overflow-hidden">
@@ -189,7 +196,7 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
                   </div>
 
                   <div className="p-2.5 rounded-lg bg-neutral-900 border border-neutral-800">
-                    <span className="text-[10px] font-bold uppercase text-neutral-400 block mb-0.5">✅ Solusi Lutek:</span>
+                    <span className="text-[10px] font-bold uppercase text-neutral-400 block mb-0.5">✅ Solusi LUTECH:</span>
                     <p className="text-neutral-300 line-clamp-2 leading-relaxed">{item.solution}</p>
                   </div>
 
@@ -237,18 +244,18 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
 
       {/* Video / Detail Modal */}
       {selectedItem && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-6">
-          <div className="relative w-full max-w-4xl bg-black border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden my-6">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 touch-pan-y">
+          <div className="relative w-full max-w-4xl bg-black border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col">
             
             {/* Close Button */}
             <button
               onClick={() => setSelectedItem(null)}
-              className="absolute top-4 right-4 z-20 p-2 rounded-full bg-black/80 text-neutral-400 hover:text-white border border-neutral-700 transition-colors"
+              className="absolute top-3 right-3 z-20 p-2 rounded-full bg-black/80 text-neutral-400 hover:text-white border border-neutral-700 transition-colors shadow-lg"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12">
+            <div className="grid grid-cols-1 lg:grid-cols-12 overflow-y-auto overscroll-contain flex-1 touch-pan-y">
               
               {/* Left Column: Video Player */}
               <div className="lg:col-span-7 bg-black flex items-center justify-center relative min-h-[320px] lg:min-h-[480px]">
@@ -294,7 +301,7 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
                     </div>
                     <div>
                       <h4 className="font-heading font-bold text-sm text-white flex items-center gap-1.5">
-                        <span>lutekpadang</span>
+                        <span>lutech_padang</span>
                         <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
                       </h4>
                       <p className="text-[11px] text-neutral-400">Padang, Sumatera Barat</p>
@@ -315,14 +322,41 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
                   {/* Problem & Solution Detailed */}
                   <div className="space-y-2.5 text-xs">
                     <div className="p-3 rounded-xl bg-neutral-800/50 border border-neutral-700/50 space-y-1">
-                      <p className="font-bold text-neutral-400 uppercase text-[10px]">⚠️ Kendala:</p>
+                      <p className="font-bold text-amber-500 uppercase text-[10px]">⚠️ Kendala:</p>
                       <p className="text-neutral-200 leading-relaxed">{selectedItem.problem}</p>
                     </div>
 
                     <div className="p-3 rounded-xl bg-neutral-800/50 border border-neutral-700/50 space-y-1">
-                      <p className="font-bold text-neutral-400 uppercase text-[10px]">🛠️ Solusi Pengerjaan:</p>
+                      <p className="font-bold text-emerald-400 uppercase text-[10px]">🛠️ Solusi Pengerjaan:</p>
                       <p className="text-neutral-200 leading-relaxed">{selectedItem.solution}</p>
                     </div>
+
+                    {/* Before & After Stage Comparison */}
+                    {(selectedItem.beforeImageUrl || selectedItem.afterImageUrl) && (
+                      <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-2">
+                        <p className="font-bold text-neutral-300 uppercase text-[10px] flex items-center gap-1.5">
+                          <span>📸 Dokumentasi Unit:</span>
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          {selectedItem.beforeImageUrl && (
+                            <div className="space-y-1">
+                              <span className="text-[10px] text-amber-500 font-bold block">Kondisi Awal:</span>
+                              <div className="aspect-video rounded-lg overflow-hidden border border-neutral-800 bg-neutral-900">
+                                <img src={selectedItem.beforeImageUrl} alt="Kondisi Awal" className="w-full h-full object-cover" />
+                              </div>
+                            </div>
+                          )}
+                          {selectedItem.afterImageUrl && (
+                            <div className="space-y-1">
+                              <span className="text-[10px] text-emerald-400 font-bold block">Hasil Selesai:</span>
+                              <div className="aspect-video rounded-lg overflow-hidden border border-neutral-800 bg-neutral-900">
+                                <img src={selectedItem.afterImageUrl} alt="Hasil Selesai" className="w-full h-full object-cover" />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
 
                     {selectedItem.replacedComponents && selectedItem.replacedComponents.length > 0 && (
                       <div className="p-3 rounded-xl bg-neutral-800/50 border border-neutral-700/50 space-y-1">

@@ -108,7 +108,7 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
     if (onBookingSuccess) onBookingSuccess(newTicket);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customerName.trim() || !customerPhone.trim() || !deviceBrand.trim() || !problemDescription.trim()) {
       alert('Mohon lengkapi Nama, No. WhatsApp, Tipe/Merk Perangkat, dan Deskripsi Kendala.');
@@ -145,6 +145,29 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
         technicianNotes: 'Didaftarkan melalui form website LUTECH Padang.'
       });
 
+      // Send background notification to technician (Email & WhatsApp Webhook)
+      fetch('/api/notify-new-ticket', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ticketId: newTicket.id,
+          customerName: newTicket.customerName,
+          customerPhone: newTicket.customerPhone,
+          customerAddress: newTicket.customerAddress,
+          deviceBrand: newTicket.deviceBrand,
+          deviceType: newTicket.deviceType,
+          problemDescription: newTicket.problemDescription,
+          symptoms: newTicket.symptoms,
+          deliveryType: newTicket.deliveryType,
+          technicianEmail: safeCompany.technicianEmail || 'luthfi2264a@gmail.com',
+          enableEmail: safeCompany.enableEmailNotification !== false,
+          webhookUrl: safeCompany.whatsappWebhookUrl,
+          webhookToken: safeCompany.whatsappWebhookToken
+        })
+      }).catch((notifErr) => {
+        console.warn('Background notification dispatch warning:', notifErr);
+      });
+
       // trigger confetti celebration
       confetti({
         particleCount: 80,
@@ -177,20 +200,20 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-6">
-      <div className="relative w-full max-w-2xl bg-[#141414] border border-[#2B2B2B] rounded-2xl shadow-2xl overflow-hidden my-8">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 touch-pan-y">
+      <div className="relative w-full max-w-2xl bg-[#141414] border border-[#2B2B2B] rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col">
         
         {/* Header Modal */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#2B2B2B] bg-[#0D0D0D]">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[#2B2B2B] bg-[#0D0D0D] shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FFC107]/10 border border-[#FFC107]/30 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-[#FFC107]/10 border border-[#FFC107]/30 flex items-center justify-center shrink-0">
               <Wrench className="w-5 h-5 text-[#FFC107]" />
             </div>
             <div>
-              <h2 className="font-heading font-black text-lg text-white">
+              <h2 className="font-heading font-black text-base sm:text-lg text-white">
                 {createdTicket ? 'Tiket Servis Berhasil Dibuat!' : 'Form Booking Servis PC & Laptop'}
               </h2>
-              <p className="text-xs text-slate-400 font-medium">
+              <p className="text-[11px] sm:text-xs text-neutral-400 font-medium">
                 {createdTicket ? 'Simpan nomor tiket untuk cek progres pengerjaan' : 'LUTECH Service & Solution • Solusi Terpercaya PC & Laptop'}
               </p>
             </div>
@@ -198,7 +221,7 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
           <button
             id="close-booking-modal-btn"
             onClick={onClose}
-            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-[#2B2B2B] transition-colors"
+            className="p-2 rounded-lg text-neutral-400 hover:text-white hover:bg-[#2B2B2B] transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -206,7 +229,7 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
 
         {/* Success View */}
         {createdTicket ? (
-          <div className="p-6 sm:p-8 space-y-6 text-center">
+          <div className="p-5 sm:p-8 space-y-6 text-center overflow-y-auto overscroll-contain flex-1">
             
             <div className="w-16 h-16 rounded-full bg-[#FFC107]/15 border border-[#FFC107]/40 flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-8 h-8 text-[#FFC107]" />
@@ -216,14 +239,14 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
               <h3 className="font-heading font-black text-2xl text-white">
                 Pendaftaran Servis Sukses!
               </h3>
-              <p className="text-sm text-slate-300 max-w-md mx-auto">
+              <p className="text-sm text-neutral-300 max-w-md mx-auto">
                 Halo <strong className="text-[#FFC107]">{createdTicket.customerName}</strong>, perangkat <strong className="text-white">{createdTicket.deviceBrand}</strong> Anda telah terdaftar di sistem LUTECH Padang.
               </p>
             </div>
 
             {/* Ticket Card */}
             <div className="p-5 rounded-xl bg-[#0D0D0D] border border-[#FFC107]/40 max-w-md mx-auto space-y-3 text-left">
-              <div className="flex items-center justify-between text-xs text-slate-400 border-b border-[#2B2B2B] pb-2">
+              <div className="flex items-center justify-between text-xs text-neutral-400 border-b border-[#2B2B2B] pb-2">
                 <span>Nomor Tiket Anda:</span>
                 <span className="text-[#FFC107] font-bold">Status: Antrean Diagnosa</span>
               </div>
@@ -242,10 +265,21 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                 </button>
               </div>
 
-              <div className="text-xs text-slate-300 space-y-1 pt-1">
+              <div className="text-xs text-neutral-300 space-y-1 pt-1">
                 <p>📍 Lokasi: {createdTicket.customerAddress}</p>
                 <p>⚙️ Kendala: {createdTicket.problemDescription}</p>
               </div>
+            </div>
+
+            {/* Notification Badges */}
+            <div className="max-w-md mx-auto p-3 bg-emerald-950/40 border border-emerald-500/30 rounded-xl text-left text-xs space-y-1">
+              <div className="flex items-center gap-1.5 font-bold text-emerald-400">
+                <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>Notifikasi Otomatis Terkirim ke Teknisi</span>
+              </div>
+              <p className="text-neutral-300 text-[11px]">
+                Sistem LUTECH telah mengirimkan ringkasan tiket ke email teknisi (<span className="text-amber-300">{safeCompany.technicianEmail || 'luthfi2264a@gmail.com'}</span>). Anda juga dapat langsung konfirmasi via tombol WhatsApp di bawah.
+              </p>
             </div>
 
             {/* WhatsApp CTA */}
@@ -264,13 +298,13 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
               <button
                 id="done-booking-btn"
                 onClick={onClose}
-                className="w-full py-3 px-4 rounded-xl bg-[#2B2B2B] hover:bg-[#3A3A3A] text-slate-200 font-bold text-sm transition-colors"
+                className="w-full py-3 px-4 rounded-xl bg-[#2B2B2B] hover:bg-[#3A3A3A] text-neutral-200 font-bold text-sm transition-colors"
               >
                 Tutup & Lacak Status Nanti
               </button>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[#1A1A1A] border border-[#FFC107]/30 text-xs text-slate-200 text-left flex items-start gap-2.5">
+            <div className="p-3.5 rounded-xl bg-[#1A1A1A] border border-[#FFC107]/30 text-xs text-neutral-200 text-left flex items-start gap-2.5">
               <ShieldCheck className="w-4 h-4 text-[#FFC107] shrink-0 mt-0.5" />
               <span>
                 <strong className="text-[#FFC107]">Komitmen LUTECH:</strong> Kami memberikan jaminan <em>Bergaransi, Cepat, Profesional & Terpercaya</em>. Setiap progres servis dapat Anda pantau via menu <em>Lacak Tiket</em>!
@@ -280,7 +314,7 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
           </div>
         ) : (
           /* Input Form */
-          <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+          <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5 overflow-y-auto overscroll-contain flex-1 touch-pan-y">
             
             {/* Customer Information */}
             <div className="space-y-3">
@@ -291,7 +325,7 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
               
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-300 font-medium mb-1">Nama Lengkap *</label>
+                  <label className="block text-xs text-neutral-300 font-medium mb-1">Nama Lengkap *</label>
                   <input
                     id="booking-name-input"
                     type="text"
@@ -304,7 +338,7 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs text-slate-300 font-medium mb-1">Nomor WhatsApp Aktif *</label>
+                  <label className="block text-xs text-neutral-300 font-medium mb-1">Nomor WhatsApp Aktif *</label>
                   <input
                     id="booking-phone-input"
                     type="tel"
@@ -318,7 +352,7 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs text-slate-300 font-medium mb-1">Alamat / Area di Kota Padang</label>
+                <label className="block text-xs text-neutral-300 font-medium mb-1">Alamat / Area di Kota Padang</label>
                 <input
                   id="booking-address-input"
                   type="text"
@@ -355,7 +389,7 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                       className={`p-2.5 rounded-xl border text-center flex flex-col items-center gap-1 transition-all ${
                         isSelected 
                           ? 'bg-[#FFC107]/15 border-[#FFC107] text-[#FFC107]' 
-                          : 'bg-[#0D0D0D] border-[#2B2B2B] text-slate-400 hover:border-slate-600'
+                          : 'bg-[#0D0D0D] border-[#2B2B2B] text-neutral-400 hover:border-neutral-600'
                       }`}
                     >
                       <Icon className="w-4 h-4" />
@@ -367,7 +401,7 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-300 font-medium mb-1">Merk & Tipe / Seri *</label>
+                  <label className="block text-xs text-neutral-300 font-medium mb-1">Merk & Tipe / Seri *</label>
                   <input
                     id="booking-brand-input"
                     type="text"
@@ -380,7 +414,7 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs text-slate-300 font-medium mb-1">Kategori Permintaan Servis</label>
+                  <label className="block text-xs text-neutral-300 font-medium mb-1">Kategori Permintaan Servis</label>
                   <select
                     id="booking-category-select"
                     value={serviceCategory}
@@ -417,11 +451,11 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                       className={`text-left px-3 py-2 rounded-xl text-xs border transition-colors flex items-center gap-2 ${
                         checked 
                           ? 'bg-[#FFC107]/15 border-[#FFC107] text-[#FFC107]' 
-                          : 'bg-[#0D0D0D] border-[#2B2B2B] text-slate-400 hover:border-slate-600'
+                          : 'bg-[#0D0D0D] border-[#2B2B2B] text-neutral-400 hover:border-neutral-600'
                       }`}
                     >
                       <div className={`w-3.5 h-3.5 rounded flex items-center justify-center border ${
-                        checked ? 'bg-[#FFC107] border-[#FFC107] text-black' : 'border-slate-700'
+                        checked ? 'bg-[#FFC107] border-[#FFC107] text-black' : 'border-neutral-700'
                       }`}>
                         {checked && <CheckCircle2 className="w-3 h-3 text-black" />}
                       </div>
@@ -444,7 +478,7 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                 placeholder="Ceritakan kronologinya (misal: terkena tumpahan air, tiba-tiba mati saat render, suhu sangat panas, atau layar bergaris)..."
                 value={problemDescription}
                 onChange={(e) => setProblemDescription(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D0D] border border-[#2B2B2B] text-white text-sm focus:border-[#FFC107] focus:outline-none placeholder-slate-500"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D0D] border border-[#2B2B2B] text-white text-sm focus:border-[#FFC107] focus:outline-none placeholder-neutral-500"
               />
             </div>
 
@@ -478,11 +512,11 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                     className={`p-3 rounded-xl border text-left transition-all ${
                       deliveryType === opt.id 
                         ? 'bg-[#FFC107]/15 border-[#FFC107] text-[#FFC107]' 
-                        : 'bg-[#0D0D0D] border-[#2B2B2B] text-slate-400 hover:border-slate-700'
+                        : 'bg-[#0D0D0D] border-[#2B2B2B] text-neutral-400 hover:border-neutral-700'
                     }`}
                   >
                     <p className="font-bold text-xs text-white">{opt.title}</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">{opt.desc}</p>
+                    <p className="text-[11px] text-neutral-400 mt-0.5">{opt.desc}</p>
                   </button>
                 ))}
               </div>
@@ -493,7 +527,7 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-xl bg-[#2B2B2B] hover:bg-[#3A3A3A] text-slate-300 text-xs font-bold"
+                className="px-4 py-2.5 rounded-xl bg-[#2B2B2B] hover:bg-[#3A3A3A] text-neutral-300 text-xs font-bold"
               >
                 Batal
               </button>

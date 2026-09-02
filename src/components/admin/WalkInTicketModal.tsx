@@ -1,0 +1,455 @@
+import React, { useState } from 'react';
+import { 
+  X, 
+  Laptop, 
+  User, 
+  Phone, 
+  MapPin, 
+  Wrench, 
+  ShieldCheck, 
+  DollarSign, 
+  CheckCircle2, 
+  Printer, 
+  MessageCircle,
+  PlusCircle,
+  Key,
+  Package
+} from 'lucide-react';
+import { ServiceTicket, Technician, CompanyInfo, DeviceType, ServiceCategory } from '../../types';
+import { StorageService } from '../../services/storage';
+import { sendTicketNotificationEmail } from '../../services/mail';
+
+interface WalkInTicketModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  technicians: Technician[];
+  companyInfo?: CompanyInfo;
+  onSuccess: (newTicket: ServiceTicket) => void;
+}
+
+export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
+  isOpen,
+  onClose,
+  technicians,
+  companyInfo,
+  onSuccess,
+}) => {
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [customerAddress, setCustomerAddress] = useState('Kota Padang');
+  
+  const [deviceType, setDeviceType] = useState<DeviceType>('laptop');
+  const [deviceBrand, setDeviceBrand] = useState('Asus');
+  const [deviceModel, setDeviceModel] = useState('');
+  const [deviceSerial, setDeviceSerial] = useState('');
+  const [devicePassword, setDevicePassword] = useState('');
+  
+  const [includedAccessories, setIncludedAccessories] = useState<string[]>(['Unit Utama', 'Charger / Adaptor']);
+  const [serviceCategory, setServiceCategory] = useState<ServiceCategory>('mati_total');
+  const [problemDescription, setProblemDescription] = useState('');
+  
+  const [assignedTechnician, setAssignedTechnician] = useState<string>(technicians[0]?.name || 'Ilham (Lead Tech)');
+  const [estimatedCost, setEstimatedCost] = useState<number>(150000);
+  const [downPayment, setDownPayment] = useState<number>(0);
+  const [technicianNotes, setTechnicianNotes] = useState('');
+
+  const [createdTicket, setCreatedTicket] = useState<ServiceTicket | null>(null);
+
+  if (!isOpen) return null;
+
+  const handleToggleAccessory = (acc: string) => {
+    if (includedAccessories.includes(acc)) {
+      setIncludedAccessories(includedAccessories.filter(a => a !== acc));
+    } else {
+      setIncludedAccessories([...includedAccessories, acc]);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customerName.trim() || !customerPhone.trim() || !deviceModel.trim()) return;
+
+    const fullIssueDesc = `${problemDescription.trim()}${
+      devicePassword ? ` | [PIN/Password Unit: ${devicePassword}]` : ''
+    }${
+      includedAccessories.length > 0 ? ` | [Kelengkapan: ${includedAccessories.join(', ')}]` : ''
+    }`;
+
+    const newTicketData: Partial<ServiceTicket> = {
+      customerName: customerName.trim(),
+      customerPhone: customerPhone.trim(),
+      customerAddress: customerAddress.trim() || 'Kota Padang',
+      city: 'Padang',
+      deviceType,
+      deviceBrand: deviceBrand.trim(),
+      deviceModel: deviceModel.trim(),
+      deviceSerial: deviceSerial.trim() || '-',
+      serviceCategory,
+      category: deviceType === 'pc' ? 'pc_desktop' : deviceType === 'custom_pc' ? 'pc_assembly' : 'laptop',
+      problemDescription: fullIssueDesc,
+      issueDescription: fullIssueDesc,
+      symptoms: [serviceCategory.replace(/_/g, ' ')],
+      deliveryType: 'dropoff',
+      status: 'diagnosing',
+      technicianName: assignedTechnician,
+      assignedTechnician,
+      diagnosis: 'Unit diterima di workshop LUTECH, sedang dalam antrian inspeksi teknisi.',
+      diagnosedProblem: 'Unit diterima di workshop LUTECH, sedang dalam antrian inspeksi teknisi.',
+      serviceFee: estimatedCost,
+      sparepartCost: 0,
+      laborFee: estimatedCost,
+      partsFee: 0,
+      totalFee: estimatedCost,
+      paidAmount: downPayment,
+      paymentStatus: downPayment >= estimatedCost && estimatedCost > 0 ? 'paid' : downPayment > 0 ? 'down_payment' : 'unpaid',
+      warranty: '30 Hari Garansi Resmi LUTECH',
+      technicianNotes: technicianNotes.trim() || 'Diterima langsung dari pelanggan di workshop.',
+    };
+
+    const created = StorageService.createTicket(newTicketData);
+    sendTicketNotificationEmail(created, companyInfo);
+
+    setCreatedTicket(created);
+    onSuccess(created);
+  };
+
+  const sendWhatsAppReceipt = (ticket: ServiceTicket) => {
+    const text = encodeURIComponent(
+      `*TANDA TERIMA SERVIS — LUTECH PADANG*\n\nHalo Kak *${ticket.customerName}*,\nUnit Anda telah resmi terdaftar di sistem kami:\n\n` +
+      `📌 *No. Tiket*: *${ticket.id}*\n` +
+      `💻 *Perangkat*: ${ticket.deviceBrand} ${ticket.deviceModel}\n` +
+      `🛠️ *Keluhan*: ${ticket.problemDescription}\n` +
+      `👨‍🔧 *Teknisi*: ${ticket.assignedTechnician}\n` +
+      `💰 *Estimasi Biaya*: Rp ${(ticket.totalFee || 0).toLocaleString('id-ID')}\n` +
+      `💵 *Uang Muka (DP)*: Rp ${(ticket.paidAmount || 0).toLocaleString('id-ID')}\n\n` +
+      `Pantau live status pengerjaan, foto bukti komponen, dan detail servis Anda secara online di:\n` +
+      `${window.location.origin}\n\n` +
+      `Alamat Workshop: Jl. Jayapura No. F19, Ulak Karang Sel., Padang Utara (WA: 0858-0578-6626).\n` +
+      `Terima kasih telah mempercayakan perbaikan laptop Anda kepada LUTECH Padang!`
+    );
+    window.open(`https://wa.me/62${ticket.customerPhone.replace(/^0/, '')}?text=${text}`, '_blank');
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 touch-pan-y">
+      <div className="w-full max-w-2xl bg-neutral-900 border border-neutral-800 rounded-3xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col">
+        
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-neutral-800 p-5 sm:p-6 bg-neutral-950/60 shrink-0">
+          <div className="space-y-1">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/30">
+              POS Intake Form • Walk-In Workshop
+            </span>
+            <h3 className="font-heading font-extrabold text-base sm:text-xl text-white flex items-center gap-2">
+              <PlusCircle className="w-5 h-5 text-amber-500 shrink-0" />
+              <span>Input Tiket Servis (Pelanggan Datang)</span>
+            </h3>
+            <p className="text-[11px] sm:text-xs text-neutral-400">
+              Formulir penerimaan unit langsung di meja service LUTECH Padang oleh teknisi / kasir.
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Success Confirmation Card */}
+        {createdTicket ? (
+          <div className="p-6 sm:p-8 space-y-4 text-center overflow-y-auto overscroll-contain flex-1">
+            <div className="p-6 rounded-2xl bg-emerald-950/40 border border-emerald-500/40 space-y-4 text-center">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center mx-auto">
+                <CheckCircle2 className="w-7 h-7" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="font-heading font-bold text-white text-lg">Tiket Servis Berhasil Diterbitkan!</h4>
+                <p className="text-xs text-neutral-300">
+                  Nomor Tiket: <strong className="font-mono text-amber-400 text-base">{createdTicket.id}</strong>
+                </p>
+                <p className="text-[11px] text-neutral-400">
+                  Data unit telah masuk ke antrean teknisi ({createdTicket.assignedTechnician}).
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => sendWhatsAppReceipt(createdTicket)}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-bold text-xs flex items-center gap-2 shadow-lg transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Kirim Resi ke WhatsApp Pelanggan</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-4 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-xs flex items-center gap-2 border border-neutral-700 transition-colors"
+                >
+                  <Printer className="w-4 h-4 text-amber-400" />
+                  <span>Cetak Nota Penerimaan</span>
+                </button>
+              </div>
+
+              <div className="pt-3">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="text-xs text-neutral-400 hover:text-neutral-200 underline"
+                >
+                  Tutup Jendela Ini
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4 text-xs p-5 sm:p-6 overflow-y-auto overscroll-contain flex-1 touch-pan-y">
+            
+            {/* Bagian 1: Data Pelanggan */}
+            <div className="space-y-3 p-4 rounded-2xl bg-neutral-950 border border-neutral-800">
+              <h4 className="font-semibold text-neutral-200 flex items-center gap-1.5 text-xs">
+                <User className="w-4 h-4 text-amber-500" />
+                <span>1. Identitas Pelanggan</span>
+              </h4>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-neutral-400">Nama Lengkap Pelanggan *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: Rahmat Hidayat"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-neutral-400">Nomor WhatsApp Aktif *</label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="0812-xxxx-xxxx"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-neutral-400">Alamat / Wilayah (Padang)</label>
+                <input
+                  type="text"
+                  placeholder="Contoh: Jl. Khatib Sulaiman / Ulak Karang"
+                  value={customerAddress}
+                  onChange={(e) => setCustomerAddress(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                />
+              </div>
+            </div>
+
+            {/* Bagian 2: Data Perangkat */}
+            <div className="space-y-3 p-4 rounded-2xl bg-neutral-950 border border-neutral-800">
+              <h4 className="font-semibold text-neutral-200 flex items-center gap-1.5 text-xs">
+                <Laptop className="w-4 h-4 text-amber-500" />
+                <span>2. Spesifikasi Unit & Kelengkapan</span>
+              </h4>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-neutral-400">Tipe Perangkat</label>
+                  <select
+                    value={deviceType}
+                    onChange={(e) => setDeviceType(e.target.value as DeviceType)}
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                  >
+                    <option value="laptop">Laptop / Notebook</option>
+                    <option value="pc">PC Desktop / Tower</option>
+                    <option value="custom_pc">Rakit PC Gaming</option>
+                    <option value="aio">All-In-One (AIO)</option>
+                    <option value="macbook">MacBook / iMac</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-neutral-400">Merk / Brand</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Asus, Lenovo, Acer, HP, Dell, Apple"
+                    value={deviceBrand}
+                    onChange={(e) => setDeviceBrand(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-neutral-400">Seri / Model Lengkap *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: ROG Strix G15 / Ideapad 3"
+                    value={deviceModel}
+                    onChange={(e) => setDeviceModel(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-neutral-400 flex items-center gap-1">
+                    <Key className="w-3 h-3 text-amber-500" />
+                    <span>PIN / Password Windows/Mac (Untuk QC Testing)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Jika ada sandi (misal: 123456 / Tidak ada)"
+                    value={devicePassword}
+                    onChange={(e) => setDevicePassword(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 font-mono text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-neutral-400 flex items-center gap-1">
+                    <Package className="w-3 h-3 text-amber-500" />
+                    <span>Kelengkapan yang Ditinggal:</span>
+                  </label>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {['Unit Utama', 'Charger / Adaptor', 'Tas Laptop', 'Mouse / Aksesoris', 'Box / Dus'].map((acc) => (
+                      <button
+                        type="button"
+                        key={acc}
+                        onClick={() => handleToggleAccessory(acc)}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-semibold transition-colors ${
+                          includedAccessories.includes(acc)
+                            ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
+                            : 'bg-neutral-900 text-neutral-400 border border-neutral-800'
+                        }`}
+                      >
+                        {includedAccessories.includes(acc) ? '✓ ' : '+ '}
+                        {acc}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Bagian 3: Kerusakan & Diagnosa Awal */}
+            <div className="space-y-3 p-4 rounded-2xl bg-neutral-950 border border-neutral-800">
+              <h4 className="font-semibold text-neutral-200 flex items-center gap-1.5 text-xs">
+                <Wrench className="w-4 h-4 text-amber-500" />
+                <span>3. Keluhan & Kategori Kerusakan</span>
+              </h4>
+
+              <div className="space-y-1">
+                <label className="block text-neutral-400">Kategori Masalah</label>
+                <select
+                  value={serviceCategory}
+                  onChange={(e) => setServiceCategory(e.target.value as ServiceCategory)}
+                  className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                >
+                  <option value="mati_total">Mati Total / No Power / Kena Air</option>
+                  <option value="no_display">Mesin Nyala Tapi Layar Blank Hitam</option>
+                  <option value="bluescreen">Blue Screen / Sering Mati Mendadak / Hang</option>
+                  <option value="overheating">Overheating / Kipas Bising / Butuh Thermal Paste</option>
+                  <option value="layar_lcd">Ganti Layar LCD / Garis / Pecah</option>
+                  <option value="keyboard_touchpad">Keyboard Eror / Mengetik Sendiri / Trackpad</option>
+                  <option value="engsel_casing">Engsel Patah / Body Retak / Restorasi</option>
+                  <option value="upgrade_ssd_ram">Upgrade SSD NVMe / Tambah RAM / Rakit PC</option>
+                  <option value="software_os">Instal Ulang Windows / Recovery Data / Driver</option>
+                  <option value="lainnya">Lainnya / Konsultasi Pengecekan</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-neutral-400">Rincian Keluhan Pelanggan *</label>
+                <textarea
+                  rows={2}
+                  required
+                  placeholder="Ceritakan kronologi kerusakan dari pelanggan..."
+                  value={problemDescription}
+                  onChange={(e) => setProblemDescription(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Bagian 4: Penugasan Teknisi & Biaya */}
+            <div className="space-y-3 p-4 rounded-2xl bg-neutral-950 border border-neutral-800">
+              <h4 className="font-semibold text-neutral-200 flex items-center gap-1.5 text-xs">
+                <DollarSign className="w-4 h-4 text-amber-500" />
+                <span>4. Penugasan & Estimasi Biaya</span>
+              </h4>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-neutral-400">Teknisi Penanggung Jawab</label>
+                  <select
+                    value={assignedTechnician}
+                    onChange={(e) => setAssignedTechnician(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                  >
+                    {technicians.map((t) => (
+                      <option key={t.id} value={t.name}>{t.name} ({t.role})</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-neutral-400">Estimasi Biaya Awal (Rp)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={10000}
+                    value={estimatedCost}
+                    onChange={(e) => setEstimatedCost(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white font-mono focus:outline-none focus:border-amber-500 text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-neutral-400">Uang Muka / DP (Rp)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={10000}
+                    value={downPayment}
+                    onChange={(e) => setDownPayment(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-emerald-400 font-mono focus:outline-none focus:border-amber-500 text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Submit Action */}
+            <div className="pt-2 flex gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-1/3 py-3 rounded-2xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-semibold"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="w-2/3 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-extrabold flex items-center justify-center gap-2 shadow-xl shadow-amber-900/20 transition-all"
+              >
+                <PlusCircle className="w-4 h-4" />
+                <span>Terbitkan Tiket & Cetak Resi</span>
+              </button>
+            </div>
+
+          </form>
+        )}
+
+      </div>
+    </div>
+  );
+};

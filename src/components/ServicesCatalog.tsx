@@ -19,11 +19,13 @@ import {
 import { CompanyInfo, ServiceCategory, ServicePackage } from '../types';
 import { StorageService } from '../services/storage';
 import { initialCompanyInfo } from '../data/initialData';
+import { ServicesSkeleton } from './Skeletons';
 
 interface ServicesCatalogProps {
   companyInfo?: CompanyInfo;
   onSelectService?: (_category: ServiceCategory) => void;
   onOpenBooking?: () => void;
+  isLoading?: boolean;
 }
 
 const FAQS = [
@@ -49,10 +51,15 @@ export const ServicesCatalog: React.FC<ServicesCatalogProps> = ({
   companyInfo = initialCompanyInfo,
   onSelectService = (_category: ServiceCategory) => {},
   onOpenBooking = () => {},
+  isLoading = false,
 }) => {
   const safeCompany = companyInfo || initialCompanyInfo;
   const [services] = useState<ServicePackage[]>(() => StorageService.getServices());
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+
+  if (isLoading) {
+    return <ServicesSkeleton />;
+  }
 
   const getIcon = (name: string) => {
     switch (name) {
@@ -94,7 +101,7 @@ export const ServicesCatalog: React.FC<ServicesCatalogProps> = ({
         <h1 className="font-heading font-black text-3xl sm:text-4xl lg:text-5xl text-white">
           Katalog Layanan & <span className="text-[#FFC107]">Solusi IT Padang</span>
         </h1>
-        <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
+        <p className="text-neutral-300 text-sm sm:text-base leading-relaxed">
           {safeCompany.description}
         </p>
       </div>
@@ -106,7 +113,7 @@ export const ServicesCatalog: React.FC<ServicesCatalogProps> = ({
             <Layers className="w-5 h-5 text-[#FFC107]" />
           </div>
           <h3 className="font-heading font-black text-sm text-white uppercase tracking-wider">INSTALL & UPGRADE</h3>
-          <p className="text-xs text-slate-400 mt-1">Windows/macOS, software kerja, optimasi boot & setup driver.</p>
+          <p className="text-xs text-neutral-400 mt-1">Windows/macOS, software kerja, optimasi boot & setup driver.</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-[#141414] border border-[#2B2B2B] hover:border-[#FFC107]/50 transition-all">
@@ -114,7 +121,7 @@ export const ServicesCatalog: React.FC<ServicesCatalogProps> = ({
             <Activity className="w-5 h-5 text-[#FFC107]" />
           </div>
           <h3 className="font-heading font-black text-sm text-white uppercase tracking-wider">DIAGNOSA & PERBAIKAN</h3>
-          <p className="text-xs text-slate-400 mt-1">Mati total, short IC power, motherboard, chipset, layar LCD & engsel.</p>
+          <p className="text-xs text-neutral-400 mt-1">Mati total, short IC power, motherboard, chipset, layar LCD & engsel.</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-[#141414] border border-[#2B2B2B] hover:border-[#FFC107]/50 transition-all">
@@ -122,7 +129,7 @@ export const ServicesCatalog: React.FC<ServicesCatalogProps> = ({
             <Fan className="w-5 h-5 text-[#FFC107]" />
           </div>
           <h3 className="font-heading font-black text-sm text-white uppercase tracking-wider">CLEANING & PERAWATAN</h3>
-          <p className="text-xs text-slate-400 mt-1">Deep clean debu fan pendingin, repasting pasta thermal premium.</p>
+          <p className="text-xs text-neutral-400 mt-1">Deep clean debu fan pendingin, repasting pasta thermal premium.</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-[#141414] border border-[#2B2B2B] hover:border-[#FFC107]/50 transition-all">
@@ -130,7 +137,7 @@ export const ServicesCatalog: React.FC<ServicesCatalogProps> = ({
             <Zap className="w-5 h-5 text-[#FFC107]" />
           </div>
           <h3 className="font-heading font-black text-sm text-white uppercase tracking-wider">UPGRADE PERFORMA</h3>
-          <p className="text-xs text-slate-400 mt-1">SSD NVMe kencang, upgrade RAM dual channel, rakit PC custom.</p>
+          <p className="text-xs text-neutral-400 mt-1">SSD NVMe kencang, upgrade RAM dual channel, rakit PC custom.</p>
         </div>
       </div>
 
@@ -141,10 +148,10 @@ export const ServicesCatalog: React.FC<ServicesCatalogProps> = ({
           return (
             <div
               key={service.id}
-              className={`relative rounded-2xl bg-[#141414] border p-6 flex flex-col justify-between shadow-xl transition-all duration-300 hover:-translate-y-1.5 ${
+              className={`relative rounded-2xl bg-[#141414] border p-6 flex flex-col justify-between shadow-xl transition-all duration-300 hover:-tranneutral-y-1.5 ${
                 service.popular 
                   ? 'border-[#FFC107] ring-1 ring-[#FFC107]/30' 
-                  : 'border-[#2B2B2B] hover:border-slate-700'
+                  : 'border-[#2B2B2B] hover:border-neutral-700'
               }`}
             >
               {service.popular && (
@@ -160,7 +167,7 @@ export const ServicesCatalog: React.FC<ServicesCatalogProps> = ({
                   <div className="w-12 h-12 rounded-xl bg-[#1A1A1A] border border-[#FFC107]/30 flex items-center justify-center">
                     <Icon className="w-6 h-6 text-[#FFC107]" />
                   </div>
-                  <span className="text-xs font-semibold text-slate-300 bg-[#0D0D0D] px-2.5 py-1 rounded-md border border-[#2B2B2B]">
+                  <span className="text-xs font-semibold text-neutral-300 bg-[#0D0D0D] px-2.5 py-1 rounded-md border border-[#2B2B2B]">
                     {service.category}
                   </span>
                 </div>
@@ -170,7 +177,7 @@ export const ServicesCatalog: React.FC<ServicesCatalogProps> = ({
                   <h3 className="font-heading font-bold text-lg text-white group-hover:text-[#FFC107]">
                     {service.title}
                   </h3>
-                  <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                  <p className="text-xs text-neutral-400 mt-1 leading-relaxed">
                     {service.shortDesc}
                   </p>
                 </div>
@@ -178,12 +185,12 @@ export const ServicesCatalog: React.FC<ServicesCatalogProps> = ({
                 {/* Pricing & Time Badges */}
                 <div className="p-3.5 rounded-xl bg-[#0D0D0D] border border-[#2B2B2B] space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-400 font-medium">Mulai dari:</span>
+                    <span className="text-xs text-neutral-400 font-medium">Mulai dari:</span>
                     <span className="font-mono font-black text-base text-[#FFC107]">
                       {formatRupiah(service.startingPrice)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-300 pt-1 border-t border-[#2B2B2B]">
+                  <div className="flex items-center justify-between text-[11px] text-neutral-300 pt-1 border-t border-[#2B2B2B]">
                     <span className="flex items-center gap-1 font-medium">
                       <Clock className="w-3.5 h-3.5 text-[#FFC107]" />
                       {service.estimatedTime}
@@ -197,10 +204,10 @@ export const ServicesCatalog: React.FC<ServicesCatalogProps> = ({
 
                 {/* Included Features */}
                 <div className="space-y-2 pt-2">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <p className="text-xs font-bold uppercase tracking-wider text-neutral-400">
                     Keunggulan & Cakupan:
                   </p>
-                  <ul className="space-y-1.5 text-xs text-slate-300">
+                  <ul className="space-y-1.5 text-xs text-neutral-300">
                     {service.includedFeatures.map((feat, i) => (
                       <li key={i} className="flex items-start gap-2">
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#FFC107] shrink-0 mt-0.5" />
@@ -239,7 +246,7 @@ export const ServicesCatalog: React.FC<ServicesCatalogProps> = ({
             <HelpCircle className="w-5 h-5 text-[#FFC107]" />
             <span>Pertanyaan yang Sering Diajukan (FAQ)</span>
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-neutral-400">
             Seputar prosedur servis, garansi pengerjaan, dan ketentuan di LUTECH Padang
           </p>
         </div>
@@ -257,10 +264,10 @@ export const ServicesCatalog: React.FC<ServicesCatalogProps> = ({
                   className="w-full px-5 py-4 text-left flex items-center justify-between text-sm font-bold text-white hover:text-[#FFC107] transition-colors"
                 >
                   <span>{faq.q}</span>
-                  {isOpen ? <ChevronUp className="w-4 h-4 text-[#FFC107] shrink-0" /> : <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />}
+                  {isOpen ? <ChevronUp className="w-4 h-4 text-[#FFC107] shrink-0" /> : <ChevronDown className="w-4 h-4 text-neutral-400 shrink-0" />}
                 </button>
                 {isOpen && (
-                  <div className="px-5 pb-4 text-xs text-slate-300 leading-relaxed border-t border-[#2B2B2B] pt-3 font-medium">
+                  <div className="px-5 pb-4 text-xs text-neutral-300 leading-relaxed border-t border-[#2B2B2B] pt-3 font-medium">
                     {faq.a}
                   </div>
                 )}
@@ -273,7 +280,7 @@ export const ServicesCatalog: React.FC<ServicesCatalogProps> = ({
         <div className="p-6 rounded-2xl bg-[#141414] border border-[#FFC107]/40 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left shadow-lg">
           <div>
             <h4 className="font-heading font-black text-white text-base">Punya Kerusakan Laptop / PC Lain?</h4>
-            <p className="text-xs text-slate-300 mt-0.5">Konsultasikan langsung dengan teknisi LUTECH Padang via WhatsApp (Gratis!)</p>
+            <p className="text-xs text-neutral-300 mt-0.5">Konsultasikan langsung dengan teknisi LUTECH Padang via WhatsApp (Gratis!)</p>
           </div>
           <a
             href={`https://wa.me/${safeCompany.whatsapp}?text=Halo%20LUTECH%20Padang,%20saya%20mau%20tanya%20estimasi%20biaya%20servis`}

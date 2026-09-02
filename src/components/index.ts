@@ -11,3 +11,5 @@ export { AdminDashboard } from './AdminDashboard';
 export { EmptyState } from './EmptyState';
 export { Footer } from './Footer';
 export { LutechLogo } from './LutechLogo';
+export { FaqSection } from './FaqSection';
+export { QrisUploadField } from './admin/QrisUploadField';

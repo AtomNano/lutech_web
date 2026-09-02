@@ -11,8 +11,11 @@ import { QrisPaymentModal } from './components/QrisPaymentModal';
 import { InvoicePrintModal } from './components/InvoicePrintModal';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AdminLogin } from './components/AdminLogin';
+import { FaqSection } from './components/FaqSection';
 import { StorageService } from './services/storage';
+import { sendTicketNotificationEmail } from './services/mail';
 import { useAppData } from './hooks/useAppData';
+import { ServicesSkeleton, PortfolioSkeleton, HomeSectionSkeleton } from './components/Skeletons';
 import { CompanyInfo, DeviceType, ServiceCategory, ServiceTicket, StaffUser } from './types';
 import { 
   Wrench, 
@@ -86,6 +89,8 @@ export function App() {
   };
 
   const handleBookingSuccess = (newTicket: ServiceTicket) => {
+    // Send email notification to technician using SMTP credentials via mail service
+    sendTicketNotificationEmail(newTicket, companyInfo);
     setSearchTicketId(newTicket.id);
     setCurrentView('tracking');
   };
@@ -139,7 +144,7 @@ export function App() {
             />
 
             {/* Value Proposition Highlights */}
-            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <section className="w-full max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 
                 <div className="p-6 rounded-2xl bg-black border border-neutral-800 space-y-3">
@@ -176,139 +181,154 @@ export function App() {
             </section>
 
             {/* Quick Preview: Instagram Reels & Portofolio */}
-            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                <div>
-                  <span className="text-xs font-bold text-amber-500 uppercase tracking-wider flex items-center gap-1.5 mb-1">
-                    <Instagram className="w-4 h-4" />
-                    <span>Reels & Video Dokumentasi @lutekpadang</span>
-                  </span>
-                  <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-white">
-                    Lihat Cara Kami Memperbaiki <span className="text-amber-500">Unit Pelanggan</span>
-                  </h2>
+            {loading ? (
+              <HomeSectionSkeleton />
+            ) : (
+              <section className="w-full max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                  <div>
+                    <span className="text-xs font-bold text-amber-500 uppercase tracking-wider flex items-center gap-1.5 mb-1">
+                      <Instagram className="w-4 h-4" />
+                      <span>Reels & Video Dokumentasi @lutech_padang</span>
+                    </span>
+                    <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-white">
+                      Lihat Cara Kami Memperbaiki <span className="text-amber-500">Unit Pelanggan</span>
+                    </h2>
+                  </div>
+
+                  <button
+                    onClick={() => {
+                      setCurrentView('portfolio');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-500 hover:text-amber-400 transition-colors"
+                  >
+                    <span>Buka Semua Video Portofolio</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
                 </div>
 
-                <button
-                  onClick={() => {
-                    setCurrentView('portfolio');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-500 hover:text-amber-400 transition-colors"
-                >
-                  <span>Buka Semua Video Portofolio</span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Embedded Mini Reels Grid or Empty State */}
-              {portfolios.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {portfolios.slice(0, 3).map((item) => (
-                    <div
-                      key={item.id}
-                      onClick={() => {
-                        setCurrentView('portfolio');
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className="group rounded-2xl bg-neutral-900 border border-neutral-800 hover:border-amber-500/50 shadow-xl overflow-hidden cursor-pointer transition-all hover:-translate-y-1"
-                    >
-                      <div className="relative aspect-[4/3] bg-black overflow-hidden">
-                        <img src={item.thumbnailUrl} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                        <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded text-[10px] font-bold bg-black/90 text-neutral-200 border border-neutral-700">
-                          {item.category}
-                        </span>
+                {/* Embedded Mini Reels Grid or Empty State */}
+                {portfolios.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {portfolios.slice(0, 3).map((item) => (
+                      <div
+                        key={item.id}
+                        onClick={() => {
+                          setCurrentView('portfolio');
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="group rounded-2xl bg-neutral-900 border border-neutral-800 hover:border-amber-500/50 shadow-xl overflow-hidden cursor-pointer transition-all hover:-tranneutral-y-1"
+                      >
+                        <div className="relative aspect-[4/3] bg-black overflow-hidden">
+                          <img src={item.thumbnailUrl} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                          <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded text-[10px] font-bold bg-black/90 text-neutral-200 border border-neutral-700">
+                            {item.category}
+                          </span>
+                        </div>
+                        <div className="p-4 space-y-2">
+                          <span className="text-[11px] text-amber-400 font-semibold">{item.deviceModel}</span>
+                          <h4 className="font-heading font-bold text-xs text-white line-clamp-1">{item.title}</h4>
+                          <p className="text-[11px] text-neutral-400 line-clamp-2">{item.solution}</p>
+                        </div>
                       </div>
-                      <div className="p-4 space-y-2">
-                        <span className="text-[11px] text-amber-400 font-semibold">{item.deviceModel}</span>
-                        <h4 className="font-heading font-bold text-xs text-white line-clamp-1">{item.title}</h4>
-                        <p className="text-[11px] text-neutral-400 line-clamp-2">{item.solution}</p>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-8 rounded-2xl bg-neutral-900/60 border border-neutral-800/80 text-center space-y-4 max-w-2xl mx-auto">
+                    <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-400 flex items-center justify-center mx-auto border border-amber-500/20">
+                      <Instagram className="w-6 h-6" />
+                    </div>
+                    <div className="space-y-1">
+                      <h3 className="font-heading font-bold text-base text-white">Galeri & Portofolio Dokumentasi</h3>
+                      <p className="text-xs text-neutral-400 leading-relaxed">
+                        Dokumentasi foto & video pengerjaan servis unit pelanggan dapat dikelola melalui Admin Dashboard atau dipantau melalui Instagram resmi kami @lutech_padang.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                      <button
+                        onClick={() => {
+                          setCurrentView('booking');
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
+                      >
+                        <Wrench className="w-4 h-4" />
+                        <span>Booking Servis Unit Anda</span>
+                      </button>
+                      <a
+                        href={companyInfo?.instagram || 'https://instagram.com/lutech_padang'}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-medium text-xs border border-neutral-700 transition-all flex items-center gap-1.5"
+                      >
+                        <Instagram className="w-4 h-4 text-pink-400" />
+                        <span>Kunjungi Instagram</span>
+                      </a>
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* Services Preview */}
+            {loading ? (
+              <HomeSectionSkeleton />
+            ) : (
+              <section className="w-full max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 space-y-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="font-heading font-extrabold text-2xl text-white">
+                      Pilihan Jasa Servis & Perawatan
+                    </h2>
+                    <p className="text-xs text-neutral-400">Pilih kebutuhan perbaikan Anda atau konsultasikan dengan AI</p>
+                  </div>
+                  <button
+                    onClick={() => setCurrentView('services')}
+                    className="text-xs font-bold text-amber-500 hover:text-amber-400 flex items-center gap-1"
+                  >
+                    <span>Lihat Katalog Lengkap</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {services.slice(0, 3).map((srv) => (
+                    <div key={srv.id} className="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-3 flex flex-col justify-between">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-neutral-300 uppercase">{srv.category}</span>
+                          <span className="text-[11px] text-amber-500 font-medium">{srv.warranty}</span>
+                        </div>
+                        <h3 className="font-heading font-bold text-base text-white">{srv.title}</h3>
+                        <p className="text-xs text-neutral-400">{srv.shortDesc}</p>
+                      </div>
+                      <div className="pt-4 border-t border-neutral-800 flex items-center justify-between">
+                        <span className="font-mono font-bold text-amber-500 text-sm">
+                          Mulai Rp {srv.startingPrice.toLocaleString()}
+                        </span>
+                        <button
+                          onClick={() => handleNavigateToBooking()}
+                          className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs"
+                        >
+                          Pesan
+                        </button>
                       </div>
                     </div>
                   ))}
                 </div>
-              ) : (
-                <div className="p-8 rounded-2xl bg-neutral-900/60 border border-neutral-800/80 text-center space-y-4 max-w-2xl mx-auto">
-                  <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-400 flex items-center justify-center mx-auto border border-amber-500/20">
-                    <Instagram className="w-6 h-6" />
-                  </div>
-                  <div className="space-y-1">
-                    <h3 className="font-heading font-bold text-base text-white">Galeri & Portofolio Dokumentasi</h3>
-                    <p className="text-xs text-neutral-400 leading-relaxed">
-                      Dokumentasi foto & video pengerjaan servis unit pelanggan dapat dikelola melalui Admin Dashboard atau dipantau melalui Instagram resmi kami @lutekpadang.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                    <button
-                      onClick={() => {
-                        setCurrentView('booking');
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
-                    >
-                      <Wrench className="w-4 h-4" />
-                      <span>Booking Servis Unit Anda</span>
-                    </button>
-                    <a
-                      href={companyInfo?.instagram || 'https://instagram.com/lutekpadang'}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-medium text-xs border border-neutral-700 transition-all flex items-center gap-1.5"
-                    >
-                      <Instagram className="w-4 h-4 text-pink-400" />
-                      <span>Kunjungi Instagram</span>
-                    </a>
-                  </div>
-                </div>
-              )}
-            </section>
+              </section>
+            )}
 
-            {/* Services Preview */}
-            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="font-heading font-extrabold text-2xl text-white">
-                    Pilihan Jasa Servis & Perawatan
-                  </h2>
-                  <p className="text-xs text-neutral-400">Pilih kebutuhan perbaikan Anda atau konsultasikan dengan AI</p>
-                </div>
-                <button
-                  onClick={() => setCurrentView('services')}
-                  className="text-xs font-bold text-amber-500 hover:text-amber-400 flex items-center gap-1"
-                >
-                  <span>Lihat Katalog Lengkap</span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {services.slice(0, 3).map((srv) => (
-                  <div key={srv.id} className="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-3 flex flex-col justify-between">
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-neutral-300 uppercase">{srv.category}</span>
-                        <span className="text-[11px] text-amber-500 font-medium">{srv.warranty}</span>
-                      </div>
-                      <h3 className="font-heading font-bold text-base text-white">{srv.title}</h3>
-                      <p className="text-xs text-neutral-400">{srv.shortDesc}</p>
-                    </div>
-                    <div className="pt-4 border-t border-neutral-800 flex items-center justify-between">
-                      <span className="font-mono font-bold text-amber-500 text-sm">
-                        Mulai Rp {srv.startingPrice.toLocaleString()}
-                      </span>
-                      <button
-                        onClick={() => handleNavigateToBooking()}
-                        className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs"
-                      >
-                        Pesan
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
+            {/* FAQ Section - Common Customer Questions */}
+            <FaqSection
+              companyInfo={companyInfo}
+              onOpenAiConsultant={() => setIsAiModalOpen(true)}
+              onOpenBooking={() => handleNavigateToBooking()}
+            />
 
             {/* Workshop Location & Visit Info */}
-            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <section className="w-full max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
               <div className="p-8 rounded-3xl bg-neutral-900 border border-neutral-800 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
                 <div className="space-y-4">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black border border-neutral-800 text-amber-500 text-xs font-semibold">
@@ -316,7 +336,7 @@ export function App() {
                     <span>Workshop Resmi di Kota Padang</span>
                   </div>
                   <h3 className="font-heading font-extrabold text-2xl sm:text-3xl text-white">
-                    Kunjungi Workshop Lutek Padang
+                    Kunjungi Workshop LUTECH Padang
                   </h3>
                   <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
                     {companyInfo.address}, {companyInfo.city}. Tempat bersih, teknisi ramah, dan tersedia konsultasi kerusakan gratis di tempat.
@@ -335,7 +355,7 @@ export function App() {
 
                   <div className="flex flex-wrap gap-3 pt-2">
                     <a
-                      href={`https://wa.me/${companyInfo.whatsapp}?text=Halo%20Lutek%20Padang,%20saya%20mau%20antar%20laptop%20ke%20workshop`}
+                      href={`https://wa.me/${companyInfo.whatsapp}?text=Halo%20LUTECH%20Padang,%20saya%20mau%20antar%20laptop%20ke%20workshop`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="px-4 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-xs flex items-center gap-2 transition-all"
@@ -404,6 +424,7 @@ export function App() {
         {currentView === 'portfolio' && (
           <InstagramPortfolio
             companyInfo={companyInfo}
+            isLoading={loading}
             onOpenBooking={() => handleNavigateToBooking()}
           />
         )}
@@ -412,6 +433,7 @@ export function App() {
         {currentView === 'services' && (
           <ServicesCatalog
             companyInfo={companyInfo}
+            isLoading={loading}
             onSelectService={(cat) => handleNavigateToBooking(cat)}
             onOpenBooking={() => handleNavigateToBooking()}
           />

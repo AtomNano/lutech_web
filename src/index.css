@@ -7,14 +7,14 @@
 :root,
 :root[data-theme="dark"],
 .dark {
-  --bg-canvas: #050505;
-  --bg-surface: #0e0e11;
-  --bg-card: #141417;
-  --bg-elevated: #1a1a1f;
-  --bg-input: #121215;
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --bg-canvas: #09090b;
+  --bg-surface: #141417;
+  --bg-card: #18181b;
+  --bg-elevated: #27272a;
+  --bg-input: #18181b;
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
   --border-subtle: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.15);
   --accent-amber: #f59e0b;
@@ -53,14 +53,14 @@ html.light body {
 
 /* 1. Background Mapping in Light Mode */
 html[data-theme="light"] .bg-black,
-html[data-theme="light"] .bg-slate-950,
+html[data-theme="light"] .bg-neutral-950,
 html[data-theme="light"] .bg-neutral-950,
 html[data-theme="light"] .bg-\[\#050505\],
 html[data-theme="light"] .bg-\[\#0A0A0A\],
 html[data-theme="light"] .bg-\[\#0D0D0D\],
 html[data-theme="light"] .bg-\[\#0d0d0d\],
 html.light .bg-black,
-html.light .bg-slate-950,
+html.light .bg-neutral-950,
 html.light .bg-neutral-950,
 html.light .bg-\[\#050505\],
 html.light .bg-\[\#0A0A0A\],
@@ -70,7 +70,7 @@ html.light .bg-\[\#0d0d0d\] {
 }
 
 /* 2. Cards & Elevated Containers in Light Mode */
-html[data-theme="light"] .bg-slate-900,
+html[data-theme="light"] .bg-neutral-900,
 html[data-theme="light"] .bg-neutral-900,
 html[data-theme="light"] .bg-\[\#121212\],
 html[data-theme="light"] .bg-\[\#141414\],
@@ -79,7 +79,7 @@ html[data-theme="light"] .bg-\[\#161616\],
 html[data-theme="light"] .bg-\[\#18181b\],
 html[data-theme="light"] .bg-\[\#1A1A1A\],
 html[data-theme="light"] .bg-\[\#1a1a1a\],
-html.light .bg-slate-900,
+html.light .bg-neutral-900,
 html.light .bg-neutral-900,
 html.light .bg-\[\#121212\],
 html.light .bg-\[\#141414\],
@@ -93,11 +93,11 @@ html.light .bg-\[\#1a1a1a\] {
 }
 
 /* 3. Secondary / Input / Pill Backgrounds in Light Mode */
-html[data-theme="light"] .bg-slate-800,
 html[data-theme="light"] .bg-neutral-800,
-html[data-theme="light"] .bg-slate-800\/50,
-html[data-theme="light"] .bg-slate-800\/60,
-html[data-theme="light"] .bg-slate-800\/80,
+html[data-theme="light"] .bg-neutral-800,
+html[data-theme="light"] .bg-neutral-800\/50,
+html[data-theme="light"] .bg-neutral-800\/60,
+html[data-theme="light"] .bg-neutral-800\/80,
 html[data-theme="light"] .bg-neutral-800\/50,
 html[data-theme="light"] .bg-neutral-800\/60,
 html[data-theme="light"] .bg-neutral-800\/80,
@@ -106,11 +106,11 @@ html[data-theme="light"] .bg-\[\#1e1e1e\],
 html[data-theme="light"] .bg-\[\#222222\],
 html[data-theme="light"] .bg-\[\#252525\],
 html[data-theme="light"] .bg-\[\#2B2B2B\],
-html.light .bg-slate-800,
 html.light .bg-neutral-800,
-html.light .bg-slate-800\/50,
-html.light .bg-slate-800\/60,
-html.light .bg-slate-800\/80,
+html.light .bg-neutral-800,
+html.light .bg-neutral-800\/50,
+html.light .bg-neutral-800\/60,
+html.light .bg-neutral-800\/80,
 html.light .bg-neutral-800\/50,
 html.light .bg-neutral-800\/60,
 html.light .bg-neutral-800\/80,
@@ -128,15 +128,15 @@ html[data-theme="light"] .bg-black\/90,
 html[data-theme="light"] .bg-black\/95,
 html[data-theme="light"] .bg-neutral-900\/80,
 html[data-theme="light"] .bg-neutral-900\/90,
-html[data-theme="light"] .bg-slate-900\/80,
-html[data-theme="light"] .bg-slate-900\/90,
+html[data-theme="light"] .bg-neutral-900\/80,
+html[data-theme="light"] .bg-neutral-900\/90,
 html.light .bg-black\/80,
 html.light .bg-black\/90,
 html.light .bg-black\/95,
 html.light .bg-neutral-900\/80,
 html.light .bg-neutral-900\/90,
-html.light .bg-slate-900\/80,
-html.light .bg-slate-900\/90 {
+html.light .bg-neutral-900\/80,
+html.light .bg-neutral-900\/90 {
   background-color: rgba(255, 255, 255, 0.92) !important;
 }
 
@@ -149,28 +149,28 @@ html.light .fixed.inset-0.bg-black\/90 {
 }
 
 /* 6. Border Colors in Light Mode */
-html[data-theme="light"] .border-slate-800,
-html[data-theme="light"] .border-slate-800\/60,
-html[data-theme="light"] .border-slate-800\/80,
+html[data-theme="light"] .border-neutral-800,
+html[data-theme="light"] .border-neutral-800\/60,
+html[data-theme="light"] .border-neutral-800\/80,
 html[data-theme="light"] .border-neutral-800,
 html[data-theme="light"] .border-neutral-800\/60,
 html[data-theme="light"] .border-neutral-800\/80,
 html[data-theme="light"] .border-neutral-700,
-html[data-theme="light"] .border-slate-700,
+html[data-theme="light"] .border-neutral-700,
 html[data-theme="light"] .border-\[\#2B2B2B\],
 html[data-theme="light"] .border-\[\#2b2b2b\],
 html[data-theme="light"] .border-\[\#333333\],
 html[data-theme="light"] .border-white\/10,
 html[data-theme="light"] .border-white\/5,
 html[data-theme="light"] .border-white\/20,
-html.light .border-slate-800,
-html.light .border-slate-800\/60,
-html.light .border-slate-800\/80,
+html.light .border-neutral-800,
+html.light .border-neutral-800\/60,
+html.light .border-neutral-800\/80,
 html.light .border-neutral-800,
 html.light .border-neutral-800\/60,
 html.light .border-neutral-800\/80,
 html.light .border-neutral-700,
-html.light .border-slate-700,
+html.light .border-neutral-700,
 html.light .border-\[\#2B2B2B\],
 html.light .border-\[\#2b2b2b\],
 html.light .border-\[\#333333\],
@@ -184,33 +184,33 @@ html.light .border-white\/20 {
 html[data-theme="light"] .text-white,
 html[data-theme="light"] .text-neutral-100,
 html[data-theme="light"] .text-neutral-200,
-html[data-theme="light"] .text-slate-100,
-html[data-theme="light"] .text-slate-200,
+html[data-theme="light"] .text-neutral-100,
+html[data-theme="light"] .text-neutral-200,
 html.light .text-white,
 html.light .text-neutral-100,
 html.light .text-neutral-200,
-html.light .text-slate-100,
-html.light .text-slate-200 {
+html.light .text-neutral-100,
+html.light .text-neutral-200 {
   color: #0f172a !important;
 }
 
-html[data-theme="light"] .text-slate-300,
 html[data-theme="light"] .text-neutral-300,
-html.light .text-slate-300,
+html[data-theme="light"] .text-neutral-300,
+html.light .text-neutral-300,
 html.light .text-neutral-300 {
   color: #334155 !important;
 }
 
-html[data-theme="light"] .text-slate-400,
 html[data-theme="light"] .text-neutral-400,
-html.light .text-slate-400,
+html[data-theme="light"] .text-neutral-400,
+html.light .text-neutral-400,
 html.light .text-neutral-400 {
   color: #475569 !important;
 }
 
-html[data-theme="light"] .text-slate-500,
 html[data-theme="light"] .text-neutral-500,
-html.light .text-slate-500,
+html[data-theme="light"] .text-neutral-500,
+html.light .text-neutral-500,
 html.light .text-neutral-500 {
   color: #64748b !important;
 }
@@ -242,46 +242,211 @@ html.light textarea::placeholder {
 
 /* 9. Hover & Active States */
 html[data-theme="light"] .hover\:bg-neutral-800:hover,
-html[data-theme="light"] .hover\:bg-slate-800:hover,
+html[data-theme="light"] .hover\:bg-neutral-800:hover,
 html.light .hover\:bg-neutral-800:hover,
-html.light .hover\:bg-slate-800:hover {
+html.light .hover\:bg-neutral-800:hover {
   background-color: #e2e8f0 !important;
 }
 
 html[data-theme="light"] .hover\:bg-neutral-800\/50:hover,
-html[data-theme="light"] .hover\:bg-slate-800\/50:hover,
+html[data-theme="light"] .hover\:bg-neutral-800\/50:hover,
 html.light .hover\:bg-neutral-800\/50:hover,
-html.light .hover\:bg-slate-800\/50:hover {
+html.light .hover\:bg-neutral-800\/50:hover {
   background-color: #f1f5f9 !important;
 }
 
 /* 10. Table & List Dividers */
 html[data-theme="light"] .divide-neutral-800 > :not([hidden]) ~ :not([hidden]),
-html[data-theme="light"] .divide-slate-800 > :not([hidden]) ~ :not([hidden]),
+html[data-theme="light"] .divide-neutral-800 > :not([hidden]) ~ :not([hidden]),
 html.light .divide-neutral-800 > :not([hidden]) ~ :not([hidden]),
-html.light .divide-slate-800 > :not([hidden]) ~ :not([hidden]) {
+html.light .divide-neutral-800 > :not([hidden]) ~ :not([hidden]) {
   border-color: #e2e8f0 !important;
 }
 
 /* ==========================================================================
-   BASE TYPOGRAPHY & SCROLLBAR
+   BASE TYPOGRAPHY & FLUID FONT SCALING (text-clamp)
    ========================================================================== */
 
 @layer base {
+  :root {
+    /* Fluid typography scales using CSS clamp (min, preferred [vw], max) */
+    --font-fluid-hero: clamp(1.75rem, 4.5vw + 0.75rem, 3.75rem);
+    --font-fluid-h1: clamp(1.5rem, 3.2vw + 0.6rem, 2.75rem);
+    --font-fluid-h2: clamp(1.25rem, 2.2vw + 0.5rem, 2.25rem);
+    --font-fluid-h3: clamp(1.125rem, 1.4vw + 0.45rem, 1.625rem);
+    --font-fluid-h4: clamp(1rem, 0.8vw + 0.4rem, 1.25rem);
+    --font-fluid-body: clamp(0.875rem, 0.35vw + 0.75rem, 1rem);
+    --font-fluid-sm: clamp(0.75rem, 0.25vw + 0.65rem, 0.875rem);
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    overflow-x: hidden;
+  }
+
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    font-size: var(--font-fluid-body);
+    line-height: 1.6;
     transition: background-color 0.25s ease, color 0.25s ease;
+    overflow-x: hidden;
+    min-width: 320px;
   }
+
   h1, h2, h3, h4, h5, h6, .font-heading {
     font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
+    letter-spacing: -0.02em;
   }
+
+  h1 {
+    font-size: var(--font-fluid-h1);
+    line-height: 1.15;
+  }
+
+  h2 {
+    font-size: var(--font-fluid-h2);
+    line-height: 1.25;
+  }
+
+  h3 {
+    font-size: var(--font-fluid-h3);
+    line-height: 1.35;
+  }
+
+  h4 {
+    font-size: var(--font-fluid-h4);
+    line-height: 1.4;
+  }
+
   code, pre, .font-mono {
     font-family: 'JetBrains Mono', monospace;
   }
 }
 
-html {
-  scroll-behavior: smooth;
+/* ==========================================================================
+   MOBILE-FIRST RESPONSIVE UTILITIES & FLUID TYPOGRAPHY CLASSES
+   ========================================================================== */
+
+@layer utilities {
+  /* Fluid text scaling utilities */
+  .text-clamp-hero {
+    font-size: var(--font-fluid-hero);
+    line-height: 1.1;
+  }
+
+  .text-clamp-h1 {
+    font-size: var(--font-fluid-h1);
+    line-height: 1.18;
+  }
+
+  .text-clamp-h2 {
+    font-size: var(--font-fluid-h2);
+    line-height: 1.25;
+  }
+
+  .text-clamp-h3 {
+    font-size: var(--font-fluid-h3);
+    line-height: 1.35;
+  }
+
+  .text-clamp-h4 {
+    font-size: var(--font-fluid-h4);
+    line-height: 1.4;
+  }
+
+  .text-clamp-body {
+    font-size: var(--font-fluid-body);
+    line-height: 1.6;
+  }
+
+  .text-clamp-sm {
+    font-size: var(--font-fluid-sm);
+    line-height: 1.5;
+  }
+
+  /* Mobile-first responsive fluid container */
+  .responsive-container {
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  @media (min-width: 640px) {
+    .responsive-container {
+      padding-left: 1.5rem;
+      padding-right: 1.5rem;
+    }
+  }
+
+  @media (min-width: 768px) {
+    .responsive-container {
+      padding-left: 2rem;
+      padding-right: 2rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .responsive-container {
+      padding-left: 2.5rem;
+      padding-right: 2.5rem;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .responsive-container {
+      max-width: 1280px;
+      padding-left: 3rem;
+      padding-right: 3rem;
+    }
+  }
+
+  @media (min-width: 1536px) {
+    .responsive-container {
+      max-width: 1600px;
+      padding-left: 3.5rem;
+      padding-right: 3.5rem;
+    }
+  }
+
+  /* Responsive Grid & Flex Auto-Stacking for Mobile & Tablet */
+  .responsive-grid-cards {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  @media (min-width: 640px) {
+    .responsive-grid-cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .responsive-grid-cards {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.5rem;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .responsive-grid-cards {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1.75rem;
+    }
+  }
+
+  /* Mobile/Tablet Touch targets */
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
 }
 
 ::-webkit-scrollbar {
@@ -300,6 +465,58 @@ html {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted);
+}
+
+/* ==========================================================================
+   MOBILE MODAL & TOUCH SCROLL OPTIMIZATION
+   ========================================================================== */
+.modal-overlay-scrollable {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .modal-overlay-scrollable {
+    padding: 1.5rem;
+  }
+}
+
+.modal-container-scrollable {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 1.5rem);
+  max-height: calc(100vh - 1.5rem);
+  margin-top: auto;
+  margin-bottom: auto;
+  overflow: hidden;
+  border-radius: 1rem;
+}
+
+@media (min-width: 640px) {
+  .modal-container-scrollable {
+    max-height: calc(100dvh - 3rem);
+    max-height: calc(100vh - 3rem);
+    border-radius: 1.25rem;
+  }
+}
+
+.modal-body-scrollable {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  padding-bottom: env(safe-area-inset-bottom, 1rem);
 }
 
 

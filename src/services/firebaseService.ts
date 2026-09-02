@@ -3,13 +3,42 @@ import { db } from '../lib/firebase';
 import { CompanyInfo, PortfolioItem, ServicePackage, ServiceTicket, StaffUser, Technician } from '../types';
 import { initialCompanyInfo, initialPortfolioItems, initialServicePackages, initialServiceTickets, initialStaffUsers, initialTechnicians, initialTrafficStats } from '../data/initialData';
 
+/**
+ * Deep sanitization helper that strips out all undefined values recursively,
+ * ensuring Firestore never encounters unsupported undefined field values.
+ */
+function sanitizeForFirestore<T>(data: T): T {
+  if (data === null || data === undefined) {
+    return data;
+  }
+  if (Array.isArray(data)) {
+    return data
+      .filter((item) => item !== undefined)
+      .map((item) => (typeof item === 'object' && item !== null ? sanitizeForFirestore(item) : item)) as unknown as T;
+  }
+  if (typeof data === 'object') {
+    const clean: Record<string, any> = {};
+    for (const [key, val] of Object.entries(data as Record<string, any>)) {
+      if (val !== undefined) {
+        if (typeof val === 'object' && val !== null) {
+          clean[key] = sanitizeForFirestore(val);
+        } else {
+          clean[key] = val;
+        }
+      }
+    }
+    return clean as T;
+  }
+  return data;
+}
+
 export const FirebaseService = {
   // We will initialize collections with default data if empty (dummy tickets and portfolio are left empty)
   async initializeDefaults() {
     try {
       const companySnap = await getDoc(doc(db, 'config', 'companyInfo'));
       if (!companySnap.exists()) {
-        await setDoc(doc(db, 'config', 'companyInfo'), initialCompanyInfo);
+        await setDoc(doc(db, 'config', 'companyInfo'), sanitizeForFirestore(initialCompanyInfo));
       }
 
       // Purge old dummy tickets if they exist so user starts completely clean
@@ -37,21 +66,21 @@ export const FirebaseService = {
       const techSnap = await getDocs(collection(db, 'technicians'));
       if (techSnap.empty) {
         for (const tech of initialTechnicians) {
-          await setDoc(doc(db, 'technicians', tech.id), tech);
+          await setDoc(doc(db, 'technicians', tech.id), sanitizeForFirestore(tech));
         }
       }
 
       const serviceSnap = await getDocs(collection(db, 'services'));
       if (serviceSnap.empty) {
         for (const service of initialServicePackages) {
-          await setDoc(doc(db, 'services', service.id), service);
+          await setDoc(doc(db, 'services', service.id), sanitizeForFirestore(service));
         }
       }
 
       const staffSnap = await getDocs(collection(db, 'staff'));
       if (staffSnap.empty) {
         for (const staff of initialStaffUsers) {
-          await setDoc(doc(db, 'staff', staff.id), staff);
+          await setDoc(doc(db, 'staff', staff.id), sanitizeForFirestore(staff));
         }
       }
     } catch (e) {
@@ -90,13 +119,36 @@ export const FirebaseService = {
     });
   },
 
+  // Company Info Operations
+  async saveCompanyInfo(info: CompanyInfo) {
+    try {
+      const clean = sanitizeForFirestore(info);
+      await setDoc(doc(db, 'config', 'companyInfo'), clean, { merge: true });
+    } catch (e) {
+      console.error('Failed to save company info to Firestore:', e);
+      throw e;
+    }
+  },
+
+  async updateCompanyInfo(updates: Partial<CompanyInfo>) {
+    try {
+      const clean = sanitizeForFirestore(updates);
+      await setDoc(doc(db, 'config', 'companyInfo'), clean, { merge: true });
+    } catch (e) {
+      console.error('Failed to update company info in Firestore:', e);
+      throw e;
+    }
+  },
+
   // Ticket Operations
   async createTicket(ticket: ServiceTicket) {
-    await setDoc(doc(db, 'tickets', ticket.id), ticket);
+    const clean = sanitizeForFirestore(ticket);
+    await setDoc(doc(db, 'tickets', ticket.id), clean);
   },
 
   async updateTicket(id: string, updates: Partial<ServiceTicket>) {
-    await updateDoc(doc(db, 'tickets', id), updates);
+    const clean = sanitizeForFirestore(updates);
+    await setDoc(doc(db, 'tickets', id), clean, { merge: true });
   },
 
   async deleteTicket(id: string) {
@@ -105,11 +157,13 @@ export const FirebaseService = {
 
   // Portfolio Operations
   async createPortfolio(item: PortfolioItem) {
-    await setDoc(doc(db, 'portfolios', item.id), item);
+    const clean = sanitizeForFirestore(item);
+    await setDoc(doc(db, 'portfolios', item.id), clean);
   },
 
   async updatePortfolio(id: string, updates: Partial<PortfolioItem>) {
-    await updateDoc(doc(db, 'portfolios', id), updates);
+    const clean = sanitizeForFirestore(updates);
+    await setDoc(doc(db, 'portfolios', id), clean, { merge: true });
   },
 
   async deletePortfolio(id: string) {

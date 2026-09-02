@@ -104,6 +104,11 @@ export interface ServiceTicket {
   media?: TicketMedia[];
   progressLog?: ProgressLogEntry[];
   
+  beforeImageUrl?: string;
+  progressImageUrl?: string;
+  afterImageUrl?: string;
+  replacedComponents?: string[];
+  
   estimatedCompletion?: string;
   createdAt: string;
   updatedAt?: string;
@@ -134,6 +139,11 @@ export interface PortfolioItem {
   date: string;
   featured?: boolean;
   tags: string[];
+  ticketId?: string;
+  technicianName?: string;
+  beforeImageUrl?: string;
+  progressImageUrl?: string;
+  afterImageUrl?: string;
 }
 
 export interface ServicePackage {
@@ -179,11 +189,28 @@ export interface CompanyInfo {
   operatingHours: string;
   mapsUrl: string;
   qrisImageUrl: string;
+  qrisNmid?: string;
   bankAccount: {
     bankName: string;
     accountNumber: string;
     accountHolder: string;
   };
+  // Notification Config for Technicians
+  technicianEmail?: string; // Default: luthfi2264a@gmail.com
+  enableEmailNotification?: boolean; // Default: true
+  enableWhatsAppRedirect?: boolean; // Default: true
+  whatsappWebhookUrl?: string; // Optional WhatsApp Gateway API (Fonnte, Wablas, etc)
+  whatsappWebhookToken?: string;
+}
+
+export interface NotificationLog {
+  id: string;
+  timestamp: string;
+  ticketId: string;
+  channel: 'email' | 'whatsapp' | 'webhook';
+  recipient: string;
+  status: 'sent' | 'pending' | 'logged' | 'failed';
+  details: string;
 }
 
 export interface AiConsultationRequest {

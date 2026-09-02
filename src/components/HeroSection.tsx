@@ -75,18 +75,18 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   };
 
   return (
-    <div className="relative overflow-hidden pt-6 pb-14 lg:pt-10 lg:pb-20 border-b border-[#2B2B2B] bg-black">
+    <div className="relative overflow-hidden pt-6 pb-12 sm:pb-16 lg:pt-10 lg:pb-20 border-b border-[#2B2B2B] bg-black">
       {/* Background Decorative Gold Glows */}
-      <div className="absolute top-10 left-1/2 -translate-x-1/2 w-[650px] h-[350px] bg-[#FFC107]/10 blur-[140px] rounded-full pointer-events-none -z-10" />
+      <div className="absolute top-10 left-1/2 -tranneutral-x-1/2 w-[650px] h-[350px] bg-[#FFC107]/10 blur-[140px] rounded-full pointer-events-none -z-10" />
       <div className="absolute top-40 right-10 w-[300px] h-[300px] bg-[#FFC107]/5 blur-[100px] rounded-full pointer-events-none -z-10" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="w-full max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
         
         {/* Main Grid: Left Content & Right Interactive Card */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 xl:gap-14 items-center">
           
           {/* Left Column: Headlines & CTAs */}
-          <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
+          <div className="lg:col-span-7 xl:col-span-7 space-y-5 sm:space-y-6 text-center lg:text-left">
             
             {/* Pill Badge */}
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#1A1A1A] border border-[#FFC107]/40 text-[#FFC107] text-xs font-semibold shadow-sm">
@@ -95,7 +95,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             </div>
 
             {/* Main Headline */}
-            <h1 className="font-heading font-black text-3xl sm:text-4xl lg:text-5xl tracking-tight text-white leading-tight">
+            <h1 className="font-heading font-black text-clamp-hero tracking-tight text-white leading-tight">
               Solusi Terpercaya <br className="hidden sm:inline" />
               <span className="text-[#FFC107]">
                 Perbaikan, Perawatan & Upgrade
@@ -104,7 +104,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
             {/* Official Brand Statement with Gold Accent */}
             <div className="border-l-4 border-[#FFC107] pl-4 py-1 text-left bg-[#1A1A1A]/40 rounded-r-xl">
-              <p className="text-slate-200 text-base sm:text-lg leading-relaxed font-medium">
+              <p className="text-neutral-200 text-sm sm:text-base lg:text-lg leading-relaxed font-medium">
                 {safeCompany.description}
               </p>
               <p className="text-xs text-[#FFC107] font-semibold mt-1">
@@ -126,7 +126,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     placeholder="Lacak nomor tiket atau No. WhatsApp Anda..."
                     value={ticketInput}
                     onChange={(e) => setTicketInput(e.target.value)}
-                    className="w-full bg-transparent border-none text-white placeholder-slate-400 text-sm focus:outline-none py-2 font-medium"
+                    className="w-full bg-transparent border-none text-white placeholder-neutral-400 text-sm focus:outline-none py-2 font-medium"
                   />
                 </div>
                 <button
@@ -139,7 +139,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 </button>
               </form>
               {tickets.length > 0 ? (
-                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 mt-2 text-[11px] text-slate-400">
+                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 mt-2 text-[11px] text-neutral-400">
                   <span>Tiket Terdaftar:</span>
                   {tickets.slice(0, 2).map((t) => (
                     <button
@@ -153,7 +153,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   ))}
                 </div>
               ) : (
-                <p className="text-[11px] text-slate-400 mt-2 text-center lg:text-left">
+                <p className="text-[11px] text-neutral-400 mt-2 text-center lg:text-left">
                   Status pengerjaan unit & dokumentasi foto/video dapat dicek transparan kapan saja.
                 </p>
               )}
@@ -164,7 +164,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <button
                 id="hero-book-service-btn"
                 onClick={handleBooking}
-                className="px-6 py-3.5 rounded-xl bg-[#FFC107] hover:bg-[#ffcd38] text-black font-black text-base shadow-lg shadow-[#FFC107]/20 flex items-center gap-2 active:scale-95 transition-all"
+                className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-[#FFC107] hover:bg-[#ffcd38] text-black font-black text-sm sm:text-base shadow-lg shadow-[#FFC107]/20 flex items-center justify-center gap-2 active:scale-95 transition-all"
               >
                 <Wrench className="w-5 h-5 text-black" />
                 <span>Form Booking Servis</span>
@@ -174,7 +174,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <button
                 id="hero-view-portfolio-btn"
                 onClick={handlePortfolio}
-                className="px-5 py-3.5 rounded-xl bg-neutral-900 border border-neutral-800 hover:border-amber-500/60 text-neutral-200 hover:text-white font-semibold text-sm flex items-center gap-2 transition-all group"
+                className="w-full sm:w-auto px-5 py-3.5 rounded-xl bg-neutral-900 border border-neutral-800 hover:border-amber-500/60 text-neutral-200 hover:text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all group"
               >
                 <Instagram className="w-4 h-4 text-neutral-400 group-hover:scale-110 transition-transform" />
                 <span>Video Pengerjaan ({safeCompany.instagramHandle})</span>
@@ -183,7 +183,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <button
                 id="hero-ai-consult-btn"
                 onClick={onOpenAiConsultant}
-                className="px-4 py-3.5 rounded-xl bg-[#1A1A1A] border border-[#FFC107]/30 hover:bg-[#2B2B2B] text-[#FFC107] font-semibold text-sm flex items-center gap-2 transition-all"
+                className="w-full sm:w-auto px-4 py-3.5 rounded-xl bg-[#1A1A1A] border border-[#FFC107]/30 hover:bg-[#2B2B2B] text-[#FFC107] font-semibold text-sm flex items-center justify-center gap-2 transition-all"
               >
                 <Sparkles className="w-4 h-4 text-[#FFC107] animate-pulse" />
                 <span>Diagnosa AI</span>
@@ -193,8 +193,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           </div>
 
           {/* Right Column: Live Workshop Preview & Instagram Highlight */}
-          <div className="lg:col-span-5">
-            <div className="relative rounded-2xl bg-[#141414] border border-[#2B2B2B] p-6 shadow-2xl space-y-5">
+          <div className="lg:col-span-5 xl:col-span-5">
+            <div className="relative rounded-2xl bg-[#141414] border border-[#2B2B2B] p-4 sm:p-6 shadow-2xl space-y-4 sm:space-y-5">
               
               {/* Top Card Header with LUTECH Logo */}
               <div className="flex items-center justify-between border-b border-[#2B2B2B] pb-4">
@@ -234,7 +234,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   <h4 className="text-sm font-bold text-white group-hover:text-[#FFC107] transition-colors line-clamp-1">
                     {latestPortfolio ? latestPortfolio.title : `Workshop Servis & Upgrade Terpercaya`}
                   </h4>
-                  <p className="text-xs text-slate-300 line-clamp-1">
+                  <p className="text-xs text-neutral-300 line-clamp-1">
                     {latestPortfolio ? latestPortfolio.solution : `Transparansi video pengerjaan reparasi motherboard, ganti LCD, & rakit PC di Padang.`}
                   </p>
                 </div>
@@ -250,13 +250,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   className="p-3.5 rounded-xl bg-[#1A1A1A] border border-[#2B2B2B] hover:border-amber-500/40 cursor-pointer space-y-2 transition-colors"
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-400 font-mono font-semibold">Tiket: {activeTicket.id}</span>
+                    <span className="text-neutral-400 font-mono font-semibold">Tiket: {activeTicket.id}</span>
                     <span className="px-2 py-0.5 rounded-full bg-[#FFC107]/10 text-[#FFC107] border border-[#FFC107]/30 font-bold text-[11px]">
                       {getStatusLabel(activeTicket.status)}
                     </span>
                   </div>
                   <div className="space-y-1">
-                    <div className="flex justify-between text-xs text-slate-200">
+                    <div className="flex justify-between text-xs text-neutral-200">
                       <span className="truncate max-w-[200px]">{activeTicket.deviceBrand || activeTicket.deviceModel} - {activeTicket.serviceCategory}</span>
                       <span className="font-bold text-[#FFC107]">Lihat Detail →</span>
                     </div>
@@ -271,7 +271,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               ) : (
                 <div className="p-3.5 rounded-xl bg-[#1A1A1A] border border-[#2B2B2B] space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-300 font-semibold flex items-center gap-1.5">
+                    <span className="text-neutral-300 font-semibold flex items-center gap-1.5">
                       <ShieldCheck className="w-4 h-4 text-[#FFC107]" />
                       <span>Pelacakan Transparan & Bergaransi</span>
                     </span>
@@ -279,7 +279,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                       Real-time
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                  <p className="text-[11px] text-neutral-400 leading-relaxed">
                     Setiap unit servis didaftarkan ke sistem dengan nomor tiket unik & dokumentasi foto/video teknisi.
                   </p>
                 </div>
@@ -289,11 +289,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <div className="grid grid-cols-3 gap-2 pt-1 text-center">
                 <div className="p-2.5 rounded-xl bg-[#1A1A1A] border border-[#2B2B2B]">
                   <p className="font-heading font-extrabold text-[#FFC107] text-lg sm:text-xl">1.500+</p>
-                  <p className="text-[10px] text-slate-400 font-medium">Unit Tertangani</p>
+                  <p className="text-[10px] text-neutral-400 font-medium">Unit Tertangani</p>
                 </div>
                 <div className="p-2.5 rounded-xl bg-[#1A1A1A] border border-[#2B2B2B]">
                   <p className="font-heading font-extrabold text-white text-lg sm:text-xl">90 Hari</p>
-                  <p className="text-[10px] text-slate-400 font-medium">Maks Garansi</p>
+                  <p className="text-[10px] text-neutral-400 font-medium">Maks Garansi</p>
                 </div>
                 <div className="p-2.5 rounded-xl bg-[#1A1A1A] border border-[#2B2B2B]">
                   <p className="font-heading font-extrabold text-amber-500 text-lg sm:text-xl">100%</p>
@@ -317,7 +317,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 </div>
                 <div>
                   <h4 className="font-heading font-black text-sm text-white tracking-wide uppercase">BERGARANSI</h4>
-                  <p className="text-[11px] text-slate-400">Jaminan sparepart & servis</p>
+                  <p className="text-[11px] text-neutral-400">Jaminan sparepart & servis</p>
                 </div>
               </div>
 
@@ -327,7 +327,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 </div>
                 <div>
                   <h4 className="font-heading font-black text-sm text-white tracking-wide uppercase">CEPAT</h4>
-                  <p className="text-[11px] text-slate-400">Pengerjaan tepat waktu</p>
+                  <p className="text-[11px] text-neutral-400">Pengerjaan tepat waktu</p>
                 </div>
               </div>
 
@@ -337,7 +337,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 </div>
                 <div>
                   <h4 className="font-heading font-black text-sm text-white tracking-wide uppercase">PROFESIONAL</h4>
-                  <p className="text-[11px] text-slate-400">Teknisi ahli & alat modern</p>
+                  <p className="text-[11px] text-neutral-400">Teknisi ahli & alat modern</p>
                 </div>
               </div>
 
@@ -347,7 +347,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 </div>
                 <div>
                   <h4 className="font-heading font-black text-sm text-white tracking-wide uppercase">TERPERCAYA</h4>
-                  <p className="text-[11px] text-slate-400">Transparan dokumentasi video</p>
+                  <p className="text-[11px] text-neutral-400">Transparan dokumentasi video</p>
                 </div>
               </div>
 

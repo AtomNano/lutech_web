@@ -28,16 +28,16 @@ export const Footer: React.FC<FooterProps> = ({
 }) => {
   const safeCompany = companyInfo || initialCompanyInfo;
   return (
-    <footer className="bg-[#0D0D0D] border-t border-[#2B2B2B] text-slate-400 text-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-12">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
+    <footer className="bg-[#0D0D0D] border-t border-[#2B2B2B] text-neutral-400 text-sm">
+      <div className="w-full max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 pt-14 sm:pt-16 pb-12">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10">
           
           {/* Col 1: About LUTECH */}
           <div className="space-y-4">
             <div className="flex items-center gap-3">
               <LutechLogo size="md" />
             </div>
-            <p className="text-xs text-slate-300 leading-relaxed font-medium">
+            <p className="text-xs text-neutral-300 leading-relaxed font-medium">
               {safeCompany.description}
             </p>
             <div className="flex items-center gap-3 pt-2">
@@ -45,7 +45,7 @@ export const Footer: React.FC<FooterProps> = ({
                 href={safeCompany.instagram}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-10 h-10 rounded-xl bg-[#1A1A1A] border border-[#2B2B2B] flex items-center justify-center text-slate-300 hover:text-[#FFC107] hover:border-[#FFC107]/50 transition-all shadow-sm"
+                className="w-10 h-10 rounded-xl bg-[#1A1A1A] border border-[#2B2B2B] flex items-center justify-center text-neutral-300 hover:text-[#FFC107] hover:border-[#FFC107]/50 transition-all shadow-sm"
                 title="Instagram @lutech_padang"
               >
                 <Instagram className="w-5 h-5" />
@@ -54,7 +54,7 @@ export const Footer: React.FC<FooterProps> = ({
                 href={`https://wa.me/${safeCompany.whatsapp}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-10 h-10 rounded-xl bg-[#1A1A1A] border border-[#2B2B2B] flex items-center justify-center text-slate-300 hover:text-[#FFC107] hover:border-[#FFC107]/50 transition-all shadow-sm"
+                className="w-10 h-10 rounded-xl bg-[#1A1A1A] border border-[#2B2B2B] flex items-center justify-center text-neutral-300 hover:text-[#FFC107] hover:border-[#FFC107]/50 transition-all shadow-sm"
                 title="WhatsApp Hotline"
               >
                 <Phone className="w-5 h-5 text-[#FFC107]" />
@@ -127,11 +127,11 @@ export const Footer: React.FC<FooterProps> = ({
             <div className="space-y-2.5 text-xs">
               <div className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-[#FFC107] shrink-0 mt-0.5" />
-                <span className="text-slate-200">{safeCompany.address}, {safeCompany.city}</span>
+                <span className="text-neutral-200">{safeCompany.address}, {safeCompany.city}</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-[#FFC107] shrink-0" />
-                <span className="text-slate-200 font-semibold">{safeCompany.phone}</span>
+                <span className="text-neutral-200 font-semibold">{safeCompany.phone}</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Clock className="w-4 h-4 text-[#FFC107] shrink-0" />
@@ -158,13 +158,13 @@ export const Footer: React.FC<FooterProps> = ({
 
         </div>
 
-        <div className="mt-12 pt-6 border-t border-[#2B2B2B] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+        <div className="mt-12 pt-6 border-t border-[#2B2B2B] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-neutral-400">
           <p>© {new Date().getFullYear()} LUTECH Service & Solution. Solusi Terpercaya PC & Laptop Anda di Kota Padang.</p>
           <div className="flex items-center gap-4 flex-wrap justify-center sm:justify-end">
             <ThemeToggle size="sm" />
-            <span className="text-slate-400">Instagram: <a href={safeCompany.instagram} target="_blank" rel="noopener noreferrer" className="text-[#FFC107] hover:underline font-semibold">{safeCompany.instagramHandle}</a></span>
+            <span className="text-neutral-400">Instagram: <a href={safeCompany.instagram} target="_blank" rel="noopener noreferrer" className="text-[#FFC107] hover:underline font-semibold">{safeCompany.instagramHandle}</a></span>
             <span>•</span>
-            <span className="text-slate-400">WhatsApp: <a href={`https://wa.me/${safeCompany.whatsapp}`} className="text-[#FFC107] hover:underline font-semibold">{safeCompany.phone}</a></span>
+            <span className="text-neutral-400">WhatsApp: <a href={`https://wa.me/${safeCompany.whatsapp}`} className="text-[#FFC107] hover:underline font-semibold">{safeCompany.phone}</a></span>
           </div>
         </div>
       </div>

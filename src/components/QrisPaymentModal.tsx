@@ -11,7 +11,9 @@ import {
   UploadCloud, 
   Sparkles,
   ArrowRight,
-  Clock
+  Clock,
+  Check,
+  Smartphone
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { CompanyInfo, ServiceTicket } from '../types';
@@ -39,6 +41,8 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const [copiedBank, setCopiedBank] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadSuccess, setDownloadSuccess] = useState(false);
 
   if (!isOpen || !ticket) return null;
 
@@ -79,24 +83,163 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
     setTimeout(() => setCopiedBank(false), 2000);
   };
 
+  const handleDownloadQris = async () => {
+    setIsDownloading(true);
+    setDownloadSuccess(false);
+
+    try {
+      const qrisSrc = safeCompany.qrisImageUrl || `https://api.qrserver.com/v1/create-qr-code/?size=500x500&data=00020101021226580016ID.CO.QRIS.WWW01189360099800000881250215ID102008812100303UMI51440014ID.GO.PADANG0215LTK${ticket.id.replace(/\D/g,'')}520458125303360540${unpaidAmount}5802ID5912LUTECH_PADANG6006PADANG630489AB`;
+      
+      // Render clean high-res QRIS voucher card on canvas
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+
+      await new Promise((resolve) => {
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = qrisSrc;
+      });
+
+      if (ctx && img.width) {
+        const cardWidth = 600;
+        const cardHeight = 780;
+        canvas.width = cardWidth;
+        canvas.height = cardHeight;
+
+        // Clean white background
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, cardWidth, cardHeight);
+
+        // Header Bar
+        ctx.fillStyle = '#0F0F0F';
+        ctx.fillRect(0, 0, cardWidth, 80);
+
+        ctx.fillStyle = '#FFC107';
+        ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('QRIS • PEMBAYARAN DIGITAL', cardWidth / 2, 38);
+
+        ctx.fillStyle = '#D4D4D8';
+        ctx.font = '13px system-ui, -apple-system, sans-serif';
+        ctx.fillText(safeCompany.name || 'LUTECH SERVICE PADANG', cardWidth / 2, 62);
+
+        // Merchant and Ticket Sub-bar
+        ctx.fillStyle = '#F4F4F5';
+        ctx.fillRect(20, 95, cardWidth - 40, 48);
+        ctx.fillStyle = '#18181B';
+        ctx.font = 'bold 14px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`NMID: ${safeCompany.qrisNmid || 'ID1020088121003'}`, 35, 124);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#3F3F46';
+        ctx.font = 'bold 14px monospace';
+        ctx.fillText(`NO. TIKET: ${ticket.id}`, cardWidth - 35, 124);
+
+        // Draw QR Image
+        const qrSize = 400;
+        const qrX = (cardWidth - qrSize) / 2;
+        const qrY = 160;
+        ctx.drawImage(img, qrX, qrY, qrSize, qrSize);
+
+        // Bill details summary box
+        ctx.fillStyle = '#FAFAFA';
+        ctx.fillRect(20, 580, cardWidth - 40, 115);
+        ctx.strokeStyle = '#E4E4E7';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(20, 580, cardWidth - 40, 115);
+
+        ctx.fillStyle = '#52525B';
+        ctx.font = '13px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Pelanggan: ${ticket.customerName}`, 40, 610);
+        ctx.fillText(`Perangkat: ${ticket.deviceBrand} ${ticket.deviceModel || ''}`, 40, 635);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#71717A';
+        ctx.font = '13px system-ui, -apple-system, sans-serif';
+        ctx.fillText('Total Tagihan:', cardWidth - 40, 610);
+        ctx.fillStyle = '#D97706';
+        ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
+        ctx.fillText(formatRupiah(unpaidAmount), cardWidth - 40, 640);
+
+        ctx.fillStyle = '#71717A';
+        ctx.font = '11px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Dapat discan di BCA Mobile, GoPay, OVO, DANA, ShopeePay, Livin Mandiri, BRImo', cardWidth / 2, 678);
+
+        // Footer Note
+        ctx.fillStyle = '#A1A1AA';
+        ctx.font = '11px system-ui, -apple-system, sans-serif';
+        ctx.fillText('LUTECH PADANG • Pusat Servis Gadget, Laptop & Elektronik Terpercaya', cardWidth / 2, 740);
+
+        const dataUrl = canvas.toDataURL('image/png');
+        const link = document.createElement('a');
+        link.href = dataUrl;
+        link.download = `QRIS-LUTECH-${ticket.id}.png`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } else {
+        // Fallback direct download
+        if (qrisSrc.startsWith('data:')) {
+          const link = document.createElement('a');
+          link.href = qrisSrc;
+          link.download = `QRIS-LUTECH-${ticket.id}.png`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        } else {
+          const response = await fetch(qrisSrc);
+          const blob = await response.blob();
+          const blobUrl = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = blobUrl;
+          link.download = `QRIS-LUTECH-${ticket.id}.png`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(blobUrl);
+        }
+      }
+
+      setDownloadSuccess(true);
+      setTimeout(() => setDownloadSuccess(false), 4000);
+    } catch (e) {
+      console.error('Failed to download QRIS image:', e);
+      // Fallback: open image in new window or prompt
+      const qrisSrc = safeCompany.qrisImageUrl || `https://api.qrserver.com/v1/create-qr-code/?size=500x500&data=00020101021226580016ID.CO.QRIS.WWW01189360099800000881250215ID102008812100303UMI51440014ID.GO.PADANG0215LTK${ticket.id.replace(/\D/g,'')}520458125303360540${unpaidAmount}5802ID5912LUTECH_PADANG6006PADANG630489AB`;
+      const link = document.createElement('a');
+      link.href = qrisSrc;
+      link.download = `QRIS-LUTECH-${ticket.id}.png`;
+      link.target = '_blank';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 sm:p-6">
-      <div className="relative w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden my-6">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 touch-pan-y">
+      <div className="relative w-full max-w-lg bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col">
         
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/60">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-neutral-800 bg-neutral-950/60 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center shrink-0">
               <QrCode className="w-5 h-5 text-amber-500" />
             </div>
             <div>
-              <h3 className="font-heading font-bold text-base text-white">Payment Gateway QRIS & Bank</h3>
-              <p className="text-[11px] text-slate-400">Lutek Padang Official Service Bill</p>
+              <h3 className="font-heading font-bold text-sm sm:text-base text-white">Payment Gateway QRIS & Bank</h3>
+              <p className="text-[10px] sm:text-[11px] text-neutral-400">LUTECH Padang Official Service Bill</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+            className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800"
           >
             <X className="w-5 h-5" />
           </button>
@@ -104,28 +247,28 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
 
         {isSuccess ? (
           /* Payment Success Confirmation */
-          <div className="p-8 text-center space-y-6">
+          <div className="p-6 sm:p-8 text-center space-y-6 overflow-y-auto overscroll-contain flex-1">
             <div className="w-16 h-16 rounded-full bg-amber-500/10 border border-amber-500/40 flex items-center justify-center mx-auto animate-in zoom-in-50 duration-300">
               <CheckCircle2 className="w-8 h-8 text-amber-500" />
             </div>
 
             <div className="space-y-1">
               <h3 className="font-heading font-extrabold text-2xl text-white">Pembayaran Berhasil!</h3>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-neutral-300">
                 Terima kasih, tagihan servis untuk tiket <strong className="text-amber-500">{ticket.id}</strong> telah lunas.
               </p>
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-950 border border-neutral-800 text-xs space-y-2 text-left">
-              <div className="flex justify-between text-slate-400">
+            <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 text-xs space-y-2 text-left">
+              <div className="flex justify-between text-neutral-400">
                 <span>Total Dibayar:</span>
                 <span className="font-mono text-amber-500 font-bold">{formatRupiah(ticket.totalFee)}</span>
               </div>
-              <div className="flex justify-between text-slate-400">
+              <div className="flex justify-between text-neutral-400">
                 <span>Metode:</span>
-                <span className="uppercase text-slate-200 font-semibold">{paymentTab}</span>
+                <span className="uppercase text-neutral-200 font-semibold">{paymentTab}</span>
               </div>
-              <div className="flex justify-between text-slate-400">
+              <div className="flex justify-between text-neutral-400">
                 <span>Status Servis:</span>
                 <span className="text-neutral-300">{ticket.status}</span>
               </div>
@@ -133,23 +276,23 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
 
             <button
               onClick={onClose}
-              className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition-colors shadow-lg"
+              className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs transition-colors shadow-lg"
             >
               Selesai & Tutup
             </button>
           </div>
         ) : (
           /* Payment Flow */
-          <div className="p-6 space-y-5">
+          <div className="p-5 sm:p-6 space-y-5 overflow-y-auto overscroll-contain flex-1 touch-pan-y">
             
             {/* Amount Summary */}
-            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+            <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 flex items-center justify-between">
               <div>
-                <span className="text-[11px] text-slate-400 font-mono">Tiket: {ticket.id}</span>
+                <span className="text-[11px] text-neutral-400 font-mono">Tiket: {ticket.id}</span>
                 <h4 className="text-xs font-semibold text-white mt-0.5">{ticket.deviceBrand}</h4>
               </div>
               <div className="text-right">
-                <span className="text-[10px] text-slate-400 block">Total Tagihan:</span>
+                <span className="text-[10px] text-neutral-400 block">Total Tagihan:</span>
                 <span className="font-mono font-extrabold text-amber-500 text-lg sm:text-xl">
                   {formatRupiah(unpaidAmount)}
                 </span>
@@ -157,14 +300,14 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
             </div>
 
             {/* Method Tabs */}
-            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-950 border border-slate-800">
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-neutral-950 border border-neutral-800">
               <button
                 type="button"
                 onClick={() => setPaymentTab('qris')}
                 className={`py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all ${
                   paymentTab === 'qris'
-                    ? 'bg-amber-500 text-slate-950 shadow-md font-bold'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-amber-500 text-neutral-950 shadow-md font-bold'
+                    : 'text-neutral-400 hover:text-white'
                 }`}
               >
                 <QrCode className="w-3.5 h-3.5" />
@@ -176,8 +319,8 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
                 onClick={() => setPaymentTab('transfer')}
                 className={`py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all ${
                   paymentTab === 'transfer'
-                    ? 'bg-amber-500 text-slate-950 shadow-md font-bold'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-amber-500 text-neutral-950 shadow-md font-bold'
+                    : 'text-neutral-400 hover:text-white'
                 }`}
               >
                 <Building2 className="w-3.5 h-3.5" />
@@ -190,24 +333,56 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
               <div className="space-y-4 text-center">
                 
                 {/* Visual QRIS Code Box */}
-                <div className="p-5 rounded-2xl bg-white text-slate-950 inline-block mx-auto shadow-xl">
-                  <div className="text-[10px] font-bold tracking-widest uppercase mb-1 text-slate-800">
-                    QRIS • LUTEK PADANG
+                <div className="p-5 rounded-2xl bg-white text-neutral-950 inline-block mx-auto shadow-xl">
+                  <div className="text-[10px] font-bold tracking-widest uppercase mb-1 text-neutral-800">
+                    QRIS • LUTECH PADANG
                   </div>
-                  <div className="w-48 h-48 sm:w-56 sm:h-56 mx-auto bg-slate-100 rounded-lg p-2 flex items-center justify-center relative border border-slate-300">
+                  <div className="w-48 h-48 sm:w-56 sm:h-56 mx-auto bg-neutral-100 rounded-lg p-2 flex items-center justify-center relative border border-neutral-300 overflow-hidden shadow-xs">
                     <img 
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=00020101021226580016ID.CO.QRIS.WWW01189360099800000881250215ID102008812100303UMI51440014ID.GO.PADANG0215LTK${ticket.id.replace(/\D/g,'')}520458125303360540${unpaidAmount}5802ID5912LUTEK_PADANG6006PADANG630489AB`} 
-                      alt="QRIS Lutek Padang" 
+                      src={safeCompany.qrisImageUrl || `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=00020101021226580016ID.CO.QRIS.WWW01189360099800000881250215ID102008812100303UMI51440014ID.GO.PADANG0215LTK${ticket.id.replace(/\D/g,'')}520458125303360540${unpaidAmount}5802ID5912LUTECH_PADANG6006PADANG630489AB`} 
+                      alt="QRIS LUTECH Padang" 
                       className="w-full h-full object-contain"
                     />
                   </div>
-                  <p className="text-[10px] font-bold text-slate-700 mt-2">
-                    NMID: ID1020088121003 • LUTEK DIGITAL
+                  <p className="text-[10px] font-bold text-neutral-700 mt-2">
+                    NMID: {safeCompany.qrisNmid || 'ID1020088121003'} • LUTECH DIGITAL
                   </p>
                 </div>
 
+                {/* Download QRIS Action Section */}
+                <div className="space-y-2 max-w-sm mx-auto">
+                  <button
+                    type="button"
+                    onClick={handleDownloadQris}
+                    disabled={isDownloading}
+                    className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all active:scale-98 cursor-pointer disabled:opacity-50"
+                  >
+                    {isDownloading ? (
+                      <>
+                        <Clock className="w-4 h-4 animate-spin" />
+                        <span>Menyiapkan Gambar QRIS...</span>
+                      </>
+                    ) : downloadSuccess ? (
+                      <>
+                        <Check className="w-4 h-4 text-neutral-950" />
+                        <span>Gambar QRIS Berhasil Diunduh!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-4 h-4" />
+                        <span>Download Gambar QRIS (Hemat / Tanpa Screenshot)</span>
+                      </>
+                    )}
+                  </button>
+
+                  <div className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-[11px] text-neutral-300 flex items-center justify-center gap-2">
+                    <Smartphone className="w-4 h-4 text-amber-500 shrink-0" />
+                    <span>Download QR &gt; Buka M-Banking / e-Wallet &gt; Scan dari Galeri Foto</span>
+                  </div>
+                </div>
+
                 {/* Supported Wallets text */}
-                <div className="text-[11px] text-slate-400">
+                <div className="text-[11px] text-neutral-400">
                   <p>Mendukung: <strong>BCA Mobile, Bank Nagari, GoPay, OVO, DANA, ShopeePay, Livin Mandiri, BRImo, BNI Mobile</strong></p>
                 </div>
               </div>
@@ -216,25 +391,25 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
             {/* Tab 2: Bank Transfer Details */}
             {paymentTab === 'transfer' && (
               <div className="space-y-3">
-                <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+                <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-3">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-400">Nama Bank:</span>
+                    <span className="text-neutral-400">Nama Bank:</span>
                     <span className="font-bold text-white">{bank.bankName}</span>
                   </div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-400">Atas Nama (A/N):</span>
-                    <span className="font-semibold text-slate-200">{bank.accountHolder}</span>
+                    <span className="text-neutral-400">Atas Nama (A/N):</span>
+                    <span className="font-semibold text-neutral-200">{bank.accountHolder}</span>
                   </div>
-                  <div className="pt-2 border-t border-slate-900 flex items-center justify-between">
+                  <div className="pt-2 border-t border-neutral-900 flex items-center justify-between">
                     <div>
-                      <span className="text-[10px] text-slate-400 block">Nomor Rekening:</span>
+                      <span className="text-[10px] text-neutral-400 block">Nomor Rekening:</span>
                       <span className="font-mono font-bold text-amber-500 text-base tracking-wider">
                         {bank.accountNumber}
                       </span>
                     </div>
                     <button
                       onClick={copyAccountNumber}
-                      className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 flex items-center gap-1 font-semibold transition-colors"
+                      className="px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-xs text-neutral-200 flex items-center gap-1 font-semibold transition-colors"
                     >
                       <Copy className="w-3.5 h-3.5" />
                       <span>{copiedBank ? 'Disalin!' : 'Salin No. Rek'}</span>
@@ -242,7 +417,7 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
                   </div>
                 </div>
 
-                <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 text-[11px] text-slate-400 space-y-1">
+                <div className="p-3 rounded-lg bg-neutral-950/60 border border-neutral-800 text-[11px] text-neutral-400 space-y-1">
                   <p>1. Transfer sesuai nominal tepat: <strong className="text-white">{formatRupiah(unpaidAmount)}</strong></p>
                   <p>2. Cantumkan berita transfer: <strong className="text-amber-500">{ticket.id}</strong></p>
                   <p>3. Konfirmasi pembayaran melalui tombol di bawah atau kirim bukti ke WhatsApp.</p>
@@ -251,12 +426,12 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
             )}
 
             {/* Simulated instant confirmation action button */}
-            <div className="pt-2 border-t border-slate-800 space-y-2">
+            <div className="pt-2 border-t border-neutral-800 space-y-2">
               <button
                 type="button"
                 onClick={handleSimulatePayment}
                 disabled={isProcessing}
-                className="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-900/20 active:scale-95 transition-all disabled:opacity-50"
+                className="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-900/20 active:scale-95 transition-all disabled:opacity-50"
               >
                 {isProcessing ? (
                   <span>Memverifikasi Pembayaran...</span>
@@ -268,8 +443,8 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
                 )}
               </button>
 
-              <p className="text-[10px] text-slate-400 text-center">
-                🛡️ Transaksi aman & status pembayaran tiket Anda akan otomatis terupdate lunas di sistem Lutek Padang.
+              <p className="text-[10px] text-neutral-400 text-center">
+                🛡️ Transaksi aman & status pembayaran tiket Anda akan otomatis terupdate lunas di sistem LUTECH Padang.
               </p>
             </div>
 

@@ -176,7 +176,7 @@ export const LutechLogo: React.FC<LutechLogoProps> = ({
       <div className="flex flex-col justify-center">
         {/* Main Brand Name "LUTECH" */}
         <div className="flex items-center tracking-wider leading-none">
-          <span className={`font-black ${textSizes[size]} font-heading ${theme === 'light' ? 'text-slate-900' : 'text-white'}`}>
+          <span className={`font-black ${textSizes[size]} font-heading ${theme === 'light' ? 'text-neutral-900' : 'text-white'}`}>
             LU
           </span>
           <span className={`font-black ${textSizes[size]} font-heading text-[#FFC107]`}>
@@ -188,7 +188,7 @@ export const LutechLogo: React.FC<LutechLogoProps> = ({
         {showSubtitle && (
           <div className="flex items-center gap-1.5 mt-1">
             <span className="h-[1.5px] w-2.5 bg-[#FFC107] opacity-80" />
-            <span className={`font-bold uppercase ${subtitleSizes[size]} text-slate-300 font-heading tracking-widest`}>
+            <span className={`font-bold uppercase ${subtitleSizes[size]} text-neutral-300 font-heading tracking-widest`}>
               SERVICE & SOLUTION
             </span>
             <span className="h-[1.5px] w-2.5 bg-[#FFC107] opacity-80" />
