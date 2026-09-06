@@ -102,7 +102,7 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-neutral-200 flex flex-col selection:bg-amber-500 selection:text-black font-sans">
+    <div className="min-h-screen bg-neutral-50 dark:bg-black text-neutral-900 dark:text-neutral-200 flex flex-col selection:bg-amber-500 selection:text-black font-sans">
       
       {/* Top Navbar */}
       <Navbar
@@ -147,32 +147,32 @@ export function App() {
             <section className="w-full max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 
-                <div className="p-6 rounded-2xl bg-black border border-neutral-800 space-y-3">
-                  <div className="w-12 h-12 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-center">
-                    <Wrench className="w-6 h-6 text-white" />
+                <div className="p-6 rounded-2xl bg-white dark:bg-black border border-neutral-300 dark:border-neutral-800 shadow-none space-y-3">
+                  <div className="w-12 h-12 rounded-xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 flex items-center justify-center text-neutral-950 dark:text-white">
+                    <Wrench className="w-6 h-6" />
                   </div>
-                  <h3 className="font-heading font-bold text-lg text-white">Transparansi Tiket Online</h3>
-                  <p className="text-xs text-neutral-400 leading-relaxed">
+                  <h3 className="font-heading font-bold text-lg text-neutral-950 dark:text-white">Transparansi Tiket Online</h3>
+                  <p className="text-xs text-neutral-950 dark:text-neutral-400 leading-relaxed">
                     Customer dapat memantau proses reparasi laptop detik demi detik, lengkap dengan foto komponen rusak & hasil pengukuran osiloskop.
                   </p>
                 </div>
 
-                <div className="p-6 rounded-2xl bg-black border border-neutral-800 space-y-3">
-                  <div className="w-12 h-12 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-center">
-                    <Instagram className="w-6 h-6 text-white" />
+                <div className="p-6 rounded-2xl bg-white dark:bg-black border border-neutral-300 dark:border-neutral-800 shadow-none space-y-3">
+                  <div className="w-12 h-12 rounded-xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 flex items-center justify-center text-neutral-950 dark:text-white">
+                    <Instagram className="w-6 h-6" />
                   </div>
-                  <h3 className="font-heading font-bold text-lg text-white">Dokumentasi Video Instagram</h3>
-                  <p className="text-xs text-neutral-400 leading-relaxed">
+                  <h3 className="font-heading font-bold text-lg text-neutral-950 dark:text-white">Dokumentasi Video Instagram</h3>
+                  <p className="text-xs text-neutral-950 dark:text-neutral-400 leading-relaxed">
                     Setiap pengerjaan terekam jelas di akun <strong>{companyInfo?.instagramHandle || '@lutech_padang'}</strong>. Lihat portofolio restorasi motherboard dan rakitan PC gaming kami!
                   </p>
                 </div>
 
-                <div className="p-6 rounded-2xl bg-black border border-neutral-800 space-y-3">
-                  <div className="w-12 h-12 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-center">
-                    <ShieldCheck className="w-6 h-6 text-white" />
+                <div className="p-6 rounded-2xl bg-white dark:bg-black border border-neutral-300 dark:border-neutral-800 shadow-none space-y-3">
+                  <div className="w-12 h-12 rounded-xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 flex items-center justify-center text-neutral-950 dark:text-white">
+                    <ShieldCheck className="w-6 h-6" />
                   </div>
-                  <h3 className="font-heading font-bold text-lg text-white">Garansi Pasti & QRIS Resmi</h3>
-                  <p className="text-xs text-neutral-400 leading-relaxed">
+                  <h3 className="font-heading font-bold text-lg text-neutral-950 dark:text-white">Garansi Pasti & QRIS Resmi</h3>
+                  <p className="text-xs text-neutral-950 dark:text-neutral-400 leading-relaxed">
                     Garansi tertulis hingga 90 hari, nota digital resmi, dan kemudahan pembayaran via QRIS (BCA, Bank Nagari, GoPay, OVO, DANA).
                   </p>
                 </div>
@@ -187,12 +187,12 @@ export function App() {
               <section className="w-full max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div>
-                    <span className="text-xs font-bold text-amber-500 uppercase tracking-wider flex items-center gap-1.5 mb-1">
+                    <span className="text-xs font-bold text-amber-600 dark:text-amber-500 uppercase tracking-wider flex items-center gap-1.5 mb-1">
                       <Instagram className="w-4 h-4" />
                       <span>Reels & Video Dokumentasi @lutech_padang</span>
                     </span>
-                    <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-white">
-                      Lihat Cara Kami Memperbaiki <span className="text-amber-500">Unit Pelanggan</span>
+                    <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-neutral-900 dark:text-white">
+                      Lihat Cara Kami Memperbaiki <span className="text-amber-600 dark:text-amber-500">Unit Pelanggan</span>
                     </h2>
                   </div>
 
@@ -201,7 +201,7 @@ export function App() {
                       setCurrentView('portfolio');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-500 hover:text-amber-400 transition-colors"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-500 hover:text-amber-700 dark:hover:text-amber-400 transition-colors"
                   >
                     <span>Buka Semua Video Portofolio</span>
                     <ChevronRight className="w-4 h-4" />
@@ -218,30 +218,30 @@ export function App() {
                           setCurrentView('portfolio');
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="group rounded-2xl bg-neutral-900 border border-neutral-800 hover:border-amber-500/50 shadow-xl overflow-hidden cursor-pointer transition-all hover:-tranneutral-y-1"
+                        className="group rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-amber-500/50 shadow-none overflow-hidden cursor-pointer transition-all hover:-translate-y-1"
                       >
-                        <div className="relative aspect-[4/3] bg-black overflow-hidden">
+                        <div className="relative aspect-[4/3] bg-neutral-100 dark:bg-black overflow-hidden">
                           <img src={item.thumbnailUrl} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                          <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded text-[10px] font-bold bg-black/90 text-neutral-200 border border-neutral-700">
+                          <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded text-[10px] font-bold bg-neutral-900/90 text-white border border-neutral-700">
                             {item.category}
                           </span>
                         </div>
                         <div className="p-4 space-y-2">
-                          <span className="text-[11px] text-amber-400 font-semibold">{item.deviceModel}</span>
-                          <h4 className="font-heading font-bold text-xs text-white line-clamp-1">{item.title}</h4>
-                          <p className="text-[11px] text-neutral-400 line-clamp-2">{item.solution}</p>
+                          <span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">{item.deviceModel}</span>
+                          <h4 className="font-heading font-bold text-xs text-neutral-900 dark:text-white line-clamp-1">{item.title}</h4>
+                          <p className="text-[11px] text-neutral-600 dark:text-neutral-400 line-clamp-2">{item.solution}</p>
                         </div>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="p-8 rounded-2xl bg-neutral-900/60 border border-neutral-800/80 text-center space-y-4 max-w-2xl mx-auto">
-                    <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-400 flex items-center justify-center mx-auto border border-amber-500/20">
+                  <div className="p-8 rounded-2xl bg-white dark:bg-neutral-900/60 border border-neutral-300 dark:border-neutral-800/80 text-center space-y-4 max-w-2xl mx-auto shadow-none">
+                    <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto border border-amber-500/20">
                       <Instagram className="w-6 h-6" />
                     </div>
                     <div className="space-y-1">
-                      <h3 className="font-heading font-bold text-base text-white">Galeri & Portofolio Dokumentasi</h3>
-                      <p className="text-xs text-neutral-400 leading-relaxed">
+                      <h3 className="font-heading font-bold text-base text-neutral-950 dark:text-white">Galeri & Portofolio Dokumentasi</h3>
+                      <p className="text-xs text-neutral-950 dark:text-neutral-400 leading-relaxed">
                         Dokumentasi foto & video pengerjaan servis unit pelanggan dapat dikelola melalui Admin Dashboard atau dipantau melalui Instagram resmi kami @lutech_padang.
                       </p>
                     </div>
@@ -251,7 +251,7 @@ export function App() {
                           setCurrentView('booking');
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
+                        className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs shadow-none transition-all flex items-center gap-1.5"
                       >
                         <Wrench className="w-4 h-4" />
                         <span>Booking Servis Unit Anda</span>
@@ -260,9 +260,9 @@ export function App() {
                         href={companyInfo?.instagram || 'https://instagram.com/lutech_padang'}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-medium text-xs border border-neutral-700 transition-all flex items-center gap-1.5"
+                        className="px-4 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-900 dark:text-white font-medium text-xs border border-neutral-300 dark:border-neutral-700 transition-all flex items-center gap-1.5 shadow-none"
                       >
-                        <Instagram className="w-4 h-4 text-pink-400" />
+                        <Instagram className="w-4 h-4 text-pink-600 dark:text-pink-400" />
                         <span>Kunjungi Instagram</span>
                       </a>
                     </div>
@@ -278,14 +278,14 @@ export function App() {
               <section className="w-full max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 space-y-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h2 className="font-heading font-extrabold text-2xl text-white">
+                    <h2 className="font-heading font-extrabold text-2xl text-neutral-900 dark:text-white">
                       Pilihan Jasa Servis & Perawatan
                     </h2>
-                    <p className="text-xs text-neutral-400">Pilih kebutuhan perbaikan Anda atau konsultasikan dengan AI</p>
+                    <p className="text-xs text-neutral-600 dark:text-neutral-400">Pilih kebutuhan perbaikan Anda atau konsultasikan dengan AI</p>
                   </div>
                   <button
                     onClick={() => setCurrentView('services')}
-                    className="text-xs font-bold text-amber-500 hover:text-amber-400 flex items-center gap-1"
+                    className="text-xs font-bold text-amber-600 dark:text-amber-500 hover:text-amber-700 dark:hover:text-amber-400 flex items-center gap-1"
                   >
                     <span>Lihat Katalog Lengkap</span>
                     <ChevronRight className="w-4 h-4" />
@@ -294,22 +294,22 @@ export function App() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                   {services.slice(0, 3).map((srv) => (
-                    <div key={srv.id} className="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-3 flex flex-col justify-between">
+                    <div key={srv.id} className="p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 space-y-3 flex flex-col justify-between shadow-none">
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-neutral-300 uppercase">{srv.category}</span>
-                          <span className="text-[11px] text-amber-500 font-medium">{srv.warranty}</span>
+                          <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300 uppercase">{srv.category}</span>
+                          <span className="text-[11px] text-amber-600 dark:text-amber-500 font-medium">{srv.warranty}</span>
                         </div>
-                        <h3 className="font-heading font-bold text-base text-white">{srv.title}</h3>
-                        <p className="text-xs text-neutral-400">{srv.shortDesc}</p>
+                        <h3 className="font-heading font-bold text-base text-neutral-900 dark:text-white">{srv.title}</h3>
+                        <p className="text-xs text-neutral-600 dark:text-neutral-400">{srv.shortDesc}</p>
                       </div>
-                      <div className="pt-4 border-t border-neutral-800 flex items-center justify-between">
-                        <span className="font-mono font-bold text-amber-500 text-sm">
+                      <div className="pt-4 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between">
+                        <span className="font-mono font-bold text-amber-600 dark:text-amber-500 text-sm">
                           Mulai Rp {srv.startingPrice.toLocaleString()}
                         </span>
                         <button
                           onClick={() => handleNavigateToBooking()}
-                          className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs"
+                          className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs shadow-none"
                         >
                           Pesan
                         </button>
@@ -329,26 +329,26 @@ export function App() {
 
             {/* Workshop Location & Visit Info */}
             <section className="w-full max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-              <div className="p-8 rounded-3xl bg-neutral-900 border border-neutral-800 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+              <div className="p-8 rounded-3xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center shadow-none">
                 <div className="space-y-4">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black border border-neutral-800 text-amber-500 text-xs font-semibold">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-100 dark:bg-black border border-neutral-200 dark:border-neutral-800 text-amber-600 dark:text-amber-500 text-xs font-semibold">
                     <MapPin className="w-3.5 h-3.5" />
                     <span>Workshop Resmi di Kota Padang</span>
                   </div>
-                  <h3 className="font-heading font-extrabold text-2xl sm:text-3xl text-white">
+                  <h3 className="font-heading font-extrabold text-2xl sm:text-3xl text-neutral-900 dark:text-white">
                     Kunjungi Workshop LUTECH Padang
                   </h3>
-                  <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed">
                     {companyInfo.address}, {companyInfo.city}. Tempat bersih, teknisi ramah, dan tersedia konsultasi kerusakan gratis di tempat.
                   </p>
                   
-                  <div className="space-y-2 text-xs text-neutral-300">
+                  <div className="space-y-2 text-xs text-neutral-600 dark:text-neutral-300">
                     <p className="flex items-center gap-2">
                       <Clock className="w-4 h-4 text-neutral-400" />
                       <span>{companyInfo.workingHours}</span>
                     </p>
                     <p className="flex items-center gap-2">
-                      <PhoneCall className="w-4 h-4 text-amber-500" />
+                      <PhoneCall className="w-4 h-4 text-amber-600 dark:text-amber-500" />
                       <span>WhatsApp Hotline: <strong>{companyInfo.phone}</strong></span>
                     </p>
                   </div>

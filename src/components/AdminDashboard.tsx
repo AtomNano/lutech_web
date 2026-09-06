@@ -119,18 +119,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Portfolio Admin
   const [portfolios, setPortfolios] = useState<PortfolioItem[]>(() => {
-    if (propPortfolios && propPortfolios.length > 0) return propPortfolios;
+    if (propPortfolios !== undefined) return propPortfolios;
     return StorageService.getPortfolios();
   });
   const [isAddingPortfolio, setIsAddingPortfolio] = useState(false);
   const [editingPortfolioId, setEditingPortfolioId] = useState<string | null>(null);
   const [isSyncingPortfolios, setIsSyncingPortfolios] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
+  const [portfolioToDelete, setPortfolioToDelete] = useState<PortfolioItem | null>(null);
+  const [isDeletingPortfolio, setIsDeletingPortfolio] = useState(false);
 
   // Sync state with parent props
   useEffect(() => {
-    if (propPortfolios && propPortfolios.length > 0) {
-      setPortfolios(propPortfolios);
+    if (propPortfolios !== undefined) {
+      setPortfolios(prev => {
+        if (prev === propPortfolios) return prev;
+        if (
+          prev.length === propPortfolios.length &&
+          prev.every((p, i) => p.id === propPortfolios[i]?.id)
+        ) {
+          return prev;
+        }
+        return propPortfolios;
+      });
     }
   }, [propPortfolios]);
   
@@ -305,10 +316,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         message: `✅ Berhasil menyinkronkan ${targetList.length} portofolio dengan Cloud Firestore & Galeri!`
       });
 
-      // Notify parent & all open tabs
+      // Notify parent to refresh data
       onRefreshData();
-      window.dispatchEvent(new CustomEvent('lutek_portfolio_updated', { detail: targetList }));
-      window.dispatchEvent(new CustomEvent('lutek_storage_updated'));
     } catch (err: any) {
       console.error('Portfolio sync failed:', err);
       const fallbackList = StorageService.getPortfolios();
@@ -359,20 +368,60 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setIsAddingPortfolio(false);
     resetPortfolioForm();
 
-    // Trigger immediate refresh on parent and storage event
+    // Trigger refresh on parent
     onRefreshData();
-    window.dispatchEvent(new CustomEvent('lutek_portfolio_updated', { detail: updatedList }));
-    window.dispatchEvent(new CustomEvent('lutek_storage_updated'));
   };
 
   const handleDeletePortfolio = (id: string) => {
-    if (window.confirm('Yakin ingin menghapus portofolio ini?')) {
-      StorageService.deletePortfolio(id);
+    const target = portfolios.find(p => p.id === id);
+    if (target) {
+      setPortfolioToDelete(target);
+    }
+  };
+
+  const handleConfirmDeletePortfolio = async () => {
+    if (!portfolioToDelete) return;
+    const target = portfolioToDelete;
+    setIsDeletingPortfolio(true);
+
+    try {
+      // 1. Delete from Cloud Firestore directly & await
+      try {
+        await FirebaseService.deletePortfolio(target.id);
+      } catch (fErr) {
+        console.warn('Cloud Firestore delete error (might be offline or fallback):', fErr);
+      }
+
+      // 2. Delete from local storage
+      StorageService.deletePortfolio(target.id);
+
+      // 3. Update local dashboard state immediately
       const updatedList = StorageService.getPortfolios();
       setPortfolios(updatedList);
+
+      // 4. Trigger parent hook update
       onRefreshData();
-      window.dispatchEvent(new CustomEvent('lutek_portfolio_updated', { detail: updatedList }));
-      window.dispatchEvent(new CustomEvent('lutek_storage_updated'));
+
+      setSyncFeedback({
+        type: 'success',
+        message: `✅ Portofolio "${target.title}" berhasil dihapus dari sistem dan galeri!`
+      });
+    } catch (err: any) {
+      console.error('Delete portfolio error:', err);
+      // Fallback local deletion
+      StorageService.deletePortfolio(target.id);
+      setPortfolios(StorageService.getPortfolios());
+      onRefreshData();
+      setSyncFeedback({
+        type: 'error',
+        message: `⚠️ Portofolio dihapus secara lokal: ${err.message || 'Koneksi lambat'}`
+      });
+    } finally {
+      setIsDeletingPortfolio(false);
+      setPortfolioToDelete(null);
+      setTimeout(() => {
+        setSyncFeedback(null);
+      }, 5000);
     }
   };
 
@@ -444,7 +493,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   useEffect(() => {
     if (companyInfo) {
-      setTempCompanyInfo(companyInfo);
+      setTempCompanyInfo(prev => {
+        if (JSON.stringify(prev) === JSON.stringify(companyInfo)) return prev;
+        return companyInfo;
+      });
     }
   }, [companyInfo]);
 
@@ -828,7 +880,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 flex-1">
               {/* Search Input */}
               <div className="sm:col-span-6 relative">
-                <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -tranneutral-y-1/2" />
+                <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   placeholder="Cari ID tiket, customer, WhatsApp, unit..."
@@ -1733,6 +1785,70 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       {editingPortfolioId ? 'Simpan Perubahan' : 'Simpan ke Portofolio'}
                     </button>
                   </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Delete Portfolio Confirmation Modal */}
+          {portfolioToDelete && (
+            <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950/85 backdrop-blur-md flex items-center justify-center p-4">
+              <div className="w-full max-w-md bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl p-5 space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center justify-center text-red-400 shrink-0 mt-0.5">
+                    <Trash2 className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="font-heading font-bold text-white text-base">Hapus Portofolio Ini?</h4>
+                    <p className="text-xs text-neutral-400 mt-0.5">
+                      Konten akan dihapus permanen dari Cloud Firestore dan Galeri showcase.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1 text-xs">
+                  <p className="font-semibold text-white line-clamp-1">{portfolioToDelete.title}</p>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-neutral-400">
+                    <span className="text-amber-400 font-medium">{portfolioToDelete.category}</span>
+                    {portfolioToDelete.deviceModel && (
+                      <>
+                        <span>•</span>
+                        <span>{portfolioToDelete.deviceModel}</span>
+                      </>
+                    )}
+                  </div>
+                  {portfolioToDelete.customerInitials && (
+                    <p className="text-[11px] text-neutral-500">Customer: {portfolioToDelete.customerInitials}</p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-neutral-800">
+                  <button
+                    type="button"
+                    disabled={isDeletingPortfolio}
+                    onClick={() => setPortfolioToDelete(null)}
+                    className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-xs font-semibold text-neutral-300 transition-colors"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isDeletingPortfolio}
+                    onClick={handleConfirmDeletePortfolio}
+                    className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-semibold text-white transition-colors flex items-center gap-2 shadow-lg shadow-red-600/20 disabled:opacity-50"
+                  >
+                    {isDeletingPortfolio ? (
+                      <>
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        <span>Menghapus...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Hapus Portofolio</span>
+                      </>
+                    )}
+                  </button>
                 </div>
               </div>
             </div>

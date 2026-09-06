@@ -16,16 +16,19 @@ export function useAppData() {
     // 1. Refresh from local storage
     setCompanyInfo(StorageService.getCompanyInfo());
     setTickets(StorageService.getTickets());
-    setPortfolios(StorageService.getPortfolios());
+    const localPorts = StorageService.getPortfolios();
+    setPortfolios(localPorts);
     setServices(StorageService.getServices());
     setTechnicians(StorageService.getTechnicians());
 
     // 2. Refresh portfolios from Cloud Firestore if available
     try {
       const cloudPorts = await FirebaseService.fetchPortfolios();
-      if (cloudPorts && cloudPorts.length > 0) {
-        setPortfolios(cloudPorts);
-        StorageService.savePortfolios(cloudPorts);
+      if (cloudPorts) {
+        if (cloudPorts.length > 0 || localPorts.length === 0) {
+          setPortfolios(cloudPorts);
+          StorageService.savePortfolios(cloudPorts);
+        }
       }
     } catch (e) {
       console.warn('Could not fetch cloud portfolios during manual refresh:', e);
@@ -39,43 +42,49 @@ export function useAppData() {
       try {
         await FirebaseService.initializeDefaults();
         
-        unsubs.push(FirebaseService.subscribeToCompanyInfo(setCompanyInfo));
-        unsubs.push(FirebaseService.subscribeToTickets(setTickets));
+        unsubs.push(FirebaseService.subscribeToCompanyInfo((info) => {
+          if (info) setCompanyInfo(info);
+        }));
+        unsubs.push(FirebaseService.subscribeToTickets((tList) => {
+          if (tList) setTickets(tList);
+        }));
         unsubs.push(FirebaseService.subscribeToPortfolios((ports) => {
-          if (ports && ports.length > 0) {
-            setPortfolios(ports);
-            StorageService.savePortfolios(ports);
+          if (ports) {
+            setPortfolios(prev => {
+              if (ports.length > 0 || prev.length === 0) {
+                StorageService.savePortfolios(ports);
+                return ports;
+              }
+              return prev;
+            });
           }
         }));
-        
-        setLoading(false);
       } catch (err) {
         console.error("Firebase init error:", err);
+      } finally {
         setLoading(false);
       }
     };
     init();
 
-    // Listen to cross-component storage & portfolio events
-    const handleCustomEvents = (e: any) => {
-      if (e.detail && Array.isArray(e.detail)) {
-        setPortfolios(e.detail);
-      } else {
-        refreshAllData();
+    // Listen to native browser storage events from other tabs
+    const handleStorageChange = (e: StorageEvent) => {
+      if (!e.key || e.key.startsWith('lutek_')) {
+        setCompanyInfo(StorageService.getCompanyInfo());
+        setTickets(StorageService.getTickets());
+        setPortfolios(StorageService.getPortfolios());
+        setServices(StorageService.getServices());
+        setTechnicians(StorageService.getTechnicians());
       }
     };
 
-    window.addEventListener('lutek_portfolio_updated', handleCustomEvents);
-    window.addEventListener('lutek_storage_updated', handleCustomEvents);
-    window.addEventListener('storage', handleCustomEvents);
+    window.addEventListener('storage', handleStorageChange);
 
     return () => {
       unsubs.forEach(fn => fn());
-      window.removeEventListener('lutek_portfolio_updated', handleCustomEvents);
-      window.removeEventListener('lutek_storage_updated', handleCustomEvents);
-      window.removeEventListener('storage', handleCustomEvents);
+      window.removeEventListener('storage', handleStorageChange);
     };
-  }, [refreshAllData]);
+  }, []);
 
   return { loading, companyInfo, tickets, portfolios, services, technicians, refreshAllData };
 }

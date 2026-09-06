@@ -200,20 +200,20 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 touch-pan-y">
-      <div className="relative w-full max-w-2xl bg-[#141414] border border-[#2B2B2B] rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 touch-pan-y">
+      <div className="relative w-full max-w-2xl bg-white dark:bg-[#141414] border border-neutral-200 dark:border-[#2B2B2B] rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col">
         
         {/* Header Modal */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[#2B2B2B] bg-[#0D0D0D] shrink-0">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-neutral-200 dark:border-[#2B2B2B] bg-neutral-50/80 dark:bg-[#0D0D0D] shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FFC107]/10 border border-[#FFC107]/30 flex items-center justify-center shrink-0">
-              <Wrench className="w-5 h-5 text-[#FFC107]" />
+            <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-[#FFC107]/10 border border-amber-300 dark:border-[#FFC107]/30 flex items-center justify-center shrink-0 shadow-sm">
+              <Wrench className="w-5 h-5 text-amber-600 dark:text-[#FFC107]" />
             </div>
             <div>
-              <h2 className="font-heading font-black text-base sm:text-lg text-white">
+              <h2 className="font-heading font-black text-base sm:text-lg text-neutral-950 dark:text-white">
                 {createdTicket ? 'Tiket Servis Berhasil Dibuat!' : 'Form Booking Servis PC & Laptop'}
               </h2>
-              <p className="text-[11px] sm:text-xs text-neutral-400 font-medium">
+              <p className="text-[11px] sm:text-xs text-neutral-600 dark:text-neutral-400 font-medium">
                 {createdTicket ? 'Simpan nomor tiket untuk cek progres pengerjaan' : 'LUTECH Service & Solution • Solusi Terpercaya PC & Laptop'}
               </p>
             </div>
@@ -221,7 +221,7 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
           <button
             id="close-booking-modal-btn"
             onClick={onClose}
-            className="p-2 rounded-lg text-neutral-400 hover:text-white hover:bg-[#2B2B2B] transition-colors"
+            className="p-2 rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-[#2B2B2B] transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -231,54 +231,54 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
         {createdTicket ? (
           <div className="p-5 sm:p-8 space-y-6 text-center overflow-y-auto overscroll-contain flex-1">
             
-            <div className="w-16 h-16 rounded-full bg-[#FFC107]/15 border border-[#FFC107]/40 flex items-center justify-center mx-auto">
-              <CheckCircle2 className="w-8 h-8 text-[#FFC107]" />
+            <div className="w-16 h-16 rounded-full bg-amber-50 dark:bg-[#FFC107]/15 border border-amber-300 dark:border-[#FFC107]/40 flex items-center justify-center mx-auto shadow-sm">
+              <CheckCircle2 className="w-8 h-8 text-amber-600 dark:text-[#FFC107]" />
             </div>
 
             <div className="space-y-2">
-              <h3 className="font-heading font-black text-2xl text-white">
+              <h3 className="font-heading font-black text-2xl text-neutral-950 dark:text-white">
                 Pendaftaran Servis Sukses!
               </h3>
-              <p className="text-sm text-neutral-300 max-w-md mx-auto">
-                Halo <strong className="text-[#FFC107]">{createdTicket.customerName}</strong>, perangkat <strong className="text-white">{createdTicket.deviceBrand}</strong> Anda telah terdaftar di sistem LUTECH Padang.
+              <p className="text-sm text-neutral-600 dark:text-neutral-300 max-w-md mx-auto">
+                Halo <strong className="text-amber-700 dark:text-[#FFC107]">{createdTicket.customerName}</strong>, perangkat <strong className="text-neutral-950 dark:text-white">{createdTicket.deviceBrand}</strong> Anda telah terdaftar di sistem LUTECH Padang.
               </p>
             </div>
 
             {/* Ticket Card */}
-            <div className="p-5 rounded-xl bg-[#0D0D0D] border border-[#FFC107]/40 max-w-md mx-auto space-y-3 text-left">
-              <div className="flex items-center justify-between text-xs text-neutral-400 border-b border-[#2B2B2B] pb-2">
+            <div className="p-5 rounded-xl bg-neutral-50 dark:bg-[#0D0D0D] border border-amber-300 dark:border-[#FFC107]/40 max-w-md mx-auto space-y-3 text-left shadow-sm">
+              <div className="flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400 border-b border-neutral-200 dark:border-[#2B2B2B] pb-2">
                 <span>Nomor Tiket Anda:</span>
-                <span className="text-[#FFC107] font-bold">Status: Antrean Diagnosa</span>
+                <span className="text-amber-700 dark:text-[#FFC107] font-bold">Status: Antrean Diagnosa</span>
               </div>
               
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono font-black text-xl sm:text-2xl text-[#FFC107] tracking-wider">
+                <span className="font-mono font-black text-xl sm:text-2xl text-amber-600 dark:text-[#FFC107] tracking-wider">
                   {createdTicket.id}
                 </span>
                 <button
                   id="copy-ticket-btn"
                   onClick={copyTicketId}
-                  className="px-3 py-1.5 rounded-lg bg-[#2B2B2B] hover:bg-[#3B3B3B] text-xs font-bold text-white flex items-center gap-1.5 transition-colors"
+                  className="px-3 py-1.5 rounded-lg bg-neutral-200 hover:bg-neutral-300 dark:bg-[#2B2B2B] dark:hover:bg-[#3B3B3B] text-xs font-bold text-neutral-800 dark:text-white flex items-center gap-1.5 transition-colors"
                 >
                   <Copy className="w-3.5 h-3.5" />
                   <span>{copied ? 'Tersalin!' : 'Salin'}</span>
                 </button>
               </div>
 
-              <div className="text-xs text-neutral-300 space-y-1 pt-1">
+              <div className="text-xs text-neutral-700 dark:text-neutral-300 space-y-1 pt-1">
                 <p>📍 Lokasi: {createdTicket.customerAddress}</p>
                 <p>⚙️ Kendala: {createdTicket.problemDescription}</p>
               </div>
             </div>
 
             {/* Notification Badges */}
-            <div className="max-w-md mx-auto p-3 bg-emerald-950/40 border border-emerald-500/30 rounded-xl text-left text-xs space-y-1">
-              <div className="flex items-center gap-1.5 font-bold text-emerald-400">
-                <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <div className="max-w-md mx-auto p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-500/30 rounded-xl text-left text-xs space-y-1 shadow-sm">
+              <div className="flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-400">
+                <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                 <span>Notifikasi Otomatis Terkirim ke Teknisi</span>
               </div>
-              <p className="text-neutral-300 text-[11px]">
-                Sistem LUTECH telah mengirimkan ringkasan tiket ke email teknisi (<span className="text-amber-300">{safeCompany.technicianEmail || 'luthfi2264a@gmail.com'}</span>). Anda juga dapat langsung konfirmasi via tombol WhatsApp di bawah.
+              <p className="text-neutral-600 dark:text-neutral-300 text-[11px]">
+                Sistem LUTECH telah mengirimkan ringkasan tiket ke email teknisi (<span className="text-amber-700 dark:text-amber-300 font-semibold">{safeCompany.technicianEmail || 'luthfi2264a@gmail.com'}</span>). Anda juga dapat langsung konfirmasi via tombol WhatsApp di bawah.
               </p>
             </div>
 
@@ -289,25 +289,25 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                 href={getWhatsAppShareUrl()}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full py-3.5 px-4 rounded-xl bg-[#FFC107] hover:bg-[#ffcd38] text-black font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#FFC107]/20 transition-all"
+                className="w-full py-3.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-black text-sm flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 transition-all"
               >
-                <Send className="w-4 h-4 text-black" />
+                <Send className="w-4 h-4 text-neutral-950" />
                 <span>Kirim Notifikasi ke WhatsApp LUTECH Padang</span>
               </a>
 
               <button
                 id="done-booking-btn"
                 onClick={onClose}
-                className="w-full py-3 px-4 rounded-xl bg-[#2B2B2B] hover:bg-[#3A3A3A] text-neutral-200 font-bold text-sm transition-colors"
+                className="w-full py-3 px-4 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-[#2B2B2B] dark:hover:bg-[#3A3A3A] text-neutral-700 dark:text-neutral-200 font-bold text-sm border border-neutral-300 dark:border-transparent transition-colors"
               >
                 Tutup & Lacak Status Nanti
               </button>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[#1A1A1A] border border-[#FFC107]/30 text-xs text-neutral-200 text-left flex items-start gap-2.5">
-              <ShieldCheck className="w-4 h-4 text-[#FFC107] shrink-0 mt-0.5" />
+            <div className="p-3.5 rounded-xl bg-amber-50/60 dark:bg-[#1A1A1A] border border-amber-300/60 dark:border-[#FFC107]/30 text-xs text-neutral-700 dark:text-neutral-200 text-left flex items-start gap-2.5 shadow-sm">
+              <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-[#FFC107] shrink-0 mt-0.5" />
               <span>
-                <strong className="text-[#FFC107]">Komitmen LUTECH:</strong> Kami memberikan jaminan <em>Bergaransi, Cepat, Profesional & Terpercaya</em>. Setiap progres servis dapat Anda pantau via menu <em>Lacak Tiket</em>!
+                <strong className="text-amber-700 dark:text-[#FFC107]">Komitmen LUTECH:</strong> Kami memberikan jaminan <em>Bergaransi, Cepat, Profesional & Terpercaya</em>. Setiap progres servis dapat Anda pantau via menu <em>Lacak Tiket</em>!
               </span>
             </div>
 
@@ -318,14 +318,14 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
             
             {/* Customer Information */}
             <div className="space-y-3">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#FFC107] flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-[#FFC107]" />
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-[#FFC107] flex items-center gap-1.5">
+                <User className="w-3.5 h-3.5 text-amber-600 dark:text-[#FFC107]" />
                 <span>1. Data Pelanggan</span>
               </h3>
               
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-neutral-300 font-medium mb-1">Nama Lengkap *</label>
+                  <label className="block text-xs text-neutral-700 dark:text-neutral-300 font-semibold mb-1">Nama Lengkap *</label>
                   <input
                     id="booking-name-input"
                     type="text"
@@ -333,12 +333,12 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                     placeholder="Contoh: Muhammad Ilham"
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D0D] border border-[#2B2B2B] text-white text-sm focus:border-[#FFC107] focus:outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-50 dark:bg-[#0D0D0D] border border-neutral-300 dark:border-[#2B2B2B] text-neutral-900 dark:text-white text-sm focus:border-amber-500 focus:outline-none placeholder-neutral-400 dark:placeholder-neutral-500 shadow-sm"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs text-neutral-300 font-medium mb-1">Nomor WhatsApp Aktif *</label>
+                  <label className="block text-xs text-neutral-700 dark:text-neutral-300 font-semibold mb-1">Nomor WhatsApp Aktif *</label>
                   <input
                     id="booking-phone-input"
                     type="tel"
@@ -346,28 +346,28 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                     placeholder="Contoh: 0812-3456-7890"
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D0D] border border-[#2B2B2B] text-white text-sm focus:border-[#FFC107] focus:outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-50 dark:bg-[#0D0D0D] border border-neutral-300 dark:border-[#2B2B2B] text-neutral-900 dark:text-white text-sm focus:border-amber-500 focus:outline-none placeholder-neutral-400 dark:placeholder-neutral-500 shadow-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs text-neutral-300 font-medium mb-1">Alamat / Area di Kota Padang</label>
+                <label className="block text-xs text-neutral-700 dark:text-neutral-300 font-semibold mb-1">Alamat / Area di Kota Padang</label>
                 <input
                   id="booking-address-input"
                   type="text"
                   placeholder="Contoh: Jl. Khatib Sulaiman / Ulak Karang / Kuranji, Padang"
                   value={customerAddress}
                   onChange={(e) => setCustomerAddress(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D0D] border border-[#2B2B2B] text-white text-sm focus:border-[#FFC107] focus:outline-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-50 dark:bg-[#0D0D0D] border border-neutral-300 dark:border-[#2B2B2B] text-neutral-900 dark:text-white text-sm focus:border-amber-500 focus:outline-none placeholder-neutral-400 dark:placeholder-neutral-500 shadow-sm"
                 />
               </div>
             </div>
 
             {/* Device Info */}
-            <div className="space-y-3 pt-2 border-t border-[#2B2B2B]">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#FFC107] flex items-center gap-1.5">
-                <Laptop className="w-3.5 h-3.5 text-[#FFC107]" />
+            <div className="space-y-3 pt-2 border-t border-neutral-200 dark:border-[#2B2B2B]">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-[#FFC107] flex items-center gap-1.5">
+                <Laptop className="w-3.5 h-3.5 text-amber-600 dark:text-[#FFC107]" />
                 <span>2. Identitas Perangkat</span>
               </h3>
 
@@ -388,8 +388,8 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                       onClick={() => setDeviceType(item.id as DeviceType)}
                       className={`p-2.5 rounded-xl border text-center flex flex-col items-center gap-1 transition-all ${
                         isSelected 
-                          ? 'bg-[#FFC107]/15 border-[#FFC107] text-[#FFC107]' 
-                          : 'bg-[#0D0D0D] border-[#2B2B2B] text-neutral-400 hover:border-neutral-600'
+                          ? 'bg-amber-100 dark:bg-[#FFC107]/15 border-amber-500 text-amber-950 dark:text-[#FFC107] font-semibold shadow-sm' 
+                          : 'bg-neutral-50 dark:bg-[#0D0D0D] border-neutral-300 dark:border-[#2B2B2B] text-neutral-600 dark:text-neutral-400 hover:border-amber-400'
                       }`}
                     >
                       <Icon className="w-4 h-4" />
@@ -401,7 +401,7 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-neutral-300 font-medium mb-1">Merk & Tipe / Seri *</label>
+                  <label className="block text-xs text-neutral-700 dark:text-neutral-300 font-semibold mb-1">Merk & Tipe / Seri *</label>
                   <input
                     id="booking-brand-input"
                     type="text"
@@ -409,17 +409,17 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                     placeholder="Contoh: Asus ROG Strix / Lenovo ThinkPad / Acer Nitro"
                     value={deviceBrand}
                     onChange={(e) => setDeviceBrand(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D0D] border border-[#2B2B2B] text-white text-sm focus:border-[#FFC107] focus:outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-50 dark:bg-[#0D0D0D] border border-neutral-300 dark:border-[#2B2B2B] text-neutral-900 dark:text-white text-sm focus:border-amber-500 focus:outline-none placeholder-neutral-400 dark:placeholder-neutral-500 shadow-sm"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs text-neutral-300 font-medium mb-1">Kategori Permintaan Servis</label>
+                  <label className="block text-xs text-neutral-700 dark:text-neutral-300 font-semibold mb-1">Kategori Permintaan Servis</label>
                   <select
                     id="booking-category-select"
                     value={serviceCategory}
                     onChange={(e) => setServiceCategory(e.target.value as ServiceCategory)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D0D] border border-[#2B2B2B] text-white text-sm focus:border-[#FFC107] focus:outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-50 dark:bg-[#0D0D0D] border border-neutral-300 dark:border-[#2B2B2B] text-neutral-900 dark:text-white text-sm focus:border-amber-500 focus:outline-none shadow-sm"
                   >
                     <option value="mati_total">Diagnosa & Perbaikan (Mati Total / Short IC)</option>
                     <option value="install_os">Install & Upgrade (OS & Software)</option>
@@ -436,8 +436,8 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
             </div>
 
             {/* Symptoms Checklist */}
-            <div className="space-y-2 pt-2 border-t border-[#2B2B2B]">
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-[#FFC107]">
+            <div className="space-y-2 pt-2 border-t border-neutral-200 dark:border-[#2B2B2B]">
+              <label className="block text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-[#FFC107]">
                 3. Checklist Gejala yang Dirasakan
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -450,14 +450,14 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                       onClick={() => toggleSymptom(symptom)}
                       className={`text-left px-3 py-2 rounded-xl text-xs border transition-colors flex items-center gap-2 ${
                         checked 
-                          ? 'bg-[#FFC107]/15 border-[#FFC107] text-[#FFC107]' 
-                          : 'bg-[#0D0D0D] border-[#2B2B2B] text-neutral-400 hover:border-neutral-600'
+                          ? 'bg-amber-100 dark:bg-[#FFC107]/15 border-amber-500 text-amber-950 dark:text-[#FFC107] font-semibold shadow-sm' 
+                          : 'bg-neutral-50 dark:bg-[#0D0D0D] border-neutral-300 dark:border-[#2B2B2B] text-neutral-600 dark:text-neutral-400 hover:border-amber-400'
                       }`}
                     >
                       <div className={`w-3.5 h-3.5 rounded flex items-center justify-center border ${
-                        checked ? 'bg-[#FFC107] border-[#FFC107] text-black' : 'border-neutral-700'
+                        checked ? 'bg-amber-500 border-amber-500 text-neutral-950' : 'border-neutral-400 dark:border-neutral-700'
                       }`}>
-                        {checked && <CheckCircle2 className="w-3 h-3 text-black" />}
+                        {checked && <CheckCircle2 className="w-3 h-3 text-neutral-950" />}
                       </div>
                       <span className="line-clamp-1 font-medium">{symptom}</span>
                     </button>
@@ -467,8 +467,8 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
             </div>
 
             {/* Problem Details */}
-            <div className="space-y-1 pt-2 border-t border-[#2B2B2B]">
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-[#FFC107]">
+            <div className="space-y-1 pt-2 border-t border-neutral-200 dark:border-[#2B2B2B]">
+              <label className="block text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-[#FFC107]">
                 4. Deskripsi Kronologi / Kendala Detail *
               </label>
               <textarea
@@ -478,13 +478,13 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                 placeholder="Ceritakan kronologinya (misal: terkena tumpahan air, tiba-tiba mati saat render, suhu sangat panas, atau layar bergaris)..."
                 value={problemDescription}
                 onChange={(e) => setProblemDescription(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D0D] border border-[#2B2B2B] text-white text-sm focus:border-[#FFC107] focus:outline-none placeholder-neutral-500"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-50 dark:bg-[#0D0D0D] border border-neutral-300 dark:border-[#2B2B2B] text-neutral-900 dark:text-white text-sm focus:border-amber-500 focus:outline-none placeholder-neutral-400 dark:placeholder-neutral-500 shadow-sm"
               />
             </div>
 
             {/* Delivery Option */}
-            <div className="space-y-2 pt-2 border-t border-[#2B2B2B]">
-              <label className="block text-xs font-extrabold uppercase tracking-wider text-[#FFC107]">
+            <div className="space-y-2 pt-2 border-t border-neutral-200 dark:border-[#2B2B2B]">
+              <label className="block text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-[#FFC107]">
                 5. Cara Penyerahan Unit
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -511,23 +511,23 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                     onClick={() => setDeliveryType(opt.id as DeliveryType)}
                     className={`p-3 rounded-xl border text-left transition-all ${
                       deliveryType === opt.id 
-                        ? 'bg-[#FFC107]/15 border-[#FFC107] text-[#FFC107]' 
-                        : 'bg-[#0D0D0D] border-[#2B2B2B] text-neutral-400 hover:border-neutral-700'
+                        ? 'bg-amber-100 dark:bg-[#FFC107]/15 border-amber-500 text-amber-950 dark:text-[#FFC107] font-semibold shadow-sm' 
+                        : 'bg-neutral-50 dark:bg-[#0D0D0D] border-neutral-300 dark:border-[#2B2B2B] text-neutral-600 dark:text-neutral-400 hover:border-amber-400'
                     }`}
                   >
-                    <p className="font-bold text-xs text-white">{opt.title}</p>
-                    <p className="text-[11px] text-neutral-400 mt-0.5">{opt.desc}</p>
+                    <p className="font-bold text-xs text-neutral-950 dark:text-white">{opt.title}</p>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">{opt.desc}</p>
                   </button>
                 ))}
               </div>
             </div>
 
             {/* Submit Button */}
-            <div className="pt-4 border-t border-[#2B2B2B] flex items-center justify-end gap-3">
+            <div className="pt-4 border-t border-neutral-200 dark:border-[#2B2B2B] flex items-center justify-end gap-3">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-xl bg-[#2B2B2B] hover:bg-[#3A3A3A] text-neutral-300 text-xs font-bold"
+                className="px-4 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-[#2B2B2B] dark:hover:bg-[#3A3A3A] text-neutral-700 dark:text-neutral-300 text-xs font-bold border border-neutral-300 dark:border-transparent transition-colors"
               >
                 Batal
               </button>
@@ -536,13 +536,13 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                 type="submit"
                 id="submit-booking-btn"
                 disabled={isSubmitting}
-                className="px-6 py-2.5 rounded-xl bg-[#FFC107] hover:bg-[#ffcd38] text-black font-black text-sm shadow-md shadow-[#FFC107]/25 flex items-center gap-2 active:scale-95 transition-all disabled:opacity-50"
+                className="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-sm shadow-md shadow-amber-500/25 flex items-center gap-2 active:scale-95 transition-all disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <span>Memproses Tiket...</span>
                 ) : (
                   <>
-                    <CheckCircle2 className="w-4 h-4 text-black" />
+                    <CheckCircle2 className="w-4 h-4 text-neutral-950" />
                     <span>Daftarkan & Dapatkan Nomor Tiket</span>
                   </>
                 )}

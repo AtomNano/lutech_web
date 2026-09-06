@@ -161,14 +161,14 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
       
       {/* Search Header */}
       <div className="max-w-3xl mx-auto text-center space-y-3">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1A1A1A] border border-[#FFC107]/40 text-[#FFC107] text-xs font-bold">
-          <Search className="w-3.5 h-3.5" />
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 dark:bg-[#1A1A1A] border border-amber-300 dark:border-[#FFC107]/40 text-amber-800 dark:text-[#FFC107] text-xs font-bold shadow-sm">
+          <Search className="w-3.5 h-3.5 text-amber-600 dark:text-[#FFC107]" />
           <span>Sistem Pelacakan Servis Transparan LUTECH Padang</span>
         </div>
-        <h1 className="font-heading font-black text-2xl sm:text-3xl text-white">
+        <h1 className="font-heading font-black text-2xl sm:text-3xl text-neutral-950 dark:text-white">
           Lacak Status Pengerjaan & Rincian Biaya
         </h1>
-        <p className="text-sm text-neutral-400">
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">
           Masukkan nomor tiket servis dari nota Anda atau nomor WhatsApp yang didaftarkan saat penyerahan unit.
         </p>
 
@@ -181,20 +181,20 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
           className="pt-3 flex flex-col sm:flex-row gap-2 max-w-xl mx-auto"
         >
           <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -tranneutral-y-1/2 w-5 h-5 text-neutral-400" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400 dark:text-neutral-500" />
             <input
               id="tracker-search-input"
               type="text"
               placeholder="Masukkan Nomor Tiket Servis atau No. WhatsApp (08...)"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-11 pr-4 py-3 rounded-xl bg-[#141414] border border-[#2B2B2B] text-white placeholder-neutral-500 text-sm focus:outline-none focus:border-[#FFC107] shadow-inner"
+              className="w-full pl-11 pr-4 py-3 rounded-xl bg-white dark:bg-[#141414] border border-neutral-300 dark:border-[#2B2B2B] text-neutral-900 dark:text-white placeholder-neutral-500 dark:placeholder-neutral-500 text-sm focus:outline-none focus:border-amber-500 dark:focus:border-[#FFC107] shadow-sm dark:shadow-inner"
             />
           </div>
           <button
             type="submit"
             id="tracker-search-submit-btn"
-            className="px-6 py-3 rounded-xl bg-[#FFC107] hover:bg-[#ffcd38] text-black font-black text-sm shadow-md transition-all shrink-0"
+            className="px-6 py-3 rounded-xl bg-[#FFC107] hover:bg-[#ffcd38] text-neutral-950 font-black text-sm shadow-md transition-all shrink-0"
           >
             Lacak Tiket
           </button>
@@ -202,7 +202,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
 
         {/* Quick Selectors if tickets exist */}
         {allTickets.length > 0 && (
-          <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-neutral-400 pt-1">
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-neutral-600 dark:text-neutral-400 pt-1">
             <span>Pilih Tiket Terdaftar:</span>
             {allTickets.slice(0, 3).map((t) => (
               <button
@@ -211,7 +211,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                   setSearchQuery(t.id);
                   handleSearch(t.id);
                 }}
-                className="px-2.5 py-1 rounded-lg bg-[#141414] border border-[#2B2B2B] text-amber-400 font-mono hover:border-amber-400 transition-colors"
+                className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#141414] border border-neutral-300 dark:border-[#2B2B2B] text-amber-700 dark:text-amber-400 font-mono hover:border-amber-500 transition-colors shadow-sm"
               >
                 {t.id} ({t.deviceBrand || t.deviceModel || 'Unit'})
               </button>
@@ -278,14 +278,14 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
           <div className="lg:col-span-8 space-y-6">
             
             {/* Main Status Header Card */}
-            <div className="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-xl space-y-6">
+            <div className="p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-md dark:shadow-xl space-y-6">
               
               {/* Top Meta */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-800 pb-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-200 dark:border-neutral-800 pb-5">
                 <div>
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="text-xs text-neutral-400 font-medium">Nomor Tiket:</span>
-                    <span className="font-mono font-black text-lg text-amber-500 tracking-wider bg-amber-950/40 px-2.5 py-0.5 rounded-lg border border-amber-500/30">
+                    <span className="text-xs text-neutral-600 dark:text-neutral-400 font-medium">Nomor Tiket:</span>
+                    <span className="font-mono font-black text-lg text-amber-700 dark:text-amber-500 tracking-wider bg-amber-50 dark:bg-amber-950/40 px-2.5 py-0.5 rounded-lg border border-amber-300 dark:border-amber-500/30">
                       {ticket.id}
                     </span>
                     <button
@@ -294,7 +294,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                       className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 border ${
                         copied
                           ? 'bg-amber-500 text-neutral-950 border-amber-400 font-bold shadow-md shadow-amber-500/20'
-                          : 'bg-neutral-800/90 hover:bg-neutral-700 text-neutral-200 hover:text-white border-neutral-700 hover:border-amber-500/50'
+                          : 'bg-neutral-100 dark:bg-neutral-800/90 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 hover:text-neutral-950 dark:hover:text-white border-neutral-300 dark:border-neutral-700 hover:border-amber-500/50'
                       }`}
                       title="Salin Nomor Tiket ID"
                       aria-label="Salin Nomor Tiket ID"
@@ -306,17 +306,17 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                         </>
                       ) : (
                         <>
-                          <Copy className="w-3.5 h-3.5 text-amber-400" />
+                          <Copy className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                           <span>Salin ID Tiket</span>
                         </>
                       )}
                     </button>
                   </div>
-                  <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-white mt-1">
+                  <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-neutral-950 dark:text-white mt-1">
                     {ticket.deviceBrand}
                   </h2>
-                  <p className="text-xs text-neutral-400">
-                    Pemilik: <strong className="text-neutral-200">{ticket.customerName}</strong> ({ticket.city}) • Tgl Masuk: {ticket.createdAt}
+                  <p className="text-xs text-neutral-600 dark:text-neutral-400">
+                    Pemilik: <strong className="text-neutral-900 dark:text-neutral-200">{ticket.customerName}</strong> ({ticket.city}) • Tgl Masuk: {ticket.createdAt}
                   </p>
                 </div>
 
@@ -324,12 +324,12 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                 <div className="flex flex-col items-start sm:items-end gap-1.5">
                   <span className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${
                     ticket.status === 'completed' 
-                      ? 'bg-neutral-900 border border-neutral-700 text-amber-500'
+                      ? 'bg-amber-50 dark:bg-neutral-900 border border-amber-300 dark:border-neutral-700 text-amber-800 dark:text-amber-500'
                       : ticket.status === 'ready_for_pickup'
-                        ? 'bg-neutral-900 border border-neutral-700 text-amber-400'
+                        ? 'bg-amber-100 dark:bg-neutral-900 border border-amber-400 dark:border-neutral-700 text-amber-900 dark:text-amber-400'
                         : ticket.status === 'in_progress'
-                          ? 'bg-neutral-900 border border-neutral-700 text-amber-400'
-                          : 'bg-amber-950 border border-amber-500/50 text-amber-300'
+                          ? 'bg-amber-50 dark:bg-neutral-900 border border-amber-300 dark:border-neutral-700 text-amber-800 dark:text-amber-400'
+                          : 'bg-amber-100 dark:bg-amber-950 border border-amber-400 dark:border-amber-500/50 text-amber-900 dark:text-amber-300'
                   }`}>
                     <span className="w-2 h-2 rounded-full bg-current animate-pulse" />
                     <span>
@@ -344,8 +344,8 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                     </span>
                   </span>
 
-                  <span className="text-[11px] text-neutral-400 flex items-center gap-1">
-                    <Clock className="w-3 h-3 text-amber-500" />
+                  <span className="text-[11px] text-neutral-600 dark:text-neutral-400 flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-500" />
                     <span>Estimasi: {ticket.estimatedCompletion || 'Dalam proses diagnosa'}</span>
                   </span>
                 </div>
@@ -353,7 +353,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
 
               {/* Progress Timeline Stepper */}
               <div className="space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
                   Tahapan Pengerjaan Real-Time
                 </h3>
                 <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
@@ -365,27 +365,27 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                         key={step.key} 
                         className={`p-2.5 rounded-xl border flex flex-col justify-between transition-all ${
                           isCurrent
-                            ? 'bg-amber-500/15 border-amber-500 text-amber-400 shadow-md shadow-amber-900/20'
+                            ? 'bg-amber-100/70 dark:bg-amber-500/15 border-amber-500 text-amber-900 dark:text-amber-400 shadow-sm'
                             : isDone
-                              ? 'bg-neutral-950 border-neutral-700 text-amber-500'
-                              : 'bg-neutral-950/60 border-neutral-800/80 text-neutral-500'
+                              ? 'bg-neutral-50 dark:bg-neutral-950 border-neutral-300 dark:border-neutral-700 text-amber-700 dark:text-amber-500'
+                              : 'bg-neutral-50/50 dark:bg-neutral-950/60 border-neutral-200 dark:border-neutral-800/80 text-neutral-400 dark:text-neutral-500'
                         }`}
                       >
                         <div className="flex items-center justify-between mb-1">
                           <span className="text-[10px] font-mono font-bold">0{idx + 1}</span>
                           {isDone ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-amber-500" />
+                            <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-500" />
                           ) : isCurrent ? (
                             <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping" />
                           ) : (
-                            <Clock className="w-3 h-3 text-neutral-600" />
+                            <Clock className="w-3.5 h-3.5 text-neutral-400 dark:text-neutral-600" />
                           )}
                         </div>
                         <div>
-                          <p className={`text-xs font-bold leading-tight ${isCurrent ? 'text-white' : isDone ? 'text-neutral-200' : 'text-neutral-500'}`}>
+                          <p className={`text-xs font-bold leading-tight ${isCurrent ? 'text-neutral-950 dark:text-white' : isDone ? 'text-neutral-800 dark:text-neutral-200' : 'text-neutral-400 dark:text-neutral-500'}`}>
                             {step.label.split('. ')[1]}
                           </p>
-                          <p className="text-[10px] text-neutral-400 mt-0.5">{step.desc}</p>
+                          <p className="text-[10px] text-neutral-600 dark:text-neutral-400 mt-0.5">{step.desc}</p>
                         </div>
                       </div>
                     );
@@ -393,11 +393,11 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                 </div>
 
                 {ticket.statusNotes && (
-                  <div className="p-3.5 rounded-xl bg-neutral-950 border border-neutral-800 text-xs text-neutral-300 flex items-start gap-2.5">
-                    <Wrench className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                  <div className="p-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs text-neutral-700 dark:text-neutral-300 flex items-start gap-2.5">
+                    <Wrench className="w-4 h-4 text-amber-600 dark:text-amber-500 shrink-0 mt-0.5" />
                     <div>
-                      <strong className="text-amber-500">Catatan Teknisi ({ticket.technicianName}):</strong>
-                      <p className="mt-0.5 text-neutral-300">{ticket.statusNotes}</p>
+                      <strong className="text-amber-700 dark:text-amber-500">Catatan Teknisi ({ticket.technicianName}):</strong>
+                      <p className="mt-0.5 text-neutral-700 dark:text-neutral-300">{ticket.statusNotes}</p>
                     </div>
                   </div>
                 )}
@@ -406,27 +406,27 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
             </div>
 
             {/* Problem & Technical Diagnosis Breakdown */}
-            <div className="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-xl space-y-4">
-              <h3 className="font-heading font-bold text-base text-white flex items-center gap-2">
-                <FileText className="w-4 h-4 text-amber-500" />
+            <div className="p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-md dark:shadow-xl space-y-4">
+              <h3 className="font-heading font-bold text-base text-neutral-950 dark:text-white flex items-center gap-2">
+                <FileText className="w-4 h-4 text-amber-600 dark:text-amber-500" />
                 <span>Hasil Diagnosa & Solusi Perbaikan</span>
               </h3>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                 
                 {/* Kendala Awal */}
-                <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800/80 space-y-2">
-                  <div className="flex items-center gap-2 text-neutral-400 font-bold uppercase tracking-wider text-[11px]">
+                <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800/80 space-y-2">
+                  <div className="flex items-center gap-2 text-neutral-600 dark:text-neutral-400 font-bold uppercase tracking-wider text-[11px]">
                     <AlertCircle className="w-3.5 h-3.5" />
                     <span>Kendala Saat Masuk</span>
                   </div>
-                  <p className="text-neutral-300 leading-relaxed">
+                  <p className="text-neutral-700 dark:text-neutral-300 leading-relaxed">
                     {ticket.problemDescription}
                   </p>
                   {ticket.symptoms && ticket.symptoms.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {ticket.symptoms.map((symp, i) => (
-                        <span key={i} className="px-2 py-0.5 rounded bg-neutral-900 border border-neutral-800 text-[10px] text-neutral-400">
+                        <span key={i} className="px-2 py-0.5 rounded bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-[10px] text-neutral-600 dark:text-neutral-400">
                           • {symp}
                         </span>
                       ))}
@@ -435,16 +435,16 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                 </div>
 
                 {/* Solusi Teknisi */}
-                <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800/80 space-y-2">
-                  <div className="flex items-center gap-2 text-amber-500 font-bold uppercase tracking-wider text-[11px]">
+                <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800/80 space-y-2">
+                  <div className="flex items-center gap-2 text-amber-700 dark:text-amber-500 font-bold uppercase tracking-wider text-[11px]">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>Solusi & Tindakan Teknisi</span>
                   </div>
-                  <p className="text-neutral-300 leading-relaxed">
+                  <p className="text-neutral-700 dark:text-neutral-300 leading-relaxed">
                     {ticket.solutionProvided || ticket.diagnosedProblem || 'Sedang dalam tahap analisa jalur komponen dan pengukuran multimeter.'}
                   </p>
-                  <div className="text-[11px] text-neutral-400 pt-1">
-                    <span>Teknisi Penangung Jawab: <strong className="text-neutral-200">{ticket.technicianName}</strong></span>
+                  <div className="text-[11px] text-neutral-600 dark:text-neutral-400 pt-1">
+                    <span>Teknisi Penangung Jawab: <strong className="text-neutral-900 dark:text-neutral-200">{ticket.technicianName}</strong></span>
                   </div>
                 </div>
 
@@ -452,28 +452,28 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
             </div>
 
             {/* Video & Documentation Proof Gallery */}
-            <div className="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-xl space-y-4">
+            <div className="p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-md dark:shadow-xl space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <h3 className="font-heading font-bold text-base text-white flex items-center gap-2">
-                    <Video className="w-4 h-4 text-amber-500" />
+                  <h3 className="font-heading font-bold text-base text-neutral-950 dark:text-white flex items-center gap-2">
+                    <Video className="w-4 h-4 text-amber-600 dark:text-amber-500" />
                     <span>Dokumentasi Foto & Video Pengerjaan</span>
                   </h3>
-                  <p className="text-xs text-neutral-400">
+                  <p className="text-xs text-neutral-600 dark:text-neutral-400">
                     Transparansi LUTECH Padang: Bukti kondisi komponen sebelum, saat pengerjaan, dan hasil akhir.
                   </p>
                 </div>
 
                 {/* Filter Stage */}
-                <div className="flex items-center gap-1 bg-neutral-950 p-1 rounded-lg border border-neutral-800 text-xs">
+                <div className="flex items-center gap-1 bg-neutral-100 dark:bg-neutral-950 p-1 rounded-lg border border-neutral-200 dark:border-neutral-800 text-xs">
                   {(['all', 'before', 'in_progress', 'result'] as const).map(tab => (
                     <button
                       key={tab}
                       onClick={() => setActiveMediaTab(tab)}
                       className={`px-2.5 py-1 rounded-md capitalize transition-colors ${
                         activeMediaTab === tab 
-                          ? 'bg-neutral-800 text-amber-500 font-semibold' 
-                          : 'text-neutral-400 hover:text-neutral-200'
+                          ? 'bg-white dark:bg-neutral-800 text-amber-700 dark:text-amber-500 font-semibold shadow-sm' 
+                          : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-neutral-200'
                       }`}
                     >
                       {tab === 'all' ? 'Semua' : tab === 'before' ? 'Awal' : tab === 'in_progress' ? 'Proses' : 'Hasil'}
@@ -488,15 +488,15 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                     <div 
                       key={m.id}
                       onClick={() => setSelectedImage(m.url)}
-                      className="group relative rounded-xl overflow-hidden border border-neutral-800 bg-neutral-950 cursor-pointer aspect-video"
+                      className="group relative rounded-xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-950 cursor-pointer aspect-video"
                     >
                       <img 
                         src={m.url} 
                         alt={m.caption} 
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-transparent to-transparent flex flex-col justify-end p-2.5">
-                        <span className="text-[10px] font-bold text-amber-400 uppercase">
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex flex-col justify-end p-2.5">
+                        <span className="text-[10px] font-bold text-amber-300 uppercase">
                           {m.stage === 'before' ? 'Kondisi Awal' : m.stage === 'in_progress' ? 'Pengerjaan' : 'Hasil Akhir'}
                         </span>
                         <p className="text-[11px] text-white font-medium line-clamp-1">{m.caption}</p>
@@ -505,9 +505,9 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                   ))}
                 </div>
               ) : (
-                <div className="p-8 rounded-xl bg-neutral-950 border border-dashed border-neutral-800 text-center space-y-2">
-                  <Video className="w-8 h-8 text-neutral-600 mx-auto" />
-                  <p className="text-xs text-neutral-400">
+                <div className="p-8 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-dashed border-neutral-300 dark:border-neutral-800 text-center space-y-2">
+                  <Video className="w-8 h-8 text-neutral-400 dark:text-neutral-600 mx-auto" />
+                  <p className="text-xs text-neutral-600 dark:text-neutral-400">
                     Dokumentasi video/foto sedang diupload oleh teknisi {ticket.technicianName}.
                   </p>
                 </div>
@@ -520,16 +520,16 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
           <div className="lg:col-span-4 space-y-6">
             
             {/* Invoice & Pricing Card */}
-            <div className="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-xl space-y-5">
+            <div className="p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-md dark:shadow-xl space-y-5">
               
-              <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+              <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 pb-3">
                 <div className="flex items-center gap-2">
-                  <Receipt className="w-4 h-4 text-amber-500" />
-                  <h3 className="font-heading font-bold text-white text-base">Rincian Nota Biaya</h3>
+                  <Receipt className="w-4 h-4 text-amber-600 dark:text-amber-500" />
+                  <h3 className="font-heading font-bold text-neutral-950 dark:text-white text-base">Rincian Nota Biaya</h3>
                 </div>
                 <button
                   onClick={handlePrintInvoice}
-                  className="p-1.5 rounded-lg bg-neutral-800 text-neutral-300 hover:text-white text-xs flex items-center gap-1"
+                  className="p-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white text-xs flex items-center gap-1 border border-neutral-200 dark:border-transparent"
                   title="Cetak Nota"
                 >
                   <Printer className="w-3.5 h-3.5" />
@@ -541,62 +541,62 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
               <div className="space-y-2.5 text-xs">
                 {ticket.repairItems && ticket.repairItems.length > 0 ? (
                   ticket.repairItems.map((item) => (
-                    <div key={item.id} className="p-2.5 rounded-lg bg-neutral-950 border border-neutral-800/80 space-y-1">
+                    <div key={item.id} className="p-2.5 rounded-lg bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800/80 space-y-1">
                       <div className="flex items-start justify-between gap-2">
-                        <span className="font-semibold text-neutral-200">{item.name}</span>
-                        <span className="font-mono text-amber-400 font-bold shrink-0">
+                        <span className="font-semibold text-neutral-800 dark:text-neutral-200">{item.name}</span>
+                        <span className="font-mono text-amber-600 dark:text-amber-400 font-bold shrink-0">
                           Rp {item.cost.toLocaleString('id-ID')}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-[10px] text-neutral-400">
+                      <div className="flex items-center justify-between text-[10px] text-neutral-600 dark:text-neutral-400">
                         <span className="capitalize">{item.category === 'sparepart' ? 'Sparepart Baru' : 'Jasa Servis'}</span>
-                        <span className="text-amber-500 font-medium">{item.warranty}</span>
+                        <span className="text-amber-700 dark:text-amber-500 font-medium">{item.warranty}</span>
                       </div>
                     </div>
                   ))
                 ) : (
-                  <p className="text-neutral-400 text-xs italic py-2">
+                  <p className="text-neutral-500 dark:text-neutral-400 text-xs italic py-2">
                     Menunggu diagnosa selesai untuk rincian part pengganti.
                   </p>
                 )}
               </div>
 
               {/* Price Calculation Summary */}
-              <div className="space-y-2 pt-3 border-t border-neutral-800 text-xs">
-                <div className="flex justify-between text-neutral-400">
+              <div className="space-y-2 pt-3 border-t border-neutral-200 dark:border-neutral-800 text-xs">
+                <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
                   <span>Total Sparepart:</span>
                   <span className="font-mono">Rp {(ticket.partsFee || 0).toLocaleString('id-ID')}</span>
                 </div>
-                <div className="flex justify-between text-neutral-400">
+                <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
                   <span>Jasa Teknisi:</span>
                   <span className="font-mono">Rp {(ticket.laborFee || 0).toLocaleString('id-ID')}</span>
                 </div>
                 {(ticket.discount || 0) > 0 && (
-                  <div className="flex justify-between text-amber-500">
+                  <div className="flex justify-between text-amber-700 dark:text-amber-500">
                     <span>Diskon Khusus:</span>
                     <span className="font-mono">- Rp {ticket.discount.toLocaleString('id-ID')}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-white font-bold text-sm pt-2 border-t border-neutral-800">
+                <div className="flex justify-between text-neutral-950 dark:text-white font-bold text-sm pt-2 border-t border-neutral-200 dark:border-neutral-800">
                   <span>Total Biaya:</span>
-                  <span className="font-mono text-amber-500 text-base">
+                  <span className="font-mono text-amber-600 dark:text-amber-500 text-base">
                     Rp {(ticket.totalFee || 0).toLocaleString('id-ID')}
                   </span>
                 </div>
               </div>
 
               {/* Payment Status & Action */}
-              <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-3">
+              <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-neutral-400">Status Pembayaran:</span>
+                  <span className="text-neutral-600 dark:text-neutral-400">Status Pembayaran:</span>
                   <span className={`px-2 py-0.5 rounded font-bold uppercase text-[10px] ${
                     ticket.paymentStatus === 'paid'
-                      ? 'bg-neutral-900 text-emerald-400 border border-emerald-500/30'
+                      ? 'bg-emerald-50 dark:bg-neutral-900 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30'
                       : ticket.paymentStatus === 'pending_verification'
-                        ? 'bg-amber-950/60 text-amber-300 border border-amber-500/40 animate-pulse'
+                        ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 animate-pulse'
                         : ticket.paymentStatus === 'down_payment'
-                          ? 'bg-neutral-900 text-amber-400 border border-neutral-700'
-                          : 'bg-rose-950/60 text-rose-300 border border-rose-800'
+                          ? 'bg-amber-50 dark:bg-neutral-900 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-neutral-700'
+                          : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800'
                   }`}>
                     {ticket.paymentStatus === 'paid' && 'LUNAS'}
                     {ticket.paymentStatus === 'pending_verification' && 'MENUNGGU VERIFIKASI'}
@@ -606,17 +606,17 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                 </div>
 
                 {ticket.paymentStatus === 'pending_verification' && (
-                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300 space-y-1.5">
+                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/30 text-xs text-amber-800 dark:text-amber-300 space-y-1.5">
                     <div className="flex items-center gap-1.5 font-bold">
-                      <Clock className="w-3.5 h-3.5 text-amber-400" />
+                      <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                       <span>Bukti Pembayaran Sedang Diverifikasi</span>
                     </div>
-                    <p className="text-[11px] text-neutral-300">
+                    <p className="text-[11px] text-neutral-700 dark:text-neutral-300">
                       Bukti transfer/QRIS Anda telah diterima dan sedang dicocokkan oleh kasir kami. Status akan otomatis berubah menjadi LUNAS setelah diverifikasi.
                     </p>
                     <button
                       onClick={() => handlePayment(ticket)}
-                      className="text-[11px] text-amber-400 underline font-medium hover:text-amber-300"
+                      className="text-[11px] text-amber-700 dark:text-amber-400 underline font-medium hover:text-amber-800 dark:hover:text-amber-300"
                     >
                       Unggah Ulang Bukti / Ganti Metode
                     </button>
@@ -627,7 +627,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                   <button
                     id="pay-ticket-qris-btn"
                     onClick={() => handlePayment(ticket)}
-                    className="w-full py-3 rounded-xl bg-[#FFC107] hover:bg-[#ffcd38] text-neutral-950 font-bold text-sm shadow-md flex items-center justify-center gap-2 active:scale-95 transition-all"
+                    className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-sm shadow-md flex items-center justify-center gap-2 active:scale-95 transition-all"
                   >
                     <QrCode className="w-4 h-4 text-neutral-950" />
                     <span>Bayar via QRIS / Transfer / Xendit</span>
@@ -635,8 +635,8 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                 )}
 
                 {ticket.paymentStatus === 'paid' && (
-                  <div className="text-center p-2.5 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-xs text-emerald-400 font-medium">
-                    <ShieldCheck className="w-4 h-4 inline-block mr-1 text-emerald-400" />
+                  <div className="text-center p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-500/30 text-xs text-emerald-800 dark:text-emerald-400 font-medium">
+                    <ShieldCheck className="w-4 h-4 inline-block mr-1 text-emerald-600 dark:text-emerald-400" />
                     <span>Pembayaran telah diverifikasi lunas. Nota garansi aktif!</span>
                   </div>
                 )}
@@ -648,9 +648,9 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                   href={`https://wa.me/${safeCompany.whatsapp}?text=Halo%20LUTECH%20Padang,%20saya%20ingin%20menanyakan%20progres%20tiket%20*${ticket.id}*%20atas%20nama%20*${ticket.customerName}*`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-2.5 rounded-xl bg-[#0D0D0D] hover:bg-[#1A1A1A] border border-[#2B2B2B] hover:border-[#FFC107] text-neutral-300 hover:text-[#FFC107] text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                  className="w-full py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-[#0D0D0D] dark:hover:bg-[#1A1A1A] border border-neutral-300 dark:border-[#2B2B2B] hover:border-amber-500 text-neutral-800 dark:text-neutral-300 hover:text-amber-700 dark:hover:text-[#FFC107] text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-sm"
                 >
-                  <Phone className="w-3.5 h-3.5 text-[#FFC107]" />
+                  <Phone className="w-3.5 h-3.5 text-amber-600 dark:text-[#FFC107]" />
                   <span>Hubungi Teknisi via WhatsApp</span>
                 </a>
               </div>
@@ -658,12 +658,12 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
             </div>
 
             {/* Warranty Badge Card */}
-            <div className="p-4 rounded-xl bg-[#141414] border border-[#FFC107]/30 text-xs text-neutral-300 space-y-2">
-              <div className="flex items-center gap-2 font-bold text-[#FFC107]">
-                <ShieldCheck className="w-4 h-4 text-[#FFC107]" />
+            <div className="p-4 rounded-xl bg-white dark:bg-[#141414] border border-amber-300 dark:border-[#FFC107]/30 text-xs text-neutral-700 dark:text-neutral-300 space-y-2 shadow-sm">
+              <div className="flex items-center gap-2 font-bold text-amber-700 dark:text-[#FFC107]">
+                <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-[#FFC107]" />
                 <span>Garansi Resmi LUTECH Padang</span>
               </div>
-              <p className="text-neutral-300 text-[11px] leading-relaxed">
+              <p className="text-neutral-600 dark:text-neutral-300 text-[11px] leading-relaxed">
                 Setiap servis dan sparepart dilindungi garansi resmi LUTECH. Segel utuh dan nota digital ini berlaku sebagai bukti klaim garansi transparan tanpa ribet.
               </p>
             </div>

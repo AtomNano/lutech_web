@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
 /* ==========================================================================
    LUTECH DESIGN SYSTEM & THEME TOKENS
    ========================================================================== */
@@ -25,53 +27,96 @@
 
 :root[data-theme="light"],
 .light {
-  --bg-canvas: #f8fafc;
-  --bg-surface: #f1f5f9;
-  --bg-card: #ffffff;
-  --bg-elevated: #f8fafc;
-  --bg-input: #ffffff;
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
-  --border-subtle: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --accent-amber: #d97706;
-  --accent-amber-glow: rgba(217, 119, 6, 0.12);
-  --card-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06), 0 4px 6px -4px rgba(15, 23, 42, 0.04);
-  --modal-backdrop: rgba(15, 23, 42, 0.65);
+  /* Surface elevation levels - Clean, pristine white canvas mirroring dark mode */
+  --bg-canvas: #fafafa;       /* Clean, bright page canvas */
+  --bg-surface: #ffffff;      /* Pure white for nested panels & wells */
+  --bg-card: #ffffff;         /* Pure white for cards and containers */
+  --bg-elevated: #ffffff;     /* Modals, popovers, floating dropdowns */
+  --bg-input: #ffffff;        /* Pure white inputs */
+  --bg-hover: #f4f4f5;        /* Subtle hover state */
+  --bg-active: #e4e4e7;       /* Subtle active state */
+
+  /* Text hierarchy: UNIFIED CRISP SOLID BLACK (mirroring all-white text in dark mode) */
+  --text-primary: #000000;    /* Solid pitch black for display & headings */
+  --text-heading: #000000;    /* Solid pitch black for card titles & labels */
+  --text-secondary: #0a0a0a;  /* Crisp black for body text & explanations */
+  --text-muted: #171717;      /* Rich dark near-black (no faded grays) */
+  --text-subtle: #262626;     /* Dark charcoal for small metadata/timestamps */
+  --text-placeholder: #737373;/* Standard placeholder */
+
+  /* Border hierarchy: UNIFIED "SEDIKIT HITAM" (Consistent clean slightly dark border) */
+  --border-subtle: #d4d4d8;   /* Neutral-300: uniform, crisp slightly dark border */
+  --border-medium: #a1a1aa;   /* Neutral-400: slightly darker border for interactive elements */
+  --border-strong: #71717a;   /* Neutral-500: focus states */
+
+  /* Signature LUTECH Gold/Amber Accents (Preserved vibrant yellow accents) */
+  --accent-amber: #f59e0b;         /* Amber-500 / Gold */
+  --accent-amber-text: #b45309;    /* Rich gold text with 5:1+ contrast on white */
+  --accent-amber-bg: #fffbeb;      /* Soft warm amber-50 for badge backgrounds */
+  --accent-amber-border: #fcd34d;  /* Amber-300 for badge borders */
+  --accent-amber-glow: rgba(245, 158, 11, 0.18);
+
+  /* Shadows - Zero muddy drop-shadows */
+  --card-shadow: none;
+  --elevated-shadow: none;
+  --modal-backdrop: rgba(0, 0, 0, 0.65);
+}
+
+/* Global No-Shadow Override for Light Mode */
+html[data-theme="light"] .shadow-2xl,
+html[data-theme="light"] .shadow-xl,
+html[data-theme="light"] .shadow-lg,
+html[data-theme="light"] .shadow-md,
+html.light .shadow-2xl,
+html.light .shadow-xl,
+html.light .shadow-lg,
+html.light .shadow-md {
+  box-shadow: none !important;
 }
 
 /* ==========================================================================
-   LIGHT MODE COMPREHENSIVE OVERRIDES (Cards, Footer, Dashboard, Modals)
+   LIGHT MODE COMPREHENSIVE HIERARCHY & CONSISTENCY OVERRIDES
    ========================================================================== */
 
+/* 1. Root & Page Canvas */
 html[data-theme="light"] body,
 html.light body {
   background-color: var(--bg-canvas) !important;
   color: var(--text-primary) !important;
 }
 
-/* 1. Background Mapping in Light Mode */
-html[data-theme="light"] .bg-black,
-html[data-theme="light"] .bg-neutral-950,
-html[data-theme="light"] .bg-neutral-950,
+html[data-theme="light"] main,
+html.light main {
+  background-color: var(--bg-canvas) !important;
+}
+
+/* Base Page Section Backgrounds */
+html[data-theme="light"] section,
+html.light section {
+  background-color: transparent !important;
+}
+
+/* 2. Primary Cards & Surfaces (Elevated Pure White with Crisp Border & No Harsh Shadows) */
+html[data-theme="light"] .bg-black:not(.fixed),
+html[data-theme="light"] .bg-neutral-950:not(.fixed),
+html[data-theme="light"] .bg-neutral-900,
+html[data-theme="light"] .bg-neutral-900\/40,
+html[data-theme="light"] .bg-neutral-900\/50,
+html[data-theme="light"] .bg-neutral-900\/60,
+html[data-theme="light"] .bg-neutral-900\/70,
+html[data-theme="light"] .bg-neutral-900\/80,
+html[data-theme="light"] .bg-neutral-900\/90,
+html[data-theme="light"] .bg-neutral-800,
+html[data-theme="light"] .bg-neutral-800\/40,
+html[data-theme="light"] .bg-neutral-800\/50,
+html[data-theme="light"] .bg-neutral-800\/60,
+html[data-theme="light"] .bg-neutral-800\/70,
+html[data-theme="light"] .bg-neutral-800\/80,
+html[data-theme="light"] .bg-neutral-800\/90,
 html[data-theme="light"] .bg-\[\#050505\],
 html[data-theme="light"] .bg-\[\#0A0A0A\],
 html[data-theme="light"] .bg-\[\#0D0D0D\],
 html[data-theme="light"] .bg-\[\#0d0d0d\],
-html.light .bg-black,
-html.light .bg-neutral-950,
-html.light .bg-neutral-950,
-html.light .bg-\[\#050505\],
-html.light .bg-\[\#0A0A0A\],
-html.light .bg-\[\#0D0D0D\],
-html.light .bg-\[\#0d0d0d\] {
-  background-color: var(--bg-canvas) !important;
-}
-
-/* 2. Cards & Elevated Containers in Light Mode */
-html[data-theme="light"] .bg-neutral-900,
-html[data-theme="light"] .bg-neutral-900,
 html[data-theme="light"] .bg-\[\#121212\],
 html[data-theme="light"] .bg-\[\#141414\],
 html[data-theme="light"] .bg-\[\#141416\],
@@ -79,98 +124,197 @@ html[data-theme="light"] .bg-\[\#161616\],
 html[data-theme="light"] .bg-\[\#18181b\],
 html[data-theme="light"] .bg-\[\#1A1A1A\],
 html[data-theme="light"] .bg-\[\#1a1a1a\],
+html[data-theme="light"] .bg-\[\#1A1A1A\]\/40,
+html[data-theme="light"] .bg-\[\#1E1E1E\],
+html[data-theme="light"] .bg-\[\#1e1e1e\],
+html[data-theme="light"] .bg-\[\#222222\],
+html[data-theme="light"] .bg-\[\#252525\],
+html[data-theme="light"] .bg-\[\#2B2B2B\],
+html.light .bg-black:not(.fixed),
+html.light .bg-neutral-950:not(.fixed),
 html.light .bg-neutral-900,
-html.light .bg-neutral-900,
+html.light .bg-neutral-900\/40,
+html.light .bg-neutral-900\/50,
+html.light .bg-neutral-900\/60,
+html.light .bg-neutral-900\/70,
+html.light .bg-neutral-900\/80,
+html.light .bg-neutral-900\/90,
+html.light .bg-neutral-800,
+html.light .bg-neutral-800\/40,
+html.light .bg-neutral-800\/50,
+html.light .bg-neutral-800\/60,
+html.light .bg-neutral-800\/70,
+html.light .bg-neutral-800\/80,
+html.light .bg-neutral-800\/90,
+html.light .bg-\[\#050505\],
+html.light .bg-\[\#0A0A0A\],
+html.light .bg-\[\#0D0D0D\],
+html.light .bg-\[\#0d0d0d\],
 html.light .bg-\[\#121212\],
 html.light .bg-\[\#141414\],
 html.light .bg-\[\#141416\],
 html.light .bg-\[\#161616\],
 html.light .bg-\[\#18181b\],
 html.light .bg-\[\#1A1A1A\],
-html.light .bg-\[\#1a1a1a\] {
-  background-color: var(--bg-card) !important;
-  box-shadow: var(--card-shadow) !important;
-}
-
-/* 3. Secondary / Input / Pill Backgrounds in Light Mode */
-html[data-theme="light"] .bg-neutral-800,
-html[data-theme="light"] .bg-neutral-800,
-html[data-theme="light"] .bg-neutral-800\/50,
-html[data-theme="light"] .bg-neutral-800\/60,
-html[data-theme="light"] .bg-neutral-800\/80,
-html[data-theme="light"] .bg-neutral-800\/50,
-html[data-theme="light"] .bg-neutral-800\/60,
-html[data-theme="light"] .bg-neutral-800\/80,
-html[data-theme="light"] .bg-\[\#1E1E1E\],
-html[data-theme="light"] .bg-\[\#1e1e1e\],
-html[data-theme="light"] .bg-\[\#222222\],
-html[data-theme="light"] .bg-\[\#252525\],
-html[data-theme="light"] .bg-\[\#2B2B2B\],
-html.light .bg-neutral-800,
-html.light .bg-neutral-800,
-html.light .bg-neutral-800\/50,
-html.light .bg-neutral-800\/60,
-html.light .bg-neutral-800\/80,
-html.light .bg-neutral-800\/50,
-html.light .bg-neutral-800\/60,
-html.light .bg-neutral-800\/80,
+html.light .bg-\[\#1a1a1a\],
+html.light .bg-\[\#1A1A1A\]\/40,
 html.light .bg-\[\#1E1E1E\],
 html.light .bg-\[\#1e1e1e\],
 html.light .bg-\[\#222222\],
 html.light .bg-\[\#252525\],
 html.light .bg-\[\#2B2B2B\] {
-  background-color: var(--bg-surface) !important;
+  background-color: var(--bg-card) !important;
+  box-shadow: none !important;
+  border-color: var(--border-subtle) !important;
 }
 
-/* 4. Glass / Header / Navbar Overlays in Light Mode */
-html[data-theme="light"] .bg-black\/80,
+/* Light Mode Buttons: Neutral buttons should be clean white with crisp solid black text */
+html[data-theme="light"] button.bg-neutral-900,
+html[data-theme="light"] button.bg-neutral-800,
+html[data-theme="light"] button.bg-black,
+html[data-theme="light"] button.bg-neutral-950,
+html[data-theme="light"] a.bg-neutral-800,
+html[data-theme="light"] a.bg-neutral-900,
+html[data-theme="light"] a.bg-black,
+html.light button.bg-neutral-900,
+html.light button.bg-neutral-800,
+html.light button.bg-black,
+html.light button.bg-neutral-950,
+html.light a.bg-neutral-800,
+html.light a.bg-neutral-900,
+html.light a.bg-black {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="light"] button.bg-neutral-900:hover,
+html[data-theme="light"] button.bg-neutral-800:hover,
+html[data-theme="light"] button.bg-black:hover,
+html[data-theme="light"] a.bg-neutral-800:hover,
+html[data-theme="light"] a.bg-neutral-900:hover,
+html.light button.bg-neutral-900:hover,
+html.light button.bg-neutral-800:hover,
+html.light button.bg-black:hover,
+html.light a.bg-neutral-800:hover,
+html.light a.bg-neutral-900:hover {
+  background-color: #f4f4f5 !important;
+  color: #000000 !important;
+  border-color: var(--border-medium) !important;
+}
+
+/* Dark Gradients transformed to Warm Light Gradients */
+html[data-theme="light"] .bg-gradient-to-r.from-neutral-900,
+html[data-theme="light"] [class*="from-neutral-900"],
+html.light .bg-gradient-to-r.from-neutral-900,
+html.light [class*="from-neutral-900"] {
+  background-image: linear-gradient(to right, #fffbeb, #ffffff, #fef3c7) !important;
+  border-color: #fde68a !important;
+}
+
+/* Icon Badges & Squares inside cards */
+html[data-theme="light"] .w-12.h-12.rounded-xl,
+html[data-theme="light"] .w-9.h-9.rounded-xl,
+html.light .w-12.h-12.rounded-xl,
+html.light .w-9.h-9.rounded-xl {
+  background-color: #f4f4f5 !important;
+  border: 1px solid var(--border-subtle) !important;
+  color: #000000 !important;
+}
+
+html[data-theme="light"] .w-12.h-12.rounded-xl svg,
+html[data-theme="light"] .w-9.h-9.rounded-xl svg,
+html.light .w-12.h-12.rounded-xl svg,
+html.light .w-9.h-9.rounded-xl svg {
+  color: #000000 !important;
+}
+
+/* Active Amber Buttons: Vibrant yellow accent with bold solid black text */
+html[data-theme="light"] .bg-amber-500,
+html[data-theme="light"] .bg-\[\#FFC107\],
+html.light .bg-amber-500,
+html.light .bg-\[\#FFC107\] {
+  background-color: #f59e0b !important;
+  color: #000000 !important;
+}
+
+/* 4. Header, Navbar & Fixed Navigation Overlays */
+html[data-theme="light"] header,
 html[data-theme="light"] .bg-black\/90,
 html[data-theme="light"] .bg-black\/95,
-html[data-theme="light"] .bg-neutral-900\/80,
-html[data-theme="light"] .bg-neutral-900\/90,
-html[data-theme="light"] .bg-neutral-900\/80,
-html[data-theme="light"] .bg-neutral-900\/90,
-html.light .bg-black\/80,
+html[data-theme="light"] .bg-black\/80,
+html.light header,
 html.light .bg-black\/90,
 html.light .bg-black\/95,
-html.light .bg-neutral-900\/80,
-html.light .bg-neutral-900\/90,
-html.light .bg-neutral-900\/80,
-html.light .bg-neutral-900\/90 {
-  background-color: rgba(255, 255, 255, 0.92) !important;
+html.light .bg-black\/80 {
+  background-color: rgba(255, 255, 255, 0.94) !important;
+  border-bottom-color: var(--border-subtle) !important;
+  box-shadow: 0 1px 4px 0 rgba(15, 23, 42, 0.05) !important;
 }
 
-/* 5. Modal Backdrops in Light Mode */
+/* 5. Modal Backdrops & Overlays */
 html[data-theme="light"] .fixed.inset-0.bg-black\/80,
 html[data-theme="light"] .fixed.inset-0.bg-black\/90,
+html[data-theme="light"] .fixed.inset-0.bg-neutral-950\/85,
+html[data-theme="light"] .fixed.inset-0.bg-neutral-950\/80,
+html[data-theme="light"] .fixed.inset-0.bg-neutral-950\/90,
 html.light .fixed.inset-0.bg-black\/80,
-html.light .fixed.inset-0.bg-black\/90 {
+html.light .fixed.inset-0.bg-black\/90,
+html.light .fixed.inset-0.bg-neutral-950\/85,
+html.light .fixed.inset-0.bg-neutral-950\/80,
+html.light .fixed.inset-0.bg-neutral-950\/90 {
   background-color: var(--modal-backdrop) !important;
 }
 
-/* 6. Border Colors in Light Mode */
-html[data-theme="light"] .border-neutral-800,
-html[data-theme="light"] .border-neutral-800\/60,
-html[data-theme="light"] .border-neutral-800\/80,
+/* Modal Headers & Well Tops */
+html[data-theme="light"] .bg-neutral-950\/50,
+html[data-theme="light"] .bg-neutral-950\/80,
+html[data-theme="light"] .bg-neutral-950\/85,
+html.light .bg-neutral-950\/50,
+html.light .bg-neutral-950\/80,
+html.light .bg-neutral-950\/85 {
+  background-color: var(--bg-surface) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+/* Modal Containers */
+html[data-theme="light"] .modal-container-scrollable,
+html[data-theme="light"] [role="dialog"],
+html[data-theme="light"] .rounded-2xl.shadow-2xl.bg-neutral-900,
+html.light .modal-container-scrollable,
+html.light [role="dialog"],
+html.light .rounded-2xl.shadow-2xl.bg-neutral-900 {
+  background-color: var(--bg-card) !important;
+  border-color: var(--border-subtle) !important;
+  box-shadow: var(--elevated-shadow) !important;
+}
+
+/* 6. Border Colors & Hierarchy (Uniform, crisp, slightly dark border - no random mixing) */
+html[data-theme="light"] .border-neutral-900,
 html[data-theme="light"] .border-neutral-800,
 html[data-theme="light"] .border-neutral-800\/60,
 html[data-theme="light"] .border-neutral-800\/80,
 html[data-theme="light"] .border-neutral-700,
-html[data-theme="light"] .border-neutral-700,
+html[data-theme="light"] .border-neutral-600,
+html[data-theme="light"] .border-neutral-300,
+html[data-theme="light"] .border-neutral-200,
+html[data-theme="light"] .border-neutral-100,
 html[data-theme="light"] .border-\[\#2B2B2B\],
 html[data-theme="light"] .border-\[\#2b2b2b\],
 html[data-theme="light"] .border-\[\#333333\],
 html[data-theme="light"] .border-white\/10,
 html[data-theme="light"] .border-white\/5,
 html[data-theme="light"] .border-white\/20,
-html.light .border-neutral-800,
-html.light .border-neutral-800\/60,
-html.light .border-neutral-800\/80,
+html.light .border-neutral-900,
 html.light .border-neutral-800,
 html.light .border-neutral-800\/60,
 html.light .border-neutral-800\/80,
 html.light .border-neutral-700,
-html.light .border-neutral-700,
+html.light .border-neutral-600,
+html.light .border-neutral-300,
+html.light .border-neutral-200,
+html.light .border-neutral-100,
 html.light .border-\[\#2B2B2B\],
 html.light .border-\[\#2b2b2b\],
 html.light .border-\[\#333333\],
@@ -180,48 +324,385 @@ html.light .border-white\/20 {
   border-color: var(--border-subtle) !important;
 }
 
-/* 7. Typography Hierarchy in Light Mode */
+/* 7. Typography Hierarchy - UNIFIED CRISP SOLID BLACK (Mirroring white text in dark mode) */
+html[data-theme="light"] h1,
+html[data-theme="light"] h2,
+html[data-theme="light"] h3,
+html[data-theme="light"] h4,
+html[data-theme="light"] h5,
+html[data-theme="light"] h6,
+html[data-theme="light"] .font-heading,
 html[data-theme="light"] .text-white,
 html[data-theme="light"] .text-neutral-100,
 html[data-theme="light"] .text-neutral-200,
-html[data-theme="light"] .text-neutral-100,
-html[data-theme="light"] .text-neutral-200,
+html[data-theme="light"] .text-neutral-300,
+html[data-theme="light"] .text-neutral-400,
+html[data-theme="light"] p,
+html[data-theme="light"] strong,
+html[data-theme="light"] label,
+html.light h1,
+html.light h2,
+html.light h3,
+html.light h4,
+html.light h5,
+html.light h6,
+html.light .font-heading,
 html.light .text-white,
 html.light .text-neutral-100,
 html.light .text-neutral-200,
-html.light .text-neutral-100,
-html.light .text-neutral-200 {
-  color: #0f172a !important;
-}
-
-html[data-theme="light"] .text-neutral-300,
-html[data-theme="light"] .text-neutral-300,
 html.light .text-neutral-300,
-html.light .text-neutral-300 {
-  color: #334155 !important;
-}
-
-html[data-theme="light"] .text-neutral-400,
-html[data-theme="light"] .text-neutral-400,
 html.light .text-neutral-400,
-html.light .text-neutral-400 {
-  color: #475569 !important;
+html.light p,
+html.light strong,
+html.light label {
+  color: #000000 !important;
 }
 
+/* Subtle metadata/helper notes (dark charcoal, never washed-out gray) */
 html[data-theme="light"] .text-neutral-500,
-html[data-theme="light"] .text-neutral-500,
-html.light .text-neutral-500,
 html.light .text-neutral-500 {
-  color: #64748b !important;
+  color: #27272a !important;
 }
 
-/* Light Amber text for better readability against white */
+/* 8. Amber / Gold Accent Hierarchy (Never pale canary yellow in light mode) */
+/* Text: Amber-700 for crisp, readable 4.8:1+ contrast */
+html[data-theme="light"] .text-\[\#FFC107\],
+html[data-theme="light"] .text-\[\#ffc107\],
 html[data-theme="light"] .text-amber-400,
-html.light .text-amber-400 {
-  color: #d97706 !important;
+html[data-theme="light"] .text-amber-500,
+html[data-theme="light"] .text-amber-300,
+html[data-theme="light"] .text-yellow-400,
+html.light .text-\[\#FFC107\],
+html.light .text-\[\#ffc107\],
+html.light .text-amber-400,
+html.light .text-amber-500,
+html.light .text-amber-300,
+html.light .text-yellow-400 {
+  color: var(--accent-amber-text) !important;
 }
 
-/* 8. Input, Textarea, & Select Fields in Light Mode */
+/* Amber Badges, Pills & Glow Backgrounds: Warm Amber-50 with Amber-300 Border */
+html[data-theme="light"] .bg-\[\#FFC107\]\/5,
+html[data-theme="light"] .bg-\[\#FFC107\]\/10,
+html[data-theme="light"] .bg-\[\#FFC107\]\/15,
+html[data-theme="light"] .bg-\[\#FFC107\]\/20,
+html[data-theme="light"] .bg-\[\#ffc107\]\/10,
+html[data-theme="light"] .bg-\[\#ffc107\]\/20,
+html[data-theme="light"] .bg-amber-500\/10,
+html[data-theme="light"] .bg-amber-500\/15,
+html[data-theme="light"] .bg-amber-500\/20,
+html[data-theme="light"] .bg-amber-400\/10,
+html[data-theme="light"] .bg-amber-400\/20,
+html[data-theme="light"] .bg-amber-950,
+html[data-theme="light"] .bg-amber-950\/40,
+html[data-theme="light"] .bg-amber-900\/30,
+html.light .bg-\[\#FFC107\]\/5,
+html.light .bg-\[\#FFC107\]\/10,
+html.light .bg-\[\#FFC107\]\/15,
+html.light .bg-\[\#FFC107\]\/20,
+html.light .bg-\[\#ffc107\]\/10,
+html.light .bg-\[\#ffc107\]\/20,
+html.light .bg-amber-500\/10,
+html.light .bg-amber-500\/15,
+html.light .bg-amber-500\/20,
+html.light .bg-amber-400\/10,
+html.light .bg-amber-400\/20,
+html.light .bg-amber-950,
+html.light .bg-amber-950\/40,
+html.light .bg-amber-900\/30 {
+  background-color: var(--accent-amber-bg) !important;
+  color: #92400e !important;
+  border-color: var(--accent-amber-border) !important;
+}
+
+/* Amber Borders */
+html[data-theme="light"] .border-\[\#FFC107\],
+html[data-theme="light"] .border-\[\#FFC107\]\/20,
+html[data-theme="light"] .border-\[\#FFC107\]\/30,
+html[data-theme="light"] .border-\[\#FFC107\]\/40,
+html[data-theme="light"] .border-\[\#FFC107\]\/50,
+html[data-theme="light"] .border-\[\#ffc107\],
+html[data-theme="light"] .border-amber-500\/20,
+html[data-theme="light"] .border-amber-500\/30,
+html[data-theme="light"] .border-amber-500\/40,
+html[data-theme="light"] .border-amber-500\/50,
+html.light .border-\[\#FFC107\],
+html.light .border-\[\#FFC107\]\/20,
+html.light .border-\[\#FFC107\]\/30,
+html.light .border-\[\#FFC107\]\/40,
+html.light .border-\[\#FFC107\]\/50,
+html.light .border-\[\#ffc107\],
+html.light .border-amber-500\/20,
+html.light .border-amber-500\/30,
+html.light .border-amber-500\/40,
+html.light .border-amber-500\/50 {
+  border-color: #f59e0b !important;
+}
+
+/* Primary Amber CTA Buttons (Commanding, high-contrast gold with dark slate text) */
+html[data-theme="light"] button.bg-\[\#FFC107\],
+html[data-theme="light"] a.bg-\[\#FFC107\],
+html[data-theme="light"] button.bg-amber-500,
+html[data-theme="light"] a.bg-amber-500,
+html.light button.bg-\[\#FFC107\],
+html.light a.bg-\[\#FFC107\],
+html.light button.bg-amber-500,
+html.light a.bg-amber-500 {
+  background-color: #f59e0b !important;
+  color: #090d16 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.28) !important;
+}
+
+html[data-theme="light"] button.bg-\[\#FFC107\]:hover,
+html[data-theme="light"] a.bg-\[\#FFC107\]:hover,
+html[data-theme="light"] button.bg-amber-500:hover,
+html[data-theme="light"] a.bg-amber-500:hover,
+html.light button.bg-\[\#FFC107\]:hover,
+html.light a.bg-\[\#FFC107\]:hover,
+html.light button.bg-amber-500:hover,
+html.light a.bg-amber-500:hover {
+  background-color: #d97706 !important;
+  color: #ffffff !important;
+}
+
+/* Ensure inner icons/text inside amber primary buttons stay high-contrast */
+html[data-theme="light"] button.bg-\[\#FFC107\] svg,
+html[data-theme="light"] a.bg-\[\#FFC107\] svg,
+html[data-theme="light"] button.bg-amber-500 svg,
+html[data-theme="light"] a.bg-amber-500 svg,
+html.light button.bg-\[\#FFC107\] svg,
+html.light a.bg-\[\#FFC107\] svg,
+html.light button.bg-amber-500 svg,
+html.light a.bg-amber-500 svg {
+  color: #090d16 !important;
+  stroke: #090d16 !important;
+}
+
+html[data-theme="light"] button.bg-\[\#FFC107\]:hover svg,
+html[data-theme="light"] a.bg-\[\#FFC107\]:hover svg,
+html[data-theme="light"] button.bg-amber-500:hover svg,
+html[data-theme="light"] a.bg-amber-500:hover svg,
+html.light button.bg-\[\#FFC107\]:hover svg,
+html.light a.bg-\[\#FFC107\]:hover svg,
+html.light button.bg-amber-500:hover svg,
+html.light a.bg-amber-500:hover svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+/* 9. Semantic Status Colors & Badges */
+/* Emerald / Green (Completed, Selesai, Lunas, Active) */
+html[data-theme="light"] .text-emerald-400,
+html[data-theme="light"] .text-emerald-500,
+html.light .text-emerald-400,
+html.light .text-emerald-500 {
+  color: #047857 !important; /* Emerald-700 */
+}
+
+html[data-theme="light"] .bg-emerald-500\/10,
+html[data-theme="light"] .bg-emerald-500\/20,
+html[data-theme="light"] .bg-emerald-950,
+html[data-theme="light"] .bg-emerald-950\/40,
+html.light .bg-emerald-500\/10,
+html.light .bg-emerald-500\/20,
+html.light .bg-emerald-950,
+html.light .bg-emerald-950\/40 {
+  background-color: #ecfdf5 !important; /* Emerald-50 */
+  color: #065f46 !important; /* Emerald-800 */
+  border-color: #a7f3d0 !important; /* Emerald-200 */
+}
+
+html[data-theme="light"] .border-emerald-500\/30,
+html[data-theme="light"] .border-emerald-500\/40,
+html.light .border-emerald-500\/30,
+html.light .border-emerald-500\/40 {
+  border-color: #6ee7b7 !important; /* Emerald-300 */
+}
+
+/* Blue (Diagnosa, Proses, Info) */
+html[data-theme="light"] .text-blue-400,
+html[data-theme="light"] .text-blue-500,
+html.light .text-blue-400,
+html.light .text-blue-500 {
+  color: #1d4ed8 !important; /* Blue-700 */
+}
+
+html[data-theme="light"] .bg-blue-500\/10,
+html[data-theme="light"] .bg-blue-500\/20,
+html[data-theme="light"] .bg-blue-950,
+html[data-theme="light"] .bg-blue-950\/40,
+html.light .bg-blue-500\/10,
+html.light .bg-blue-500\/20,
+html.light .bg-blue-950,
+html.light .bg-blue-950\/40 {
+  background-color: #eff6ff !important; /* Blue-50 */
+  color: #1e40af !important; /* Blue-800 */
+  border-color: #bfdbfe !important; /* Blue-200 */
+}
+
+html[data-theme="light"] .border-blue-500\/30,
+html[data-theme="light"] .border-blue-500\/40,
+html.light .border-blue-500\/30,
+html.light .border-blue-500\/40 {
+  border-color: #93c5fd !important; /* Blue-300 */
+}
+
+/* Red / Rose (Dibatalkan, Belum Bayar, Hapus) */
+html[data-theme="light"] .text-red-400,
+html[data-theme="light"] .text-red-500,
+html.light .text-red-400,
+html.light .text-red-500 {
+  color: #b91c1c !important; /* Red-700 */
+}
+
+html[data-theme="light"] .bg-red-500\/10,
+html[data-theme="light"] .bg-red-500\/20,
+html[data-theme="light"] .bg-red-950,
+html[data-theme="light"] .bg-red-950\/40,
+html.light .bg-red-500\/10,
+html.light .bg-red-500\/20,
+html.light .bg-red-950,
+html.light .bg-red-950\/40 {
+  background-color: #fef2f2 !important; /* Red-50 */
+  color: #991b1b !important; /* Red-800 */
+  border-color: #fecaca !important; /* Red-200 */
+}
+
+html[data-theme="light"] .border-red-500\/30,
+html[data-theme="light"] .border-red-500\/40,
+html.light .border-red-500\/30,
+html.light .border-red-500\/40 {
+  border-color: #fca5a5 !important; /* Red-300 */
+}
+
+/* Pink (Instagram Reels & Showcase) */
+html[data-theme="light"] .text-pink-400,
+html[data-theme="light"] .text-pink-500,
+html.light .text-pink-400,
+html.light .text-pink-500 {
+  color: #be185d !important; /* Pink-700 */
+}
+
+html[data-theme="light"] .bg-pink-500\/10,
+html[data-theme="light"] .bg-pink-500\/20,
+html.light .bg-pink-500\/10,
+html.light .bg-pink-500\/20 {
+  background-color: #fdf2f8 !important; /* Pink-50 */
+  color: #9d174d !important; /* Pink-800 */
+  border-color: #fbcfe8 !important; /* Pink-200 */
+}
+
+/* Purple (AI Consultant & Special Rig) */
+html[data-theme="light"] .text-purple-400,
+html[data-theme="light"] .text-purple-500,
+html.light .text-purple-400,
+html.light .text-purple-500 {
+  color: #6d28d9 !important; /* Purple-700 */
+}
+
+html[data-theme="light"] .bg-purple-500\/10,
+html[data-theme="light"] .bg-purple-500\/20,
+html.light .bg-purple-500\/10,
+html.light .bg-purple-500\/20 {
+  background-color: #faf5ff !important; /* Purple-50 */
+  color: #581c87 !important; /* Purple-800 */
+  border-color: #e9d5ff !important; /* Purple-200 */
+}
+
+/* 10. Navigation, Segmented Tabs & Category Filter Buttons */
+/* Inactive category pills & inactive navigation items: Pure white, solid black text, consistent dark border */
+html[data-theme="light"] button.bg-neutral-900,
+html[data-theme="light"] button.bg-neutral-800,
+html[data-theme="light"] a.bg-neutral-800,
+html[data-theme="light"] a.bg-neutral-900,
+html[data-theme="light"] nav button.text-neutral-400,
+html.light button.bg-neutral-900,
+html.light button.bg-neutral-800,
+html.light a.bg-neutral-800,
+html.light a.bg-neutral-900,
+html.light nav button.text-neutral-400 {
+  background-color: #ffffff !important;
+  border: 1px solid var(--border-subtle) !important;
+  color: #000000 !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="light"] button.bg-neutral-900:hover,
+html[data-theme="light"] button.bg-neutral-800:hover,
+html[data-theme="light"] a.bg-neutral-800:hover,
+html[data-theme="light"] nav button.text-neutral-400:hover,
+html.light button.bg-neutral-900:hover,
+html.light button.bg-neutral-800:hover,
+html.light a.bg-neutral-800:hover,
+html.light nav button.text-neutral-400:hover {
+  background-color: #f4f4f5 !important;
+  border-color: var(--border-medium) !important;
+  color: #000000 !important;
+}
+
+/* Active navigation item */
+html[data-theme="light"] nav button.bg-neutral-800,
+html.light nav button.bg-neutral-800 {
+  background-color: #fef3c7 !important;
+  border: 1px solid #fcd34d !important;
+  color: #92400e !important;
+  font-weight: 700 !important;
+}
+
+/* Active Tab / Category Filter Buttons */
+html[data-theme="light"] button.bg-amber-500.text-black,
+html[data-theme="light"] button.bg-amber-500.text-neutral-950,
+html.light button.bg-amber-500.text-black,
+html.light button.bg-amber-500.text-neutral-950 {
+  background-color: #f59e0b !important;
+  color: #090d16 !important;
+  border: 1px solid #d97706 !important;
+  font-weight: 800 !important;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.3) !important;
+}
+
+/* Timeline Stepper (TicketTracker) */
+/* Step Completed */
+html[data-theme="light"] .bg-neutral-950.border-neutral-700.text-amber-500,
+html.light .bg-neutral-950.border-neutral-700.text-amber-500 {
+  background-color: #f0fdf4 !important;
+  border-color: #86efac !important;
+  color: #15803d !important;
+}
+
+/* Step Current Active */
+html[data-theme="light"] .bg-amber-500\/15.border-amber-500,
+html.light .bg-amber-500\/15.border-amber-500 {
+  background-color: #fffbeb !important;
+  border-color: #d97706 !important;
+  color: #92400e !important;
+  box-shadow: 0 0 0 1.5px #d97706 !important;
+}
+
+html[data-theme="light"] .bg-amber-500\/15.border-amber-500 p,
+html.light .bg-amber-500\/15.border-amber-500 p {
+  color: #78350f !important;
+}
+
+/* Step Upcoming */
+html[data-theme="light"] .bg-neutral-950\/60.border-neutral-800\/80,
+html.light .bg-neutral-950\/60.border-neutral-800\/80 {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+  color: #94a3b8 !important;
+}
+
+/* Secondary chips / non-button neutral-800 elements */
+html[data-theme="light"] .bg-neutral-800:not(button):not(a),
+html.light .bg-neutral-800:not(button):not(a) {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-secondary) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+/* 11. Form Inputs, Textarea, Selects */
 html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]),
 html[data-theme="light"] textarea,
 html[data-theme="light"] select,
@@ -229,38 +710,79 @@ html.light input:not([type="checkbox"]):not([type="radio"]),
 html.light textarea,
 html.light select {
   background-color: #ffffff !important;
-  color: #0f172a !important;
-  border-color: #cbd5e1 !important;
+  color: var(--text-primary) !important;
+  border: 1.5px solid var(--border-medium) !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):focus,
+html[data-theme="light"] textarea:focus,
+html[data-theme="light"] select:focus,
+html.light input:not([type="checkbox"]):not([type="radio"]):focus,
+html.light textarea:focus,
+html.light select:focus {
+  border-color: var(--accent-amber) !important;
+  box-shadow: 0 0 0 3px var(--accent-amber-glow) !important;
+  outline: none !important;
 }
 
 html[data-theme="light"] input::placeholder,
 html[data-theme="light"] textarea::placeholder,
 html.light input::placeholder,
 html.light textarea::placeholder {
-  color: #94a3b8 !important;
+  color: var(--text-placeholder) !important;
 }
 
-/* 9. Hover & Active States */
-html[data-theme="light"] .hover\:bg-neutral-800:hover,
-html[data-theme="light"] .hover\:bg-neutral-800:hover,
-html.light .hover\:bg-neutral-800:hover,
-html.light .hover\:bg-neutral-800:hover {
-  background-color: #e2e8f0 !important;
+/* Service Booking Form symptom & device selection buttons */
+html[data-theme="light"] form button.border,
+html.light form button.border {
+  background-color: #ffffff !important;
+  border: 1.5px solid var(--border-medium) !important;
+  color: var(--text-muted) !important;
 }
 
+html[data-theme="light"] form button.border:hover,
+html.light form button.border:hover {
+  background-color: var(--bg-hover) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--text-primary) !important;
+}
+
+html[data-theme="light"] form button.border.bg-\[\#FFC107\]\/15,
+html[data-theme="light"] form button.border.border-\[\#FFC107\],
+html.light form button.border.bg-\[\#FFC107\]\/15,
+html.light form button.border.border-\[\#FFC107\] {
+  background-color: #fffbeb !important;
+  border: 1.5px solid #d97706 !important;
+  color: #92400e !important;
+  font-weight: 700 !important;
+}
+
+/* 12. Table Headers, Rows & Dividers */
+html[data-theme="light"] thead,
+html[data-theme="light"] thead.bg-neutral-950\/80,
+html.light thead,
+html.light thead.bg-neutral-950\/80 {
+  background-color: var(--bg-surface) !important;
+  color: #334155 !important;
+  border-bottom: 2px solid var(--border-medium) !important;
+  font-weight: 700 !important;
+}
+
+html[data-theme="light"] tbody tr:hover,
+html[data-theme="light"] .hover\:bg-neutral-800\/40:hover,
 html[data-theme="light"] .hover\:bg-neutral-800\/50:hover,
-html[data-theme="light"] .hover\:bg-neutral-800\/50:hover,
-html.light .hover\:bg-neutral-800\/50:hover,
+html.light tbody tr:hover,
+html.light .hover\:bg-neutral-800\/40:hover,
 html.light .hover\:bg-neutral-800\/50:hover {
-  background-color: #f1f5f9 !important;
+  background-color: var(--bg-surface) !important;
 }
 
-/* 10. Table & List Dividers */
 html[data-theme="light"] .divide-neutral-800 > :not([hidden]) ~ :not([hidden]),
-html[data-theme="light"] .divide-neutral-800 > :not([hidden]) ~ :not([hidden]),
+html[data-theme="light"] .divide-neutral-800\/60 > :not([hidden]) ~ :not([hidden]),
 html.light .divide-neutral-800 > :not([hidden]) ~ :not([hidden]),
-html.light .divide-neutral-800 > :not([hidden]) ~ :not([hidden]) {
-  border-color: #e2e8f0 !important;
+html.light .divide-neutral-800\/60 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--border-subtle) !important;
 }
 
 /* ==========================================================================

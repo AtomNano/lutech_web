@@ -223,23 +223,23 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 touch-pan-y">
-      <div className="relative w-full max-w-lg bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 touch-pan-y">
+      <div className="relative w-full max-w-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col">
         
         {/* Header */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-neutral-800 bg-neutral-950/60 shrink-0">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-950/60 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center shrink-0">
-              <QrCode className="w-5 h-5 text-amber-500" />
+            <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/30 flex items-center justify-center shrink-0">
+              <QrCode className="w-5 h-5 text-amber-600 dark:text-amber-500" />
             </div>
             <div>
-              <h3 className="font-heading font-bold text-sm sm:text-base text-white">Payment Gateway QRIS & Bank</h3>
-              <p className="text-[10px] sm:text-[11px] text-neutral-400">LUTECH Padang Official Service Bill</p>
+              <h3 className="font-heading font-bold text-sm sm:text-base text-neutral-950 dark:text-white">Payment Gateway QRIS & Bank</h3>
+              <p className="text-[10px] sm:text-[11px] text-neutral-600 dark:text-neutral-400">LUTECH Padang Official Service Bill</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800"
+            className="p-1.5 rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -248,35 +248,35 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
         {isSuccess ? (
           /* Payment Success Confirmation */
           <div className="p-6 sm:p-8 text-center space-y-6 overflow-y-auto overscroll-contain flex-1">
-            <div className="w-16 h-16 rounded-full bg-amber-500/10 border border-amber-500/40 flex items-center justify-center mx-auto animate-in zoom-in-50 duration-300">
-              <CheckCircle2 className="w-8 h-8 text-amber-500" />
+            <div className="w-16 h-16 rounded-full bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 flex items-center justify-center mx-auto animate-in zoom-in-50 duration-300">
+              <CheckCircle2 className="w-8 h-8 text-amber-600 dark:text-amber-500" />
             </div>
 
             <div className="space-y-1">
-              <h3 className="font-heading font-extrabold text-2xl text-white">Pembayaran Berhasil!</h3>
-              <p className="text-xs text-neutral-300">
-                Terima kasih, tagihan servis untuk tiket <strong className="text-amber-500">{ticket.id}</strong> telah lunas.
+              <h3 className="font-heading font-extrabold text-2xl text-neutral-950 dark:text-white">Pembayaran Berhasil!</h3>
+              <p className="text-xs text-neutral-600 dark:text-neutral-300">
+                Terima kasih, tagihan servis untuk tiket <strong className="text-amber-700 dark:text-amber-500">{ticket.id}</strong> telah lunas.
               </p>
             </div>
 
-            <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 text-xs space-y-2 text-left">
-              <div className="flex justify-between text-neutral-400">
+            <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs space-y-2 text-left">
+              <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
                 <span>Total Dibayar:</span>
-                <span className="font-mono text-amber-500 font-bold">{formatRupiah(ticket.totalFee)}</span>
+                <span className="font-mono text-amber-700 dark:text-amber-500 font-bold">{formatRupiah(ticket.totalFee)}</span>
               </div>
-              <div className="flex justify-between text-neutral-400">
+              <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
                 <span>Metode:</span>
-                <span className="uppercase text-neutral-200 font-semibold">{paymentTab}</span>
+                <span className="uppercase text-neutral-900 dark:text-neutral-200 font-semibold">{paymentTab}</span>
               </div>
-              <div className="flex justify-between text-neutral-400">
+              <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
                 <span>Status Servis:</span>
-                <span className="text-neutral-300">{ticket.status}</span>
+                <span className="text-neutral-900 dark:text-neutral-300 font-medium">{ticket.status}</span>
               </div>
             </div>
 
             <button
               onClick={onClose}
-              className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs transition-colors shadow-lg"
+              className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs transition-colors shadow-md shadow-amber-500/20"
             >
               Selesai & Tutup
             </button>
@@ -286,28 +286,28 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
           <div className="p-5 sm:p-6 space-y-5 overflow-y-auto overscroll-contain flex-1 touch-pan-y">
             
             {/* Amount Summary */}
-            <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 flex items-center justify-between">
+            <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 flex items-center justify-between shadow-sm">
               <div>
-                <span className="text-[11px] text-neutral-400 font-mono">Tiket: {ticket.id}</span>
-                <h4 className="text-xs font-semibold text-white mt-0.5">{ticket.deviceBrand}</h4>
+                <span className="text-[11px] text-neutral-500 dark:text-neutral-400 font-mono">Tiket: {ticket.id}</span>
+                <h4 className="text-xs font-semibold text-neutral-950 dark:text-white mt-0.5">{ticket.deviceBrand}</h4>
               </div>
               <div className="text-right">
-                <span className="text-[10px] text-neutral-400 block">Total Tagihan:</span>
-                <span className="font-mono font-extrabold text-amber-500 text-lg sm:text-xl">
+                <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block">Total Tagihan:</span>
+                <span className="font-mono font-extrabold text-amber-600 dark:text-amber-500 text-lg sm:text-xl">
                   {formatRupiah(unpaidAmount)}
                 </span>
               </div>
             </div>
 
             {/* Method Tabs */}
-            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-neutral-950 border border-neutral-800">
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800">
               <button
                 type="button"
                 onClick={() => setPaymentTab('qris')}
                 className={`py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all ${
                   paymentTab === 'qris'
                     ? 'bg-amber-500 text-neutral-950 shadow-md font-bold'
-                    : 'text-neutral-400 hover:text-white'
+                    : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
                 }`}
               >
                 <QrCode className="w-3.5 h-3.5" />
@@ -320,7 +320,7 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
                 className={`py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all ${
                   paymentTab === 'transfer'
                     ? 'bg-amber-500 text-neutral-950 shadow-md font-bold'
-                    : 'text-neutral-400 hover:text-white'
+                    : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
                 }`}
               >
                 <Building2 className="w-3.5 h-3.5" />
@@ -333,11 +333,11 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
               <div className="space-y-4 text-center">
                 
                 {/* Visual QRIS Code Box */}
-                <div className="p-5 rounded-2xl bg-white text-neutral-950 inline-block mx-auto shadow-xl">
+                <div className="p-5 rounded-2xl bg-white text-neutral-950 inline-block mx-auto shadow-md border border-neutral-200 dark:border-neutral-700">
                   <div className="text-[10px] font-bold tracking-widest uppercase mb-1 text-neutral-800">
                     QRIS • LUTECH PADANG
                   </div>
-                  <div className="w-48 h-48 sm:w-56 sm:h-56 mx-auto bg-neutral-100 rounded-lg p-2 flex items-center justify-center relative border border-neutral-300 overflow-hidden shadow-xs">
+                  <div className="w-48 h-48 sm:w-56 sm:h-56 mx-auto bg-neutral-50 rounded-lg p-2 flex items-center justify-center relative border border-neutral-300 overflow-hidden shadow-xs">
                     <img 
                       src={safeCompany.qrisImageUrl || `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=00020101021226580016ID.CO.QRIS.WWW01189360099800000881250215ID102008812100303UMI51440014ID.GO.PADANG0215LTK${ticket.id.replace(/\D/g,'')}520458125303360540${unpaidAmount}5802ID5912LUTECH_PADANG6006PADANG630489AB`} 
                       alt="QRIS LUTECH Padang" 
@@ -375,14 +375,14 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
                     )}
                   </button>
 
-                  <div className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-[11px] text-neutral-300 flex items-center justify-center gap-2">
-                    <Smartphone className="w-4 h-4 text-amber-500 shrink-0" />
+                  <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-[11px] text-neutral-700 dark:text-neutral-300 flex items-center justify-center gap-2 shadow-sm">
+                    <Smartphone className="w-4 h-4 text-amber-600 dark:text-amber-500 shrink-0" />
                     <span>Download QR &gt; Buka M-Banking / e-Wallet &gt; Scan dari Galeri Foto</span>
                   </div>
                 </div>
 
                 {/* Supported Wallets text */}
-                <div className="text-[11px] text-neutral-400">
+                <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
                   <p>Mendukung: <strong>BCA Mobile, Bank Nagari, GoPay, OVO, DANA, ShopeePay, Livin Mandiri, BRImo, BNI Mobile</strong></p>
                 </div>
               </div>
@@ -391,25 +391,25 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
             {/* Tab 2: Bank Transfer Details */}
             {paymentTab === 'transfer' && (
               <div className="space-y-3">
-                <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-3">
+                <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-3 shadow-sm">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-neutral-400">Nama Bank:</span>
-                    <span className="font-bold text-white">{bank.bankName}</span>
+                    <span className="text-neutral-600 dark:text-neutral-400">Nama Bank:</span>
+                    <span className="font-bold text-neutral-950 dark:text-white">{bank.bankName}</span>
                   </div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-neutral-400">Atas Nama (A/N):</span>
-                    <span className="font-semibold text-neutral-200">{bank.accountHolder}</span>
+                    <span className="text-neutral-600 dark:text-neutral-400">Atas Nama (A/N):</span>
+                    <span className="font-semibold text-neutral-800 dark:text-neutral-200">{bank.accountHolder}</span>
                   </div>
-                  <div className="pt-2 border-t border-neutral-900 flex items-center justify-between">
+                  <div className="pt-2 border-t border-neutral-200 dark:border-neutral-900 flex items-center justify-between">
                     <div>
-                      <span className="text-[10px] text-neutral-400 block">Nomor Rekening:</span>
-                      <span className="font-mono font-bold text-amber-500 text-base tracking-wider">
+                      <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block">Nomor Rekening:</span>
+                      <span className="font-mono font-bold text-amber-600 dark:text-amber-500 text-base tracking-wider">
                         {bank.accountNumber}
                       </span>
                     </div>
                     <button
                       onClick={copyAccountNumber}
-                      className="px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-xs text-neutral-200 flex items-center gap-1 font-semibold transition-colors"
+                      className="px-3 py-1.5 rounded-lg bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-xs text-neutral-800 dark:text-neutral-200 flex items-center gap-1 font-semibold transition-colors"
                     >
                       <Copy className="w-3.5 h-3.5" />
                       <span>{copiedBank ? 'Disalin!' : 'Salin No. Rek'}</span>
@@ -417,21 +417,21 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
                   </div>
                 </div>
 
-                <div className="p-3 rounded-lg bg-neutral-950/60 border border-neutral-800 text-[11px] text-neutral-400 space-y-1">
-                  <p>1. Transfer sesuai nominal tepat: <strong className="text-white">{formatRupiah(unpaidAmount)}</strong></p>
-                  <p>2. Cantumkan berita transfer: <strong className="text-amber-500">{ticket.id}</strong></p>
+                <div className="p-3 rounded-lg bg-neutral-50 dark:bg-neutral-950/60 border border-neutral-200 dark:border-neutral-800 text-[11px] text-neutral-600 dark:text-neutral-400 space-y-1">
+                  <p>1. Transfer sesuai nominal tepat: <strong className="text-neutral-950 dark:text-white">{formatRupiah(unpaidAmount)}</strong></p>
+                  <p>2. Cantumkan berita transfer: <strong className="text-amber-700 dark:text-amber-500">{ticket.id}</strong></p>
                   <p>3. Konfirmasi pembayaran melalui tombol di bawah atau kirim bukti ke WhatsApp.</p>
                 </div>
               </div>
             )}
 
             {/* Simulated instant confirmation action button */}
-            <div className="pt-2 border-t border-neutral-800 space-y-2">
+            <div className="pt-2 border-t border-neutral-200 dark:border-neutral-800 space-y-2">
               <button
                 type="button"
                 onClick={handleSimulatePayment}
                 disabled={isProcessing}
-                className="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-900/20 active:scale-95 transition-all disabled:opacity-50"
+                className="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
               >
                 {isProcessing ? (
                   <span>Memverifikasi Pembayaran...</span>
@@ -443,7 +443,7 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
                 )}
               </button>
 
-              <p className="text-[10px] text-neutral-400 text-center">
+              <p className="text-[10px] text-neutral-500 dark:text-neutral-400 text-center">
                 🛡️ Transaksi aman & status pembayaran tiket Anda akan otomatis terupdate lunas di sistem LUTECH Padang.
               </p>
             </div>

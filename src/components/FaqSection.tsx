@@ -146,34 +146,34 @@ export const FaqSection: React.FC<FaqSectionProps> = ({
   return (
     <section id="faq-section" className="w-full max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-10 space-y-8">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-4 border-b border-neutral-800">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-4 border-b border-neutral-200 dark:border-neutral-800">
         <div className="space-y-3 max-w-2xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-900 border border-neutral-800 text-amber-500 text-xs font-semibold">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-amber-600 dark:text-amber-500 text-xs font-semibold">
             <HelpCircle className="w-3.5 h-3.5" />
             <span>Pusat Bantuan & FAQ Pelanggan</span>
           </div>
-          <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-white">
-            Pertanyaan yang Sering <span className="text-amber-500">Ditanyakan</span>
+          <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-neutral-900 dark:text-white">
+            Pertanyaan yang Sering <span className="text-amber-600 dark:text-amber-500">Ditanyakan</span>
           </h2>
-          <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
+          <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed">
             Semua yang perlu Anda ketahui mengenai estimasi waktu perbaikan, garansi pengerjaan, metode pembayaran, hingga jaminan privasi data di LUTECH Padang.
           </p>
         </div>
 
         {/* Search Bar within FAQ */}
         <div className="w-full md:w-80 relative">
-          <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -tranneutral-y-1/2" />
+          <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari pertanyaan (misal: garansi, biaya)..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-500 transition-colors"
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 text-xs text-neutral-900 dark:text-white placeholder-neutral-500 focus:outline-none focus:border-amber-500 transition-colors shadow-none"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -tranneutral-y-1/2 text-[10px] text-neutral-400 hover:text-white bg-neutral-800 px-1.5 py-0.5 rounded"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-neutral-400 hover:text-white bg-neutral-800 px-1.5 py-0.5 rounded"
             >
               Reset
             </button>
@@ -189,10 +189,10 @@ export const FaqSection: React.FC<FaqSectionProps> = ({
             <button
               key={cat.id}
               onClick={() => setSelectedCategory(cat.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-all flex items-center gap-1.5 ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-all flex items-center gap-1.5 shadow-none ${
                 isActive
-                  ? 'bg-amber-500 text-neutral-950 font-bold shadow-md shadow-amber-500/10'
-                  : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-800 hover:text-white'
+                  ? 'bg-amber-500 text-neutral-950 font-bold border border-amber-500 shadow-none'
+                  : 'bg-white dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-900 dark:text-neutral-300 border border-neutral-300 dark:border-neutral-800 hover:text-black dark:hover:text-white shadow-none'
               }`}
             >
               <span>{cat.label}</span>
@@ -211,10 +211,10 @@ export const FaqSection: React.FC<FaqSectionProps> = ({
             return (
               <div
                 key={faq.id}
-                className={`rounded-2xl border transition-all overflow-hidden ${
+                className={`rounded-2xl border transition-all overflow-hidden shadow-none ${
                   isOpen
-                    ? 'bg-neutral-900 border-amber-500/60 shadow-lg shadow-black/40'
-                    : 'bg-neutral-900/60 border-neutral-800/80 hover:border-neutral-700'
+                    ? 'bg-white dark:bg-neutral-900 border-amber-500 dark:border-amber-500/60 shadow-none'
+                    : 'bg-white dark:bg-neutral-900/60 border-neutral-300 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-700 shadow-none'
                 }`}
               >
                 <button
@@ -226,15 +226,15 @@ export const FaqSection: React.FC<FaqSectionProps> = ({
                     <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
                       isOpen 
                         ? 'bg-amber-500 text-neutral-950 font-bold' 
-                        : 'bg-neutral-800 text-amber-400 border border-neutral-700'
+                        : 'bg-neutral-100 dark:bg-neutral-800 text-amber-600 dark:text-amber-400 border border-neutral-300 dark:border-neutral-700'
                     }`}>
                       <IconComponent className="w-4 h-4" />
                     </div>
                     <div>
-                      <span className="text-[10px] font-bold text-amber-500 uppercase tracking-wider block mb-1">
+                      <span className="text-[10px] font-bold text-amber-600 dark:text-amber-500 uppercase tracking-wider block mb-1">
                         {faq.categoryLabel}
                       </span>
-                      <h3 className="font-heading font-bold text-sm sm:text-base text-white leading-snug">
+                      <h3 className="font-heading font-bold text-sm sm:text-base text-neutral-950 dark:text-white leading-snug">
                         {faq.question}
                       </h3>
                     </div>
@@ -242,24 +242,24 @@ export const FaqSection: React.FC<FaqSectionProps> = ({
 
                   <div className={`p-1.5 rounded-lg border transition-transform duration-200 shrink-0 ${
                     isOpen 
-                      ? 'bg-amber-500/10 border-amber-500/30 text-amber-400 rotate-180' 
-                      : 'bg-neutral-800/80 border-neutral-700 text-neutral-400'
+                      ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-300 dark:border-amber-500/30 text-amber-600 dark:text-amber-400 rotate-180' 
+                      : 'bg-neutral-100 dark:bg-neutral-800/80 border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-400'
                   }`}>
                     <ChevronDown className="w-4 h-4" />
                   </div>
                 </button>
 
                 {isOpen && (
-                  <div className="px-5 sm:px-6 pb-6 pt-1 border-t border-neutral-800/80 space-y-3.5 animate-fadeIn">
-                    <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
+                  <div className="px-5 sm:px-6 pb-6 pt-1 border-t border-neutral-200 dark:border-neutral-800/80 space-y-3.5 animate-fadeIn">
+                    <p className="text-xs sm:text-sm text-neutral-950 dark:text-neutral-300 leading-relaxed">
                       {faq.answer}
                     </p>
 
                     {faq.highlights && faq.highlights.length > 0 && (
-                      <div className="p-3.5 sm:p-4 rounded-xl bg-neutral-950/70 border border-neutral-800/90 space-y-2">
+                      <div className="p-3.5 sm:p-4 rounded-xl bg-amber-50 dark:bg-neutral-950/70 border border-amber-300 dark:border-neutral-800/90 space-y-2 shadow-none">
                         {faq.highlights.map((point, idx) => (
-                          <div key={idx} className="flex items-start gap-2.5 text-xs text-neutral-300 leading-relaxed">
-                            <CheckCircle2 className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                          <div key={idx} className="flex items-start gap-2.5 text-xs text-neutral-950 dark:text-neutral-300 leading-relaxed font-medium">
+                            <CheckCircle2 className="w-4 h-4 text-amber-600 dark:text-amber-500 shrink-0 mt-0.5" />
                             <span>{point}</span>
                           </div>
                         ))}
@@ -271,10 +271,10 @@ export const FaqSection: React.FC<FaqSectionProps> = ({
             );
           })
         ) : (
-          <div className="p-8 rounded-2xl bg-neutral-900 border border-neutral-800 text-center space-y-2">
+          <div className="p-8 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 text-center space-y-2 shadow-none">
             <HelpCircle className="w-8 h-8 text-neutral-500 mx-auto" />
-            <p className="font-heading font-bold text-sm text-white">Pertanyaan tidak ditemukan</p>
-            <p className="text-xs text-neutral-400">
+            <p className="font-heading font-bold text-sm text-neutral-950 dark:text-white">Pertanyaan tidak ditemukan</p>
+            <p className="text-xs text-neutral-800 dark:text-neutral-400">
               Tidak ada hasil yang sesuai dengan kata kunci "{searchQuery}". Coba kata kunci lain atau hubungi customer service kami.
             </p>
           </div>
@@ -282,12 +282,12 @@ export const FaqSection: React.FC<FaqSectionProps> = ({
       </div>
 
       {/* Support & Quick Action Card */}
-      <div className="p-6 rounded-2xl bg-gradient-to-r from-neutral-900 via-neutral-900 to-amber-950/30 border border-neutral-800 flex flex-col sm:flex-row items-center justify-between gap-5">
+      <div className="p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 flex flex-col sm:flex-row items-center justify-between gap-5 shadow-none">
         <div className="space-y-1 text-center sm:text-left">
-          <h4 className="font-heading font-bold text-sm sm:text-base text-white flex items-center justify-center sm:justify-start gap-2">
+          <h4 className="font-heading font-bold text-sm sm:text-base text-neutral-950 dark:text-white flex items-center justify-center sm:justify-start gap-2">
             <span>Masih Memiliki Pertanyaan Lain Seputar Kendala Laptop / PC?</span>
           </h4>
-          <p className="text-xs text-neutral-400">
+          <p className="text-xs text-neutral-900 dark:text-neutral-400">
             Gunakan diagnostik AI gratis 24/7 kami atau hubungi teknisi LUTECH langsung via WhatsApp.
           </p>
         </div>
@@ -296,9 +296,9 @@ export const FaqSection: React.FC<FaqSectionProps> = ({
           {onOpenAiConsultant && (
             <button
               onClick={onOpenAiConsultant}
-              className="px-3.5 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-amber-400 hover:text-amber-300 text-xs font-bold border border-amber-500/30 flex items-center gap-1.5 transition-all"
+              className="px-3.5 py-2 rounded-xl bg-white hover:bg-neutral-100 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-950 dark:text-amber-400 hover:text-black dark:hover:text-amber-300 text-xs font-bold border border-neutral-300 dark:border-amber-500/30 flex items-center gap-1.5 transition-all shadow-none"
             >
-              <Sparkles className="w-3.5 h-3.5" />
+              <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
               <span>Diagnosa AI Gratis</span>
             </button>
           )}
@@ -307,7 +307,7 @@ export const FaqSection: React.FC<FaqSectionProps> = ({
             href={`https://wa.me/${companyInfo?.whatsapp || '6285805786626'}?text=Halo%20LUTECH%20Padang,%20saya%20ingin%20bertanya%20seputar%20servis`}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 text-xs font-bold flex items-center gap-1.5 transition-all shadow-md"
+            className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 text-xs font-bold flex items-center gap-1.5 transition-all border border-amber-500 shadow-none"
           >
             <PhoneCall className="w-3.5 h-3.5" />
             <span>Chat WhatsApp CS</span>
