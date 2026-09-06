@@ -1,4 +1,4 @@
-import { CompanyInfo, PortfolioItem, ServicePackage, ServiceTicket, StaffUser, Technician } from '../types';
+import { CompanyInfo, FaqItem, PortfolioItem, ServicePackage, ServiceTicket, StaffUser, Technician } from '../types';
 
 export const initialCompanyInfo: CompanyInfo = {
   name: 'LUTECH',
@@ -17,8 +17,11 @@ export const initialCompanyInfo: CompanyInfo = {
   bankAccount: {
     bankName: 'Bank Nagari / BCA',
     accountNumber: '7100 0201 99281',
-    accountHolder: 'LUTECH Padang / Ilham Pratama'
+    accountHolder: 'LUTECH Padang / Admin'
   },
+  handledUnitsText: '1.500+',
+  maxWarrantyText: '90 Hari',
+  transparencyText: '100% Video Transparan',
   technicianEmail: 'luthfi2264a@gmail.com',
   enableEmailNotification: true,
   enableWhatsAppRedirect: true,
@@ -251,51 +254,82 @@ export const initialTrafficStats = {
 
 export const initialStaffUsers: StaffUser[] = [
   {
-    id: 'staff-owner',
-    name: 'Ilham Pratama',
-    username: 'owner',
-    email: 'owner@lutechpadang.com',
+    id: 'staff-owner-admin',
+    name: 'Admin LUTECH',
+    username: 'admin',
+    email: 'admin@lutechpadang.com',
     role: 'owner',
-    roleLabel: 'Owner & Super Admin',
-    phone: '0822-8490-7711',
-    password: 'lutechmaster',
-    avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop',
-    lastLogin: 'Hari ini, 08:30 WIB'
-  },
-  {
-    id: 'staff-lead-tech',
-    name: 'Fikri IT',
-    username: 'fikri',
-    email: 'fikri@lutechpadang.com',
-    role: 'lead_tech',
-    roleLabel: 'Lead Hardware Specialist',
-    phone: '0813-7455-8822',
-    password: 'teknisi123',
-    avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200&auto=format&fit=crop',
-    lastLogin: 'Kemarin, 19:40 WIB'
-  },
-  {
-    id: 'staff-tech-rian',
-    name: 'Rian Service',
-    username: 'rian',
-    email: 'rian@lutechpadang.com',
-    role: 'technician',
-    roleLabel: 'Mechanical & LCD Tech',
-    phone: '0852-6321-9900',
-    password: 'teknisi123',
-    avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=200&auto=format&fit=crop',
-    lastLogin: '2 hari lalu'
-  },
-  {
-    id: 'staff-frontdesk',
-    name: 'Sari Customer Care',
-    username: 'kasir',
-    email: 'cs@lutechpadang.com',
-    role: 'frontdesk',
-    roleLabel: 'Frontdesk & Kasir',
+    roleLabel: 'Owner & Administrator',
     phone: '0858-0578-6626',
-    password: 'kasir123',
-    avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=200&auto=format&fit=crop',
-    lastLogin: 'Hari ini, 09:15 WIB'
+    password: 'admin',
+    avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop',
+    lastLogin: 'Hari ini'
+  }
+];
+
+export const initialFaqs: FaqItem[] = [
+  {
+    id: 'faq-duration',
+    category: 'waktu',
+    categoryLabel: 'Estimasi Waktu',
+    question: 'Berapa lama estimasi waktu pengerjaan servis di LUTECH Padang?',
+    answer: 'Estimasi waktu pengerjaan transparan dan realistis sesuai tingkat kendala unit:',
+    highlights: [
+      'Perawatan Ringan (1 - 3 Jam, Bisa Ditunggu): Deep cleaning pasta thermal, instalasi sistem operasi, dan penggantian sparepart plug-and-play (baterai, keyboard, RAM, SSD).',
+      'Servis Jalur Daya & Motherboard (1 - 3 Hari Kerja): Diagnosa jalur kelistrikan multimeter/osiloskop, penggantian komponen IC/mosfet short, dan running stress test stabilitas.'
+    ],
+    order: 1
+  },
+  {
+    id: 'faq-warranty',
+    category: 'garansi',
+    categoryLabel: 'Garansi Servis',
+    question: 'Bagaimana ketentuan dan masa garansi perbaikan di LUTECH?',
+    answer: 'Setiap perbaikan dilindungi oleh garansi resmi tertulis dengan nota digital LUTECH Padang:',
+    highlights: [
+      'Servis Motherboard & Jalur Kelistrikan: Garansi pengerjaan 30 hingga 90 hari.',
+      'Sparepart Baru (SSD, RAM, LCD, Baterai, Adaptor): Garansi distributor resmi 3 bulan hingga 1 tahun.',
+      'Klaim Garansi Mudah: Cukup tunjukkan nomor tiket digital atau nomor WhatsApp terdaftar.'
+    ],
+    order: 2
+  },
+  {
+    id: 'faq-motherboard',
+    category: 'layanan',
+    categoryLabel: 'Servis Motherboard',
+    question: 'Kendala apa saja yang ditangani pada servis motherboard laptop?',
+    answer: 'Penanganan fokus pada kerusakan realistis dan umum pada kelistrikan board:',
+    highlights: [
+      'Diagnosa jalur daya utama (19V, 5V, 3.3V) dan pengangkatan komponen short circuit (kapasitor keramik / mosfet).',
+      'Penggantian IC Power, IC Charging, dan komponen pendukung kelistrikan original.',
+      'Pembersihan korosi jalur akibat tumpahan cairan (water damage recovery).'
+    ],
+    order: 3
+  },
+  {
+    id: 'faq-transparency',
+    category: 'keamanan',
+    categoryLabel: 'Transparansi & SOP',
+    question: 'Bagaimana prosedur konfirmasi biaya dan keamanan data pelanggan?',
+    answer: 'Kami menerapkan SOP workshop yang mengutamakan kenyamanan pelanggan:',
+    highlights: [
+      'Tanda Terima Digital Resmi: Setiap unit masuk tercatat dengan nomor tiket unik & foto fisik awal.',
+      'Konfirmasi Estimasi Biaya di Awal: Pengerjaan hanya dilakukan setelah disetujui pelanggan, tanpa biaya siluman.',
+      'Privasi Data Aman: File dan dokumen kerja pelanggan tetap aman tanpa dibuka sembarangan.'
+    ],
+    order: 4
+  },
+  {
+    id: 'faq-payment',
+    category: 'pembayaran',
+    categoryLabel: 'Metode Pembayaran',
+    question: 'Apa saja metode pembayaran yang diterima di LUTECH Padang?',
+    answer: 'Mendukung kemudahan transaksi tunai maupun digital:',
+    highlights: [
+      'QRIS Dinamis / Statis Resmi (BCA, Bank Nagari, GoPay, OVO, DANA, ShopeePay, Livin).',
+      'Transfer Rekening Bank Nagari & BCA Resmi Workshop.',
+      'Pembayaran Tunai (Cash) langsung di frontdesk workshop.'
+    ],
+    order: 5
   }
 ];

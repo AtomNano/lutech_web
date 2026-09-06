@@ -41,7 +41,11 @@ import {
   Camera,
   Layers,
   ArrowRight,
-  FileText
+  FileText,
+  Menu,
+  HelpCircle,
+  ExternalLink,
+  ChevronLeft
 } from 'lucide-react';
 import { 
   ServiceTicket, 
@@ -57,9 +61,15 @@ import {
 import { StorageService } from '../services/storage';
 import { FirebaseService } from '../services/firebaseService';
 import { initialCompanyInfo } from '../data/initialData';
+import { AdminSidebar, AdminTab } from './admin/AdminSidebar';
 import { ServicesManagementTab } from './admin/ServicesManagementTab';
+import { FaqManagementTab } from './admin/FaqManagementTab';
+import { StaffManagementTab } from './admin/StaffManagementTab';
+import { FinancialPrintReportModal } from './admin/FinancialPrintReportModal';
 import { WalkInTicketModal } from './admin/WalkInTicketModal';
 import { QrisUploadField } from './admin/QrisUploadField';
+import { LutechLogo } from './LutechLogo';
+import { ThemeToggle } from './ThemeToggle';
 
 interface AdminDashboardProps {
   tickets?: ServiceTicket[];
@@ -70,6 +80,7 @@ interface AdminDashboardProps {
   onLogout?: () => void;
   onRefreshData?: () => void;
   onViewTicketDetail?: (ticketId: string) => void;
+  onExitToWebsite?: () => void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -81,12 +92,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onLogout = () => {},
   onRefreshData = () => {},
   onViewTicketDetail = (_ticketId: string) => {},
+  onExitToWebsite,
 }) => {
   const safeCompany = companyInfo || initialCompanyInfo;
-  const [activeTab, setActiveTab] = useState<'tickets' | 'analytics' | 'technicians' | 'services' | 'portfolio' | 'settings'>('tickets');
+  const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [viewingDetailTicket, setViewingDetailTicket] = useState<ServiceTicket | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [technicianFilter, setTechnicianFilter] = useState<string>('all');
+  const [settingsSubTab, setSettingsSubTab] = useState<'profile' | 'staff'>('profile');
 
   // Walk-In POS Modal
   const [isWalkInModalOpen, setIsWalkInModalOpen] = useState(false);
@@ -659,219 +675,447 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   return (
-    <div className="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-      
-      {/* Top Banner & Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-6 rounded-3xl bg-neutral-900 border border-neutral-800 shadow-xl">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-500 border border-amber-500/30">
-              Management Portal
-            </span>
-            {currentStaffUser && (
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-neutral-800 text-neutral-300 border border-neutral-700 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                {currentStaffUser.roleLabel}
-              </span>
-            )}
-            <span className="text-xs text-neutral-500">LUTECH Padang IT Service System</span>
-          </div>
-          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-white">
-            Dashboard Manajemen & Pembukuan Servis
-          </h1>
-          <p className="text-xs sm:text-sm text-neutral-400 max-w-2xl">
-            Kelola alur pengerjaan unit masuk, penugasan teknisi, laporan keuangan, dan notifikasi otomatis WhatsApp.
-          </p>
-        </div>
+    <div className="h-screen max-h-screen w-full bg-neutral-100 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 flex flex-col md:flex-row overflow-hidden">
 
-        <div className="flex flex-wrap items-center gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-neutral-800">
-          {currentStaffUser && (
-            <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-neutral-950 border border-neutral-800 text-left">
-              <img 
-                src={currentStaffUser.avatarUrl} 
-                alt={currentStaffUser.name} 
-                className="w-8 h-8 rounded-xl object-cover border border-neutral-700 shrink-0" 
-              />
-              <div className="min-w-0 pr-1">
-                <p className="text-xs font-bold text-white truncate">{currentStaffUser.name}</p>
-                <p className="text-[10px] text-neutral-400 font-mono truncate">@{currentStaffUser.username}</p>
-              </div>
+      {/* Mobile Top Navigation Header */}
+      <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 sticky top-0 z-40">
+        <div className="flex items-center gap-2.5">
+          <LutechLogo variant="icon" size="sm" className="w-8 h-8 rounded-lg shrink-0" />
+          <div>
+            <h1 className="font-heading font-black text-xs text-neutral-900 dark:text-white leading-tight">LUTECH WORKSHOP</h1>
+            <p className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">Management Lab</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <button
+            onClick={() => setMobileSidebarOpen(true)}
+            className="p-2 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 cursor-pointer"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Modular Sidebar Component with Standardized Navigation */}
+      <AdminSidebar
+        activeTab={activeTab}
+        onSelectTab={(tab) => {
+          setActiveTab(tab);
+          setViewingDetailTicket(null);
+          setEditingTicket(null);
+        }}
+        currentStaffUser={currentStaffUser}
+        ticketsCount={tickets.length}
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+        onExitToWebsite={onExitToWebsite || (() => {})}
+        onLogout={onLogout}
+      />
+
+      {/* Main Content Area */}
+      <main className="flex-1 flex flex-col min-w-0 h-screen max-h-screen bg-neutral-50 dark:bg-black overflow-y-auto">
+        
+        {/* Top Header Bar inside Dashboard */}
+        <header className="sticky top-0 z-20 hidden md:flex items-center justify-between px-6 py-4 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-neutral-200 dark:border-neutral-800">
+          <div className="flex items-center gap-3">
+            {activeTab !== 'dashboard' && (
               <button
-                onClick={onLogout}
-                title="Keluar / Logout Akun"
-                className="p-1.5 rounded-lg bg-neutral-900 hover:bg-red-500/20 text-neutral-400 hover:text-red-400 transition-colors ml-1"
+                type="button"
+                onClick={() => {
+                  setViewingDetailTicket(null);
+                  setEditingTicket(null);
+                  setActiveTab('dashboard');
+                }}
+                className="p-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 transition-colors cursor-pointer"
+                title="Kembali ke Dashboard Utama"
               >
-                <LogOut className="w-3.5 h-3.5" />
+                <ChevronLeft className="w-4 h-4 text-amber-500" />
               </button>
+            )}
+            <div>
+              <div className="flex items-center gap-1.5">
+                {activeTab !== 'dashboard' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewingDetailTicket(null);
+                      setEditingTicket(null);
+                      setActiveTab('dashboard');
+                    }}
+                    className="text-xs text-neutral-400 hover:text-amber-500 font-medium transition-colors cursor-pointer"
+                  >
+                    Dashboard /
+                  </button>
+                )}
+                <h1 className="font-heading font-black text-lg text-neutral-950 dark:text-white">
+                  {activeTab === 'dashboard' && 'Dashboard Workshop & Analitik'}
+                  {activeTab === 'tickets' && 'Daftar Tiket & Servis Perangkat'}
+                  {activeTab === 'services' && 'Kelola Katalog Layanan & Biaya (CRUD)'}
+                  {activeTab === 'faq' && 'Kelola Pertanyaan & Jawaban (FAQ)'}
+                  {activeTab === 'portfolios' && 'Konten Reels & Portofolio Instagram'}
+                  {activeTab === 'settings' && 'Pengaturan Bisnis, Bank, QRIS & Staf'}
+                </h1>
+              </div>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                LUTECH Padang Workshop Management System
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => setIsWalkInModalOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Intake Unit (Walk-In)</span>
+            </button>
+
+            <button
+              onClick={() => setIsPrintModalOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 text-xs font-semibold flex items-center gap-1.5 border border-neutral-300 dark:border-neutral-700 transition-colors cursor-pointer"
+              title="Pratinjau & Cetak Laporan Resmi"
+            >
+              <Printer className="w-3.5 h-3.5 text-amber-500" />
+              <span>Cetak Laporan</span>
+            </button>
+
+            <button
+              onClick={exportToCSV}
+              className="px-3.5 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 text-xs font-semibold flex items-center gap-1.5 border border-neutral-300 dark:border-neutral-700 transition-colors cursor-pointer"
+              title="Ekspor CSV Excel"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-amber-500" />
+              <span>Ekspor CSV</span>
+            </button>
+
+            <div className="h-5 w-px bg-neutral-200 dark:bg-neutral-800 mx-0.5 hidden sm:block" />
+
+            {/* Quick exit to public website */}
+            <button
+              type="button"
+              onClick={onExitToWebsite}
+              className="px-3 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 text-xs font-semibold flex items-center gap-1.5 border border-neutral-300 dark:border-neutral-700 transition-colors cursor-pointer"
+              title="Lihat Website Publik"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-neutral-500 dark:text-neutral-400" />
+              <span className="hidden xl:inline">Website Publik</span>
+            </button>
+
+            {/* Theme Toggle */}
+            <ThemeToggle size="sm" />
+          </div>
+        </header>
+
+        {/* Content Wrapper */}
+        <div className="p-4 sm:p-6 lg:p-8 space-y-6 flex-1">
+
+          {/* Metric Cards (shown on dashboard and tickets tabs) */}
+          {(activeTab === 'dashboard' || activeTab === 'tickets') && (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+              
+              {/* Total Omset */}
+              <div className="p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-sm space-y-2">
+                <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
+                  <span className="text-xs font-medium">Total Omset Lunas</span>
+                  <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
+                    <DollarSign className="w-4 h-4" />
+                  </div>
+                </div>
+                <p className="font-heading font-extrabold text-xl sm:text-2xl text-amber-600 dark:text-amber-500 font-mono">
+                  Rp {totalRevenue.toLocaleString('id-ID')}
+                </p>
+                <div className="flex items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+                  <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>Laba Bersih: <strong className="text-neutral-800 dark:text-neutral-200 font-mono">Rp {netProfit.toLocaleString('id-ID')}</strong></span>
+                </div>
+              </div>
+
+              {/* Active Repairs */}
+              <div className="p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-sm space-y-2">
+                <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
+                  <span className="text-xs font-medium">Servis Dalam Pengerjaan</span>
+                  <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
+                    <Clock className="w-4 h-4" />
+                  </div>
+                </div>
+                <p className="font-heading font-extrabold text-xl sm:text-2xl text-amber-600 dark:text-amber-500 font-mono">
+                  {activeServices} <span className="text-xs text-neutral-500 dark:text-neutral-400 font-normal">Unit</span>
+                </p>
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                  {readyPickup} unit siap diambil customer
+                </p>
+              </div>
+
+              {/* Completed Services */}
+              <div className="p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-sm space-y-2">
+                <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
+                  <span className="text-xs font-medium">Unit Sukses Selesai</span>
+                  <div className="w-8 h-8 rounded-lg bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 flex items-center justify-center text-amber-500">
+                    <CheckCircle2 className="w-4 h-4" />
+                  </div>
+                </div>
+                <p className="font-heading font-extrabold text-xl sm:text-2xl text-amber-600 dark:text-amber-500 font-mono">
+                  {completedServices} <span className="text-xs text-neutral-500 dark:text-neutral-400 font-normal">Unit</span>
+                </p>
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                  Tingkat kepuasan customer 99.4%
+                </p>
+              </div>
+
+              {/* Active Technicians */}
+              <div className="p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-sm space-y-2">
+                <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
+                  <span className="text-xs font-medium">Teknisi Bertugas</span>
+                  <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
+                    <Users className="w-4 h-4" />
+                  </div>
+                </div>
+                <p className="font-heading font-extrabold text-xl sm:text-2xl text-amber-600 dark:text-amber-500 font-mono">
+                  {technicians.length} <span className="text-xs text-neutral-500 dark:text-neutral-400 font-normal">Orang</span>
+                </p>
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                  Standar SOP pengerjaan video Instagram
+                </p>
+              </div>
+
             </div>
           )}
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={exportToCSV}
-              className="px-3.5 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-semibold flex items-center gap-2 border border-neutral-700 shadow-sm transition-colors"
-            >
-              <FileSpreadsheet className="w-4 h-4 text-amber-500" />
-              <span>Ekspor CSV</span>
-            </button>
-            <button
-              onClick={() => window.print()}
-              className="px-3.5 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-semibold flex items-center gap-2 border border-neutral-700 shadow-sm transition-colors"
-            >
-              <Printer className="w-4 h-4 text-amber-500" />
-              <span>Cetak Laporan</span>
-            </button>
-          </div>
-        </div>
-      </div>
+          {/* TAB 0: DASHBOARD EXECUTIVE OVERVIEW */}
+          {activeTab === 'dashboard' && (
+            <div className="space-y-6">
+              
+              {/* Quick Actions Shortcuts Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsWalkInModalOpen(true)}
+                  className="p-4 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-left transition-all group cursor-pointer"
+                >
+                  <div className="w-9 h-9 rounded-xl bg-amber-500 text-neutral-950 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
+                    <Plus className="w-5 h-5" />
+                  </div>
+                  <span className="font-bold text-xs text-neutral-900 dark:text-white block">+ Intake Unit</span>
+                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400">Walk-In Pelanggan</span>
+                </button>
 
-      {/* Metric Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        
-        {/* Total Omset */}
-        <div className="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-lg space-y-2">
-          <div className="flex items-center justify-between text-neutral-400">
-            <span className="text-xs font-medium">Total Omset Lunas</span>
-            <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
-              <DollarSign className="w-4 h-4" />
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('tickets')}
+                  className="p-4 rounded-2xl bg-white dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 text-left transition-all group cursor-pointer"
+                >
+                  <div className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-amber-500 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
+                    <Laptop className="w-5 h-5" />
+                  </div>
+                  <span className="font-bold text-xs text-neutral-900 dark:text-white block">Kelola Tiket</span>
+                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400">{tickets.length} total tiket</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('services')}
+                  className="p-4 rounded-2xl bg-white dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 text-left transition-all group cursor-pointer"
+                >
+                  <div className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-amber-500 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
+                    <Wrench className="w-5 h-5" />
+                  </div>
+                  <span className="font-bold text-xs text-neutral-900 dark:text-white block">Katalog Layanan</span>
+                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400">CRUD Biaya & Garansi</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('portfolios')}
+                  className="p-4 rounded-2xl bg-white dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 text-left transition-all group cursor-pointer"
+                >
+                  <div className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-pink-500 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
+                    <Instagram className="w-5 h-5" />
+                  </div>
+                  <span className="font-bold text-xs text-neutral-900 dark:text-white block">Portofolio Reels</span>
+                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400">Dokumentasi Servis</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('faq')}
+                  className="p-4 rounded-2xl bg-white dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 text-left transition-all group cursor-pointer"
+                >
+                  <div className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-amber-500 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
+                    <HelpCircle className="w-5 h-5" />
+                  </div>
+                  <span className="font-bold text-xs text-neutral-900 dark:text-white block">Kelola FAQ</span>
+                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400">Tanya Jawab Publik</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('settings')}
+                  className="p-4 rounded-2xl bg-white dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 text-left transition-all group cursor-pointer"
+                >
+                  <div className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-400 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
+                    <Settings className="w-5 h-5" />
+                  </div>
+                  <span className="font-bold text-xs text-neutral-900 dark:text-white block">Pengaturan Toko</span>
+                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400">Bank, QRIS, Staf</span>
+                </button>
+              </div>
+
+              {/* Financial Summary & Categories & Pipeline Grid */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                
+                {/* Financial Summary */}
+                <div className="p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 space-y-4 shadow-sm">
+                  <h3 className="font-heading font-bold text-base text-neutral-900 dark:text-white flex items-center gap-2">
+                    <DollarSign className="w-5 h-5 text-amber-500" />
+                    <span>Rincian Pembukuan Kas</span>
+                  </h3>
+
+                  <div className="space-y-3 text-xs">
+                    <div className="flex justify-between p-3 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800">
+                      <span className="text-neutral-500 dark:text-neutral-400">Total Pendapatan Kotor:</span>
+                      <span className="font-mono font-bold text-amber-600 dark:text-amber-500">Rp {totalRevenue.toLocaleString('id-ID')}</span>
+                    </div>
+                    <div className="flex justify-between p-3 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800">
+                      <span className="text-neutral-500 dark:text-neutral-400">Belanja Sparepart/Modal:</span>
+                      <span className="font-mono font-bold text-neutral-500 dark:text-neutral-400">- Rp {totalSparepartCost.toLocaleString('id-ID')}</span>
+                    </div>
+                    <div className="flex justify-between p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
+                      <span className="font-semibold text-neutral-900 dark:text-white">Laba Bersih Workshop:</span>
+                      <span className="font-mono font-extrabold text-base text-amber-600 dark:text-amber-400">Rp {netProfit.toLocaleString('id-ID')}</span>
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-[11px] text-neutral-500 dark:text-neutral-400 space-y-1">
+                    <span className="font-bold text-amber-600 dark:text-amber-500">Catatan Keuangan:</span>
+                    <p>Kalkulasi otomatis dari tiket servis lunas (QRIS / Tunai / Transfer).</p>
+                  </div>
+                </div>
+
+                {/* Service Volume & Pipeline Breakdown */}
+                <div className="p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 space-y-4 lg:col-span-2 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-heading font-bold text-base text-neutral-900 dark:text-white flex items-center gap-2">
+                      <BarChart3 className="w-5 h-5 text-amber-500" />
+                      <span>Distribusi Kategori Servis</span>
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('tickets')}
+                      className="text-xs text-amber-600 dark:text-amber-400 hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <span>Lihat Semua Tiket ({tickets.length})</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {[
+                      { label: 'Laptop', count: tickets.filter(t => t.category === 'laptop').length, color: 'text-amber-600 dark:text-amber-500' },
+                      { label: 'PC Desktop', count: tickets.filter(t => t.category === 'pc_desktop').length, color: 'text-amber-600 dark:text-amber-500' },
+                      { label: 'Rakit PC Gaming', count: tickets.filter(t => t.category === 'pc_assembly').length, color: 'text-neutral-800 dark:text-neutral-200' },
+                      { label: 'Konsultasi IT', count: tickets.filter(t => t.category === 'consultation').length, color: 'text-amber-500' },
+                    ].map((item, idx) => (
+                      <div key={idx} className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-center space-y-1">
+                        <span className="text-[11px] text-neutral-500 dark:text-neutral-400">{item.label}</span>
+                        <p className={`font-heading font-extrabold text-2xl ${item.color} font-mono`}>
+                          {item.count}
+                        </p>
+                        <span className="text-[10px] text-neutral-500">Perangkat</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Status Pipeline Tracker */}
+                  <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-3">
+                    <span className="text-xs font-semibold text-neutral-900 dark:text-white">Pipeline Status Pengerjaan</span>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                      <div className="p-2.5 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 flex justify-between">
+                        <span className="text-amber-600 dark:text-amber-400 font-medium">Pending:</span>
+                        <span className="font-mono font-bold text-neutral-900 dark:text-white">{tickets.filter(t => t.status === 'pending').length}</span>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 flex justify-between">
+                        <span className="text-amber-500 font-medium">Pengerjaan:</span>
+                        <span className="font-mono font-bold text-neutral-900 dark:text-white">{tickets.filter(t => t.status === 'repairing').length}</span>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 flex justify-between">
+                        <span className="text-emerald-600 dark:text-emerald-400 font-medium">Siap Ambil:</span>
+                        <span className="font-mono font-bold text-neutral-900 dark:text-white">{readyPickup}</span>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 flex justify-between">
+                        <span className="text-neutral-500 dark:text-neutral-400 font-medium">Selesai:</span>
+                        <span className="font-mono font-bold text-neutral-900 dark:text-white">{completedServices}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                </div>
+
+              </div>
+
+              {/* Recent Active Tickets Preview */}
+              <div className="p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 space-y-4 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-heading font-bold text-base text-neutral-900 dark:text-white">
+                      Antrian Servis Aktif Terbaru
+                    </h3>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                      Pantau perkembangan unit yang sedang ditangani teknisi.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('tickets')}
+                    className="px-3.5 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>Buka Semua Tiket</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="divide-y divide-neutral-200 dark:divide-neutral-800/80">
+                  {tickets.slice(0, 5).map((t) => (
+                    <div key={t.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-xs text-amber-600 dark:text-amber-400">{t.id}</span>
+                          <span className="text-xs font-bold text-neutral-900 dark:text-white">{t.customerName}</span>
+                          <span className="text-[11px] text-neutral-500 dark:text-neutral-400">({t.deviceBrand} {t.deviceModel})</span>
+                        </div>
+                        <p className="text-xs text-neutral-600 dark:text-neutral-400 line-clamp-1">{t.issueDescription}</p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-[10px] px-2.5 py-1 rounded-full font-bold bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 border border-neutral-300 dark:border-neutral-700 capitalize">
+                          {t.status.replace(/_/g, ' ')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setViewingDetailTicket(t)}
+                          className="px-2.5 py-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 text-xs font-semibold cursor-pointer"
+                        >
+                          Detail
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEdit(t)}
+                          className="px-2.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-xs font-semibold cursor-pointer"
+                        >
+                          Update
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
             </div>
-          </div>
-          <p className="font-heading font-extrabold text-xl sm:text-2xl text-amber-500 font-mono">
-            Rp {totalRevenue.toLocaleString('id-ID')}
-          </p>
-          <div className="flex items-center gap-1 text-[11px] text-neutral-400">
-            <TrendingUp className="w-3.5 h-3.5 text-amber-500" />
-            <span>Laba Bersih: <strong className="text-neutral-200 font-mono">Rp {netProfit.toLocaleString('id-ID')}</strong></span>
-          </div>
-        </div>
+          )}
 
-        {/* Active Repairs */}
-        <div className="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-lg space-y-2">
-          <div className="flex items-center justify-between text-neutral-400">
-            <span className="text-xs font-medium">Servis Dalam Pengerjaan</span>
-            <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
-              <Clock className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="font-heading font-extrabold text-xl sm:text-2xl text-amber-500 font-mono">
-            {activeServices} <span className="text-xs text-neutral-400 font-normal">Unit</span>
-          </p>
-          <p className="text-[11px] text-neutral-400">
-            {readyPickup} unit siap diambil customer
-          </p>
-        </div>
-
-        {/* Completed Services */}
-        <div className="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-lg space-y-2">
-          <div className="flex items-center justify-between text-neutral-400">
-            <span className="text-xs font-medium">Unit Sukses Selesai</span>
-            <div className="w-8 h-8 rounded-lg bg-neutral-800 border border-neutral-700 flex items-center justify-center text-amber-500">
-              <CheckCircle2 className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="font-heading font-extrabold text-xl sm:text-2xl text-amber-500 font-mono">
-            {completedServices} <span className="text-xs text-neutral-400 font-normal">Unit</span>
-          </p>
-          <p className="text-[11px] text-neutral-400">
-            Tingkat kepuasan customer 99.4%
-          </p>
-        </div>
-
-        {/* Active Technicians */}
-        <div className="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-lg space-y-2">
-          <div className="flex items-center justify-between text-neutral-400">
-            <span className="text-xs font-medium">Teknisi Bertugas</span>
-            <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
-              <Users className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="font-heading font-extrabold text-xl sm:text-2xl text-amber-400 font-mono">
-            {technicians.length} <span className="text-xs text-neutral-400 font-normal">Orang</span>
-          </p>
-          <p className="text-[11px] text-neutral-400">
-            Standar SOP pengerjaan video Instagram
-          </p>
-        </div>
-
-      </div>
-
-      {/* Navigation Tabs (Mobile Scrollable) */}
-      <div className="flex items-center gap-2 border-b border-neutral-800 pb-3 overflow-x-auto no-scrollbar scroll-smooth whitespace-nowrap min-w-full">
-        <button
-          onClick={() => setActiveTab('tickets')}
-          className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shrink-0 ${
-            activeTab === 'tickets'
-              ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-900/20'
-              : 'bg-neutral-900 text-neutral-300 hover:text-white border border-neutral-800'
-          }`}
-        >
-          <Laptop className="w-4 h-4" />
-          <span>Daftar Tiket & Servis ({tickets.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('services')}
-          className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shrink-0 ${
-            activeTab === 'services'
-              ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-900/20'
-              : 'bg-neutral-900 text-neutral-300 hover:text-white border border-neutral-800'
-          }`}
-        >
-          <Wrench className="w-4 h-4" />
-          <span>Kelola Layanan & Tarif</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('analytics')}
-          className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shrink-0 ${
-            activeTab === 'analytics'
-              ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-900/20'
-              : 'bg-neutral-900 text-neutral-300 hover:text-white border border-neutral-800'
-          }`}
-        >
-          <BarChart3 className="w-4 h-4" />
-          <span>Analitik & Keuangan</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('technicians')}
-          className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shrink-0 ${
-            activeTab === 'technicians'
-              ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-900/20'
-              : 'bg-neutral-900 text-neutral-300 hover:text-white border border-neutral-800'
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          <span>Manajemen Teknisi ({technicians.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('portfolio')}
-          className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shrink-0 ${
-            activeTab === 'portfolio'
-              ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-900/20'
-              : 'bg-neutral-900 text-neutral-300 hover:text-white border border-neutral-800'
-          }`}
-        >
-          <Instagram className="w-4 h-4" />
-          <span>Konten Portofolio</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('settings')}
-          className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shrink-0 ${
-            activeTab === 'settings'
-              ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-900/20'
-              : 'bg-neutral-900 text-neutral-300 hover:text-white border border-neutral-800'
-          }`}
-        >
-          <Settings className="w-4 h-4" />
-          <span>Pengaturan Bisnis & QRIS</span>
-        </button>
-      </div>
-
-      {/* Tab 1: Tickets Table & Management */}
-      {activeTab === 'tickets' && (
+          {/* Tab 1: Tickets Table & Management */}
+          {activeTab === 'tickets' && (
         <div className="space-y-6">
           
           {/* Controls & Walk-In Intake Bar */}
@@ -1054,11 +1298,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <MessageCircle className="w-3.5 h-3.5" />
                               </button>
 
-                              {/* View Tracker */}
+                              {/* View Detail in Dashboard */}
                               <button
-                                onClick={() => onViewTicketDetail(ticket.id)}
-                                title="Lihat Halaman Pelanggan"
-                                className="p-1.5 rounded-lg bg-neutral-800 text-neutral-300 hover:bg-neutral-700 transition-colors"
+                                onClick={() => setViewingDetailTicket(ticket)}
+                                title="Buka Detail Lengkap Tiket di Dashboard"
+                                className="p-1.5 rounded-lg bg-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-700 transition-colors cursor-pointer"
                               >
                                 <Eye className="w-3.5 h-3.5" />
                               </button>
@@ -1078,239 +1322,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* Tab 2: Analytics & Finance */}
-      {activeTab === 'analytics' && (
-        <div className="space-y-6">
-          
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            
-            {/* Financial Summary */}
-            <div className="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-4">
-              <h3 className="font-heading font-bold text-lg text-white flex items-center gap-2">
-                <DollarSign className="w-5 h-5 text-amber-500" />
-                <span>Rincian Pembukuan Kas</span>
-              </h3>
-
-              <div className="space-y-3 text-xs">
-                <div className="flex justify-between p-3 rounded-xl bg-neutral-950 border border-neutral-800">
-                  <span className="text-neutral-400">Total Pendapatan Kotor (Gross):</span>
-                  <span className="font-mono font-bold text-amber-500">Rp {totalRevenue.toLocaleString('id-ID')}</span>
-                </div>
-                <div className="flex justify-between p-3 rounded-xl bg-neutral-950 border border-neutral-800">
-                  <span className="text-neutral-400">Total Belanja Sparepart/Modal:</span>
-                  <span className="font-mono font-bold text-neutral-400">- Rp {totalSparepartCost.toLocaleString('id-ID')}</span>
-                </div>
-                <div className="flex justify-between p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
-                  <span className="font-semibold text-white">Laba Bersih Teknisi/Owner:</span>
-                  <span className="font-mono font-extrabold text-base text-amber-400">Rp {netProfit.toLocaleString('id-ID')}</span>
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-neutral-950 border border-neutral-800 text-[11px] text-neutral-400 space-y-1">
-                <span className="font-bold text-amber-500">Catatan Keuangan:</span>
-                <p>Data dikalkulasi secara otomatis dari setiap tiket servis yang berstatus Lunas.</p>
-              </div>
-            </div>
-
-            {/* Service Volume Breakdown */}
-            <div className="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-4 lg:col-span-2">
-              <h3 className="font-heading font-bold text-lg text-white flex items-center gap-2">
-                <BarChart3 className="w-5 h-5 text-amber-500" />
-                <span>Distribusi Kategori Servis</span>
-              </h3>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {[
-                  { label: 'Laptop', count: tickets.filter(t => t.category === 'laptop').length, color: 'text-amber-500' },
-                  { label: 'PC Desktop', count: tickets.filter(t => t.category === 'pc_desktop').length, color: 'text-amber-500' },
-                  { label: 'Rakit PC Gaming', count: tickets.filter(t => t.category === 'pc_assembly').length, color: 'text-neutral-300' },
-                  { label: 'Konsultasi IT', count: tickets.filter(t => t.category === 'consultation').length, color: 'text-amber-400' },
-                ].map((item, idx) => (
-                  <div key={idx} className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 text-center space-y-1">
-                    <span className="text-[11px] text-neutral-400">{item.label}</span>
-                    <p className={`font-heading font-extrabold text-2xl ${item.color} font-mono`}>
-                      {item.count}
-                    </p>
-                    <span className="text-[10px] text-neutral-500">Perangkat</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Status Pipeline Tracker */}
-              <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-3">
-                <span className="text-xs font-semibold text-white">Pipeline Status Keseluruhan</span>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                  <div className="p-2 rounded-lg bg-neutral-900 flex justify-between">
-                    <span className="text-amber-400">Pending:</span>
-                    <span className="font-mono font-bold text-white">{tickets.filter(t => t.status === 'pending').length}</span>
-                  </div>
-                  <div className="p-2 rounded-lg bg-neutral-900 flex justify-between">
-                    <span className="text-amber-500">Pengerjaan:</span>
-                    <span className="font-mono font-bold text-white">{tickets.filter(t => t.status === 'repairing').length}</span>
-                  </div>
-                  <div className="p-2 rounded-lg bg-neutral-900 flex justify-between">
-                    <span className="text-neutral-400">Siap Ambil:</span>
-                    <span className="font-mono font-bold text-white">{readyPickup}</span>
-                  </div>
-                  <div className="p-2 rounded-lg bg-neutral-900 flex justify-between">
-                    <span className="text-amber-500">Selesai:</span>
-                    <span className="font-mono font-bold text-white">{completedServices}</span>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-
-          </div>
-
-        </div>
-      )}
-
-      {/* Tab 3: Technicians Management */}
-      {activeTab === 'technicians' && (
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <h3 className="font-heading font-bold text-xl text-white">Daftar Teknisi & Spesialisasi</h3>
-            <button
-              onClick={() => setIsAddingTech(true)}
-              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-2 shadow-md shadow-amber-900/20"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Tambah Teknisi Baru</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {technicians.map((tech) => (
-              <div key={tech.id} className="p-5 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-xl space-y-4">
-                <div className="flex items-center gap-3">
-                  <img
-                    src={tech.avatarUrl}
-                    alt={tech.name}
-                    className="w-12 h-12 rounded-xl object-cover border border-amber-500/30"
-                  />
-                  <div>
-                    <h4 className="font-heading font-bold text-white text-base">{tech.name}</h4>
-                    <p className="text-xs text-amber-500">{tech.role}</p>
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5 text-xs">
-                  <div className="flex justify-between text-neutral-400">
-                    <span>Tugas Aktif Saat Ini:</span>
-                    <span className="font-mono font-bold text-amber-400">{tech.activeTasksCount} Unit</span>
-                  </div>
-                  <div className="flex justify-between text-neutral-400">
-                    <span>Total Servis Berhasil:</span>
-                    <span className="font-mono font-bold text-amber-500">{tech.completedTasksCount} Unit</span>
-                  </div>
-                  <div className="flex justify-between text-neutral-400">
-                    <span>Kontak WhatsApp:</span>
-                    <span className="text-neutral-200">{tech.phone}</span>
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <span className="text-[11px] text-neutral-400">Spesialisasi:</span>
-                  <div className="flex flex-wrap gap-1">
-                    {tech.specialization.map((spec, i) => (
-                      <span key={i} className="text-[10px] bg-neutral-950 text-neutral-300 px-2 py-0.5 rounded-md border border-neutral-800">
-                        {spec}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Add Technician Modal */}
-          {isAddingTech && (
-            <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 touch-pan-y">
-              <div className="w-full max-w-md bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] flex flex-col">
-                <div className="flex items-center justify-between border-b border-neutral-800 p-5 bg-neutral-950/60 shrink-0">
-                  <h4 className="font-heading font-bold text-white text-base">Tambah Teknisi LUTECH Padang</h4>
-                  <button onClick={() => setIsAddingTech(false)} className="text-neutral-400 hover:text-white">
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                <form onSubmit={handleAddTechnician} className="space-y-3 text-xs p-5 overflow-y-auto overscroll-contain flex-1 touch-pan-y">
-                  <div className="space-y-1">
-                    <label className="block text-neutral-300 font-medium">Nama Teknisi</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Contoh: Rian Pratama"
-                      value={newTechName}
-                      onChange={(e) => setNewTechName(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="block text-neutral-300 font-medium">Jabatan / Role</label>
-                    <input
-                      type="text"
-                      required
-                      value={newTechRole}
-                      onChange={(e) => setNewTechRole(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="block text-neutral-300 font-medium">Nomor WhatsApp</label>
-                    <input
-                      type="text"
-                      required
-                      value={newTechPhone}
-                      onChange={(e) => setNewTechPhone(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="block text-neutral-300 font-medium">Keahlian Utama</label>
-                    <input
-                      type="text"
-                      required
-                      value={newTechSpecialization}
-                      onChange={(e) => setNewTechSpecialization(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
-                    />
-                  </div>
-
-                  <div className="pt-3 flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setIsAddingTech(false)}
-                      className="w-1/2 py-2.5 rounded-xl bg-neutral-800 text-neutral-300 font-semibold"
-                    >
-                      Batal
-                    </button>
-                    <button
-                      type="submit"
-                      className="w-1/2 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold"
-                    >
-                      Simpan Teknisi
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
-
-        </div>
-      )}
-
-      {/* Tab 4: Services Catalog Management (CRUD) */}
+      {/* Tab: Services Catalog Management (CRUD) */}
       {activeTab === 'services' && (
         <ServicesManagementTab onRefreshData={onRefreshData} />
       )}
 
+      {/* Tab: FAQ Management (CRUD) */}
+      {(activeTab === 'faq' || (activeTab as any) === 'faqs') && (
+        <FaqManagementTab onRefreshData={onRefreshData} />
+      )}
+
+      {/* Tab: Staff & Technicians Management (CRUD & Roles) */}
+      {(activeTab === 'staff' || activeTab === 'technicians') && (
+        <StaffManagementTab currentStaffUser={currentStaffUser} onRefreshData={onRefreshData} />
+      )}
+
       {/* Tab 3: Portfolio & Instagram Reels */}
-      {activeTab === 'portfolio' && (
+      {(activeTab === 'portfolios' || (activeTab as any) === 'portfolio') && (
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-neutral-900 border border-neutral-800">
             <div>
@@ -1857,14 +1885,45 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* Tab 4: Settings & QRIS */}
+      {/* Tab 4: Settings & QRIS & Staff */}
       {activeTab === 'settings' && (
-        <div className="max-w-2xl mx-auto space-y-6">
-          <div className="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-xl space-y-6">
-            <div className="space-y-1 border-b border-neutral-800 pb-4">
-              <h3 className="font-heading font-bold text-xl text-white">Profil Toko, Rekening & QRIS</h3>
-              <p className="text-xs text-neutral-400">Pengaturan ini akan ditampilkan di nota pembayaran dan WhatsApp invoice pelanggan.</p>
-            </div>
+        <div className="space-y-6">
+          {/* Sub Tab Switcher */}
+          <div className="flex items-center gap-2 p-1.5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl w-fit shadow-xs">
+            <button
+              type="button"
+              onClick={() => setSettingsSubTab('profile')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                settingsSubTab === 'profile'
+                  ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-500/20'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
+              }`}
+            >
+              Profil Toko, Rekening & QRIS
+            </button>
+            <button
+              type="button"
+              onClick={() => setSettingsSubTab('staff')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                settingsSubTab === 'staff'
+                  ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-500/20'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>Manajemen Staf & Akses</span>
+            </button>
+          </div>
+
+          {settingsSubTab === 'staff' ? (
+            <StaffManagementTab currentStaffUser={currentStaffUser} onRefreshData={onRefreshData} />
+          ) : (
+            <div className="max-w-2xl mx-auto space-y-6">
+              <div className="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-xl space-y-6">
+                <div className="space-y-1 border-b border-neutral-800 pb-4">
+                  <h3 className="font-heading font-bold text-xl text-white">Profil Toko, Rekening & QRIS</h3>
+                  <p className="text-xs text-neutral-400">Pengaturan ini akan ditampilkan di nota pembayaran dan WhatsApp invoice pelanggan.</p>
+                </div>
 
             <form onSubmit={handleSaveCompanySettings} className="space-y-4 text-xs">
               <div className="space-y-1">
@@ -1905,6 +1964,43 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     onChange={(e) => setTempCompanyInfo({ ...tempCompanyInfo, instagramHandle: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
                   />
+                </div>
+              </div>
+
+              {/* Custom Highlight Metrics for Landing Page */}
+              <div className="pt-2 border-t border-neutral-800 space-y-3">
+                <span className="font-bold text-amber-500">Highlight & Statistik Beranda (Home Page Stats):</span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1">
+                    <label className="block text-neutral-400">Unit Tertangani</label>
+                    <input
+                      type="text"
+                      placeholder="1.500+ Unit"
+                      value={tempCompanyInfo.handledUnitsText || ''}
+                      onChange={(e) => setTempCompanyInfo({ ...tempCompanyInfo, handledUnitsText: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white text-xs focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-neutral-400">Maksimal Garansi</label>
+                    <input
+                      type="text"
+                      placeholder="Hingga 90 Hari"
+                      value={tempCompanyInfo.maxWarrantyText || ''}
+                      onChange={(e) => setTempCompanyInfo({ ...tempCompanyInfo, maxWarrantyText: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white text-xs focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-neutral-400">Transparansi Video</label>
+                    <input
+                      type="text"
+                      placeholder="100% Terbuka"
+                      value={tempCompanyInfo.transparencyText || ''}
+                      onChange={(e) => setTempCompanyInfo({ ...tempCompanyInfo, transparencyText: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white text-xs focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1988,6 +2084,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </form>
           </div>
         </div>
+        )}
+      </div>
       )}
 
       {/* Walk-In POS Modal (Intake Servis Pelanggan Datang) */}
@@ -2361,6 +2459,257 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         </div>
       )}
+
+      {/* In-Dashboard Ticket Detail Modal (Keeps Admin in Dashboard) */}
+      {viewingDetailTicket && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 touch-pan-y">
+          <div className="relative w-full max-w-3xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-2rem)] flex flex-col">
+            
+            {/* Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
+                  <Laptop className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-heading font-black text-base text-neutral-900 dark:text-white">
+                      Detail Tiket: {viewingDetailTicket.id}
+                    </h3>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-500 text-neutral-950">
+                      {viewingDetailTicket.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-neutral-500">
+                    Masuk: {new Date(viewingDetailTicket.createdAt).toLocaleString('id-ID')}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={() => setViewingDetailTicket(null)}
+                className="p-2 rounded-xl text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+                title="Tutup Modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Content Body */}
+            <div className="p-6 space-y-6 overflow-y-auto flex-1 text-xs">
+              
+              {/* Customer & Unit Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-2">
+                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Informasi Pelanggan</span>
+                  <p className="font-bold text-sm text-neutral-900 dark:text-white">{viewingDetailTicket.customerName}</p>
+                  <p className="text-neutral-600 dark:text-neutral-400 flex items-center gap-1.5">
+                    <span>WhatsApp: {viewingDetailTicket.customerPhone}</span>
+                    <a
+                      href={`https://wa.me/${viewingDetailTicket.customerPhone.replace(/\D/g, '')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-amber-600 dark:text-amber-400 hover:underline font-semibold"
+                    >
+                      (Buka Chat)
+                    </a>
+                  </p>
+                  {viewingDetailTicket.customerAddress && (
+                    <p className="text-neutral-500">Alamat: {viewingDetailTicket.customerAddress}</p>
+                  )}
+                  <p className="text-neutral-500">
+                    Metode: <strong className="text-neutral-800 dark:text-neutral-200">{viewingDetailTicket.deliveryType === 'pickup' ? 'Jemput Antar Kurir LUTECH' : 'Datang Sendiri ke Lab (Drop-Off)'}</strong>
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-2">
+                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Perangkat & Spesifikasi</span>
+                  <p className="font-bold text-sm text-neutral-900 dark:text-white">
+                    {viewingDetailTicket.deviceBrand} {viewingDetailTicket.deviceModel}
+                  </p>
+                  <p className="text-neutral-600 dark:text-neutral-400">
+                    Tipe: <span className="capitalize">{viewingDetailTicket.deviceType || 'Laptop'}</span>
+                    {viewingDetailTicket.serialNumber && ` • SN: ${viewingDetailTicket.serialNumber}`}
+                  </p>
+                  <p className="text-neutral-600 dark:text-neutral-400">
+                    Teknisi Bertugas: <strong className="text-amber-600 dark:text-amber-400">{viewingDetailTicket.assignedTechnician || 'Belum Ditugaskan'}</strong>
+                  </p>
+                  <p className="text-neutral-500">
+                    Garansi Unit: <span className="text-neutral-800 dark:text-neutral-200 font-semibold">{viewingDetailTicket.warrantyPeriod || '30 - 90 Hari Resmi LUTECH'}</span>
+                  </p>
+                </div>
+              </div>
+
+              {/* Symptoms & Diagnosis */}
+              <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-2">
+                <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Keluhan & Hasil Diagnosa</span>
+                <div>
+                  <span className="font-semibold text-neutral-700 dark:text-neutral-300">Gejala / Kerusakan Dilaporkan:</span>
+                  <p className="text-neutral-800 dark:text-neutral-200 mt-0.5">{viewingDetailTicket.issueDescription}</p>
+                </div>
+                {viewingDetailTicket.diagnosis && (
+                  <div className="pt-2 border-t border-neutral-200 dark:border-neutral-800">
+                    <span className="font-semibold text-amber-600 dark:text-amber-400">Hasil Analisa Teknis & Osiloskop:</span>
+                    <p className="text-neutral-800 dark:text-neutral-200 mt-0.5">{viewingDetailTicket.diagnosis}</p>
+                  </div>
+                )}
+                {viewingDetailTicket.technicianNotes && (
+                  <div className="pt-2 border-t border-neutral-200 dark:border-neutral-800">
+                    <span className="font-semibold text-neutral-500">Catatan Pengerjaan Teknisi:</span>
+                    <p className="text-neutral-700 dark:text-neutral-300 mt-0.5">{viewingDetailTicket.technicianNotes}</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Photos Documentation */}
+              {(viewingDetailTicket.beforeImageUrl || viewingDetailTicket.progressImageUrl || viewingDetailTicket.afterImageUrl) && (
+                <div className="space-y-2">
+                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Dokumentasi Foto Perbaikan</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {viewingDetailTicket.beforeImageUrl && (
+                      <div className="space-y-1">
+                        <span className="text-[10px] text-neutral-500 font-medium">1. Kondisi Awal Masuk</span>
+                        <img
+                          src={viewingDetailTicket.beforeImageUrl}
+                          alt="Sebelum servis"
+                          className="w-full h-32 object-cover rounded-xl border border-neutral-200 dark:border-neutral-800"
+                        />
+                      </div>
+                    )}
+                    {viewingDetailTicket.progressImageUrl && (
+                      <div className="space-y-1">
+                        <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">2. Proses Diagnosa / Osiloskop</span>
+                        <img
+                          src={viewingDetailTicket.progressImageUrl}
+                          alt="Proses servis"
+                          className="w-full h-32 object-cover rounded-xl border border-neutral-200 dark:border-neutral-800"
+                        />
+                      </div>
+                    )}
+                    {viewingDetailTicket.afterImageUrl && (
+                      <div className="space-y-1">
+                        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">3. Hasil Akhir / Running Test</span>
+                        <img
+                          src={viewingDetailTicket.afterImageUrl}
+                          alt="Hasil servis"
+                          className="w-full h-32 object-cover rounded-xl border border-neutral-200 dark:border-neutral-800"
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Pricing & Bill breakdown */}
+              <div className="p-4 rounded-2xl bg-amber-500/5 dark:bg-amber-500/10 border border-amber-500/20 space-y-2">
+                <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">Rincian Biaya & Pembayaran</span>
+                <div className="space-y-1 text-xs">
+                  <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
+                    <span>Estimasi Biaya Awal:</span>
+                    <span className="font-mono">Rp {(viewingDetailTicket.estimatedCost || 0).toLocaleString('id-ID')}</span>
+                  </div>
+                  <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
+                    <span>Biaya Sparepart / Komponen:</span>
+                    <span className="font-mono">Rp {(viewingDetailTicket.sparepartCost || 0).toLocaleString('id-ID')}</span>
+                  </div>
+                  <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
+                    <span>Biaya Jasa Servis:</span>
+                    <span className="font-mono">Rp {(viewingDetailTicket.serviceFee || 0).toLocaleString('id-ID')}</span>
+                  </div>
+                  <div className="pt-2 border-t border-amber-500/20 flex justify-between font-bold text-sm text-neutral-900 dark:text-white">
+                    <span>Total Tagihan:</span>
+                    <span className="font-mono text-amber-600 dark:text-amber-400">
+                      Rp {(viewingDetailTicket.totalFee || viewingDetailTicket.estimatedCost || 0).toLocaleString('id-ID')}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center pt-1 text-[11px]">
+                    <span className="text-neutral-500">Status Pembayaran:</span>
+                    <span className={`font-bold px-2 py-0.5 rounded-md ${
+                      viewingDetailTicket.paymentStatus === 'paid'
+                        ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
+                        : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-500/30'
+                    }`}>
+                      {viewingDetailTicket.paymentStatus === 'paid' ? 'LUNAS (QRIS / Cash / Transfer)' : 'BELUM BAYAR'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Progress Timeline Logs */}
+              {viewingDetailTicket.progressLogs && viewingDetailTicket.progressLogs.length > 0 && (
+                <div className="space-y-2">
+                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Log Riwayat Pengerjaan</span>
+                  <div className="space-y-2">
+                    {viewingDetailTicket.progressLogs.map((log) => (
+                      <div key={log.id} className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 flex items-start justify-between gap-3">
+                        <div className="space-y-0.5">
+                          <p className="font-bold text-neutral-900 dark:text-white">{log.title}</p>
+                          <p className="text-neutral-600 dark:text-neutral-400 text-[11px]">{log.description}</p>
+                          {log.technician && (
+                            <p className="text-amber-600 dark:text-amber-400 text-[10px]">Oleh: {log.technician}</p>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-neutral-500 shrink-0">
+                          {new Date(log.timestamp).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+            </div>
+
+            {/* Footer Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950 shrink-0">
+              <button
+                type="button"
+                onClick={() => setViewingDetailTicket(null)}
+                className="px-4 py-2.5 rounded-xl bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 font-semibold text-xs transition-colors cursor-pointer"
+              >
+                ← Tutup & Kembali
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => sendWhatsAppUpdate(viewingDetailTicket)}
+                  className="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>Kirim WhatsApp</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ticketToEdit = viewingDetailTicket;
+                    setViewingDetailTicket(null);
+                    handleOpenEdit(ticketToEdit);
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>Edit Status & Biaya</span>
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* Printable Report Modal */}
+      <FinancialPrintReportModal
+        isOpen={isPrintModalOpen}
+        onClose={() => setIsPrintModalOpen(false)}
+        tickets={tickets}
+        companyInfo={safeCompany}
+        currentStaffUser={currentStaffUser}
+      />
+
+        </div>
+      </main>
 
     </div>
   );

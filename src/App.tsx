@@ -101,29 +101,33 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const isDedicatedAdmin = currentView === 'admin' && isAdminAuthenticated;
+
   return (
-    <div className="min-h-screen bg-neutral-50 dark:bg-black text-neutral-900 dark:text-neutral-200 flex flex-col selection:bg-amber-500 selection:text-black font-sans">
+    <div className={`${isDedicatedAdmin ? 'h-screen overflow-hidden' : 'min-h-screen'} bg-neutral-50 dark:bg-black text-neutral-900 dark:text-neutral-200 flex flex-col selection:bg-amber-500 selection:text-black font-sans`}>
       
-      {/* Top Navbar */}
-      <Navbar
-        currentView={currentView}
-        onNavigate={(view) => {
-          setCurrentView(view as any);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        isAdminAuthenticated={isAdminAuthenticated}
-        currentStaffUser={currentStaffUser}
-        onAdminLoginClick={() => {
-          setCurrentView('admin');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onAdminLogout={handleAdminLogout}
-        onOpenAiConsultant={() => setIsAiModalOpen(true)}
-        onOpenBooking={() => handleNavigateToBooking()}
-      />
+      {/* Top Navbar - Only rendered on public website views */}
+      {!isDedicatedAdmin && (
+        <Navbar
+          currentView={currentView}
+          onNavigate={(view) => {
+            setCurrentView(view as any);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          isAdminAuthenticated={isAdminAuthenticated}
+          currentStaffUser={currentStaffUser}
+          onAdminLoginClick={() => {
+            setCurrentView('admin');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onAdminLogout={handleAdminLogout}
+          onOpenAiConsultant={() => setIsAiModalOpen(true)}
+          onOpenBooking={() => handleNavigateToBooking()}
+        />
+      )}
 
       {/* Main Content View Switcher */}
-      <main className="flex-1">
+      <main className={`flex-1 ${isDedicatedAdmin ? 'h-full overflow-hidden' : ''}`}>
         
         {/* VIEW: HOME / LANDING PAGE */}
         {currentView === 'home' && (
@@ -457,6 +461,10 @@ export function App() {
               onLogout={handleAdminLogout}
               onRefreshData={refreshAllData}
               onViewTicketDetail={(ticketId) => handleNavigateToTrack(ticketId)}
+              onExitToWebsite={() => {
+                setCurrentView('home');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
             />
           )
         )}
@@ -495,14 +503,16 @@ export function App() {
         onClose={() => setActiveInvoiceTicket(null)}
       />
 
-      {/* Footer */}
-      <Footer
-        companyInfo={companyInfo}
-        onNavigate={(view) => {
-          setCurrentView(view as any);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-      />
+      {/* Footer - Only rendered on public website views */}
+      {!isDedicatedAdmin && (
+        <Footer
+          companyInfo={companyInfo}
+          onNavigate={(view) => {
+            setCurrentView(view as any);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        />
+      )}
 
     </div>
   );

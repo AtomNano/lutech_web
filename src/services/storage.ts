@@ -1,5 +1,6 @@
 import { 
   CompanyInfo, 
+  FaqItem,
   PortfolioItem, 
   RepairItem, 
   ServicePackage, 
@@ -11,6 +12,7 @@ import {
 } from '../types';
 import { 
   initialCompanyInfo, 
+  initialFaqs,
   initialPortfolioItems, 
   initialServicePackages, 
   initialServiceTickets, 
@@ -23,10 +25,11 @@ const STORAGE_KEYS = {
   TICKETS: 'lutek_tickets_v3',
   PORTFOLIO: 'lutek_portfolio_v3',
   SERVICES: 'lutek_services_v2',
+  FAQS: 'lutek_faqs_v2',
   COMPANY: 'lutek_company_v2',
   TECHNICIANS: 'lutek_technicians_v2',
   VISITS: 'lutek_visits_v2',
-  STAFF_USERS: 'lutek_staff_users_v1',
+  STAFF_USERS: 'lutek_staff_users_v2',
   AUTH_SESSION: 'lutek_auth_session_v1',
   LOGIN_ATTEMPTS: 'lutek_login_attempts_v1',
 };
@@ -66,6 +69,9 @@ export const StorageService = {
       address: info?.address || initialCompanyInfo.address,
       city: info?.city || initialCompanyInfo.city,
       bankAccount: info?.bankAccount || initialCompanyInfo.bankAccount,
+      handledUnitsText: info?.handledUnitsText || initialCompanyInfo.handledUnitsText || '1.500+',
+      maxWarrantyText: info?.maxWarrantyText || initialCompanyInfo.maxWarrantyText || '90 Hari',
+      transparencyText: info?.transparencyText || initialCompanyInfo.transparencyText || '100% Video Transparan',
       technicianEmail: info?.technicianEmail || initialCompanyInfo.technicianEmail || 'luthfi2264a@gmail.com',
       enableEmailNotification: info?.enableEmailNotification !== undefined ? info.enableEmailNotification : true,
       enableWhatsAppRedirect: info?.enableWhatsAppRedirect !== undefined ? info.enableWhatsAppRedirect : true,
@@ -466,9 +472,88 @@ export const StorageService = {
     return initialServicePackages;
   },
 
+  // FAQ CRUD
+  getFaqs(): FaqItem[] {
+    return getFromStorage<FaqItem[]>(STORAGE_KEYS.FAQS, initialFaqs);
+  },
+
+  saveFaqs(faqs: FaqItem[]): void {
+    saveToStorage(STORAGE_KEYS.FAQS, faqs);
+  },
+
+  addFaq(faq: Omit<FaqItem, 'id'>): FaqItem {
+    const list = this.getFaqs();
+    const newFaq: FaqItem = {
+      ...faq,
+      id: `faq-${Date.now()}`,
+      order: (list.length || 0) + 1
+    };
+    const updated = [...list, newFaq];
+    saveToStorage(STORAGE_KEYS.FAQS, updated);
+    return newFaq;
+  },
+
+  updateFaq(id: string, updates: Partial<FaqItem>): FaqItem | null {
+    const list = this.getFaqs();
+    const idx = list.findIndex(f => f.id === id);
+    if (idx === -1) return null;
+    const updated = { ...list[idx], ...updates };
+    list[idx] = updated;
+    saveToStorage(STORAGE_KEYS.FAQS, list);
+    return updated;
+  },
+
+  deleteFaq(id: string): boolean {
+    const list = this.getFaqs();
+    const filtered = list.filter(f => f.id !== id);
+    if (filtered.length === list.length) return false;
+    saveToStorage(STORAGE_KEYS.FAQS, filtered);
+    return true;
+  },
+
+  resetFaqsToDefault(): FaqItem[] {
+    saveToStorage(STORAGE_KEYS.FAQS, initialFaqs);
+    return initialFaqs;
+  },
+
   // Staff & RBAC Authentication
   getStaffUsers(): StaffUser[] {
     return getFromStorage<StaffUser[]>(STORAGE_KEYS.STAFF_USERS, initialStaffUsers);
+  },
+
+  saveStaffUsers(users: StaffUser[]): void {
+    saveToStorage(STORAGE_KEYS.STAFF_USERS, users);
+  },
+
+  addStaffUser(user: Omit<StaffUser, 'id'>): StaffUser {
+    const users = this.getStaffUsers();
+    const newUser: StaffUser = {
+      ...user,
+      id: `staff-${Date.now()}`
+    };
+    const updated = [...users, newUser];
+    this.saveStaffUsers(updated);
+    return newUser;
+  },
+
+  updateStaffUser(id: string, updates: Partial<StaffUser>): StaffUser | null {
+    const users = this.getStaffUsers();
+    const idx = users.findIndex(u => u.id === id);
+    if (idx === -1) return null;
+    const updated = { ...users[idx], ...updates };
+    users[idx] = updated;
+    this.saveStaffUsers(users);
+    return updated;
+  },
+
+  deleteStaffUser(id: string): boolean {
+    const users = this.getStaffUsers();
+    // Cannot delete the main owner/admin if it's the last one
+    if (users.length <= 1) return false;
+    const filtered = users.filter(u => u.id !== id);
+    if (filtered.length === users.length) return false;
+    this.saveStaffUsers(filtered);
+    return true;
   },
 
   getStaffUserById(id: string): StaffUser | undefined {

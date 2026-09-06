@@ -9,9 +9,7 @@ import {
   EyeOff, 
   AlertTriangle, 
   Clock, 
-  CheckCircle2, 
-  Sparkles,
-  Info
+  CheckCircle2
 } from 'lucide-react';
 import { StaffUser } from '../types';
 import { StorageService } from '../services/storage';
@@ -22,8 +20,6 @@ interface AdminLoginProps {
 }
 
 export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) => {
-  const staffList = StorageService.getStaffUsers();
-  
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -69,12 +65,6 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
     } else {
       setIsCapsLockOn(false);
     }
-  };
-
-  const handleQuickSelectStaff = (staff: StaffUser) => {
-    setIdentifier(staff.username);
-    setPassword(staff.password || '');
-    setError('');
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -134,42 +124,12 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
           </p>
         </div>
 
-        {/* Quick Staff Selector (Preset helper) */}
-        <div className="mb-6 bg-neutral-50 dark:bg-black/40 border border-neutral-200 dark:border-neutral-800/80 rounded-2xl p-3">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-600 dark:text-neutral-400 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-500" />
-              Pilih Akun Cepat (Staf Workshop)
-            </span>
-            <span className="text-[10px] text-neutral-500">Klik untuk isi otomatis</span>
-          </div>
-          
-          <div className="grid grid-cols-2 gap-1.5">
-            {staffList.map((staff) => {
-              const isSelected = identifier.toLowerCase() === staff.username.toLowerCase();
-              return (
-                <button
-                  key={staff.id}
-                  type="button"
-                  onClick={() => handleQuickSelectStaff(staff)}
-                  className={`flex items-center gap-2 p-2 rounded-xl text-left border transition-all cursor-pointer ${
-                    isSelected 
-                      ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-500 text-neutral-950 dark:text-white shadow-xs font-bold' 
-                      : 'bg-white dark:bg-neutral-900/90 border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:border-neutral-300 dark:hover:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800/80'
-                  }`}
-                >
-                  <img 
-                    src={staff.avatarUrl} 
-                    alt={staff.name} 
-                    className="w-7 h-7 rounded-lg object-cover border border-neutral-300 dark:border-neutral-700 shrink-0" 
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold truncate leading-tight text-neutral-900 dark:text-white">{staff.name}</p>
-                    <p className="text-[10px] text-neutral-500 dark:text-neutral-400 truncate">{staff.roleLabel}</p>
-                  </div>
-                </button>
-              );
-            })}
+        {/* Secure Workshop Notice */}
+        <div className="mb-6 bg-neutral-50 dark:bg-black/40 border border-neutral-200 dark:border-neutral-800/80 rounded-2xl p-3.5 flex items-start gap-3">
+          <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-500 shrink-0 mt-0.5" />
+          <div className="text-[11px] text-neutral-600 dark:text-neutral-400 leading-relaxed">
+            <p className="font-bold text-neutral-900 dark:text-white">Akses Khusus Manajemen & Teknisi</p>
+            <p>Customer dapat mengecek progres unit cukup dengan <strong>Nomor Tiket & WhatsApp</strong> di menu Lacak Tiket tanpa perlu akun login.</p>
           </div>
         </div>
 

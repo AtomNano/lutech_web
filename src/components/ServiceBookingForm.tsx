@@ -31,9 +31,12 @@ interface ServiceBookingFormProps {
   initialCategory?: ServiceCategory;
   prefilledCategory?: ServiceCategory;
   prefilledData?: {
-    deviceType: DeviceType;
-    deviceBrand: string;
-    description: string;
+    deviceType?: DeviceType;
+    deviceBrand?: string;
+    description?: string;
+    serviceTitle?: string;
+    serviceCategory?: ServiceCategory;
+    symptoms?: string[];
   };
   companyInfo?: CompanyInfo;
   onOpenAiConsultant?: () => void;
@@ -90,6 +93,10 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
       if (prefilledData.deviceType) setDeviceType(prefilledData.deviceType);
       if (prefilledData.deviceBrand) setDeviceBrand(prefilledData.deviceBrand);
       if (prefilledData.description) setProblemDescription(prefilledData.description);
+      if (prefilledData.serviceCategory) setServiceCategory(prefilledData.serviceCategory);
+      if (prefilledData.symptoms && prefilledData.symptoms.length > 0) {
+        setSymptoms(prefilledData.symptoms);
+      }
     }
   }, [prefilledData]);
 
@@ -316,6 +323,19 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
           /* Input Form */
           <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5 overflow-y-auto overscroll-contain flex-1 touch-pan-y">
             
+            {/* Prefilled Service Alert Banner */}
+            {prefilledData?.serviceTitle && (
+              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs text-amber-600 dark:text-[#FFC107] font-bold">
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span>Layanan Dipilih: {prefilledData.serviceTitle}</span>
+                </div>
+                <span className="text-[11px] text-neutral-600 dark:text-neutral-400 font-medium bg-amber-500/15 px-2.5 py-1 rounded-md shrink-0">
+                  Form Terisi Otomatis
+                </span>
+              </div>
+            )}
+
             {/* Customer Information */}
             <div className="space-y-3">
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-[#FFC107] flex items-center gap-1.5">

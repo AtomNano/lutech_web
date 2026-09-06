@@ -24,37 +24,21 @@ import { ServicesSkeleton } from './Skeletons';
 interface ServicesCatalogProps {
   companyInfo?: CompanyInfo;
   onSelectService?: (_category: ServiceCategory) => void;
+  onSelectServicePackage?: (service: ServicePackage) => void;
   onOpenBooking?: () => void;
   isLoading?: boolean;
 }
 
-const FAQS = [
-  {
-    q: 'Berapa lama estimasi pengerjaan servis di LUTECH Padang?',
-    a: 'Untuk kerusakan ringan seperti cleaning & repaste thermal paste, perbaikan engsel, atau ganti LCD/keyboard bisa ditunggu (1 - 4 jam). Untuk kasus motherboard mati total atau short circuit membutuhkan 1 - 3 hari kerja untuk diagnosa osiloskop dan running test stabil.'
-  },
-  {
-    q: 'Apakah ada garansi untuk setiap servis dan penggantian sparepart?',
-    a: 'Tentu saja! LUTECH memberikan garansi resmi mulai dari 30 hari hingga 90 hari untuk servis motherboard & hardware, serta garansi part original 3 bulan hingga 2 tahun (tergantung part yang diganti).'
-  },
-  {
-    q: 'Apakah LUTECH melayani jemput antar laptop/PC di wilayah Kota Padang?',
-    a: 'Ya, kami melayani antar-jemput unit di seluruh area Kota Padang (Padang Utara, Barat, Timur, Kuranji, Pauh, Lubuk Begalung, Nanggalo, dll). Anda cukup memilih opsi jemput saat mengisi form booking.'
-  },
-  {
-    q: 'Bagaimana jika setelah dicek, laptop saya tidak bisa diperbaiki atau biaya melebihi budget?',
-    a: 'Di LUTECH, transparansi adalah prioritas. Jika setelah diagnosa Anda memutuskan untuk tidak melanjutkan servis karena kendala budget, unit akan dikembalikan secara utuh tanpa biaya servis tersembunyi.'
-  }
-];
-
 export const ServicesCatalog: React.FC<ServicesCatalogProps> = ({
   companyInfo = initialCompanyInfo,
   onSelectService = (_category: ServiceCategory) => {},
+  onSelectServicePackage,
   onOpenBooking = () => {},
   isLoading = false,
 }) => {
   const safeCompany = companyInfo || initialCompanyInfo;
   const [services] = useState<ServicePackage[]>(() => StorageService.getServices());
+  const [faqsList] = useState(() => StorageService.getFaqs());
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
   if (isLoading) {
@@ -224,10 +208,14 @@ export const ServicesCatalog: React.FC<ServicesCatalogProps> = ({
                 <button
                   id={`book-service-${service.id}`}
                   onClick={() => {
-                    onSelectService(getCategoryCode(service.id));
-                    onOpenBooking();
+                    if (onSelectServicePackage) {
+                      onSelectServicePackage(service);
+                    } else {
+                      onSelectService(getCategoryCode(service.id));
+                      onOpenBooking();
+                    }
                   }}
-                  className="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-black text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 active:scale-95 transition-all"
+                  className="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-black text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 active:scale-95 transition-all cursor-pointer"
                 >
                   <span>Pesan Servis Ini</span>
                   <ArrowRight className="w-3.5 h-3.5 text-neutral-950" />
@@ -252,32 +240,48 @@ export const ServicesCatalog: React.FC<ServicesCatalogProps> = ({
         </div>
 
         <div className="space-y-3">
-          {FAQS.map((faq, index) => {
+          {faqsList.map((faq, index) => {
             const isOpen = openFaqIndex === index;
             return (
               <div
-                key={index}
+                key={faq.id || index}
                 className="rounded-2xl bg-white dark:bg-[#141414] border border-neutral-200 dark:border-[#2B2B2B] overflow-hidden shadow-sm"
               >
                 <button
                   onClick={() => setOpenFaqIndex(isOpen ? null : index)}
-                  className="w-full px-5 py-4 text-left flex items-center justify-between text-sm font-bold text-neutral-900 dark:text-white hover:text-amber-600 dark:hover:text-[#FFC107] transition-colors"
+                  className="w-full px-5 py-4 text-left flex items-center justify-between text-sm font-bold text-neutral-900 dark:text-white hover:text-amber-600 dark:hover:text-[#FFC107] transition-colors cursor-pointer"
                 >
-                  <span>{faq.q}</span>
-                  {isOpen ? <ChevronUp className="w-4 h-4 text-amber-600 dark:text-[#FFC107] shrink-0" /> : <ChevronDown className="w-4 h-4 text-neutral-400 shrink-0" />}
+                  <span>{faq.question}</span>
+                  {isOpen ? (
+                    <ChevronUp className="w-4 h-4 text-amber-600 dark:text-[#FFC107] shrink-0 ml-2" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-neutral-400 shrink-0 ml-2" />
+                  )}
                 </button>
+
                 {isOpen && (
-                  <div className="px-5 pb-4 text-xs text-neutral-700 dark:text-neutral-300 leading-relaxed border-t border-neutral-200 dark:border-[#2B2B2B] pt-3 font-medium bg-neutral-50/50 dark:bg-transparent">
-                    {faq.a}
+                  <div className="px-5 pb-4 pt-1 text-xs text-neutral-700 dark:text-neutral-300 leading-relaxed border-t border-neutral-100 dark:border-[#1E1E1E]">
+                    <p>{faq.answer}</p>
+                    {faq.highlights && faq.highlights.length > 0 && (
+                      <ul className="mt-2.5 space-y-1 text-[11px] text-neutral-600 dark:text-neutral-400">
+                        {faq.highlights.map((h, i) => (
+                          <li key={i} className="flex items-start gap-1.5">
+                            <span className="text-amber-500 font-bold">•</span>
+                            <span>{h}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                 )}
               </div>
             );
           })}
         </div>
+      </div>
 
-        {/* Still Have Questions? */}
-        <div className="p-6 rounded-2xl bg-white dark:bg-[#141414] border border-amber-300 dark:border-[#FFC107]/40 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left shadow-md">
+      {/* Still Have Questions? */}
+      <div className="p-6 rounded-2xl bg-white dark:bg-[#141414] border border-amber-300 dark:border-[#FFC107]/40 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left shadow-md">
           <div>
             <h4 className="font-heading font-black text-neutral-900 dark:text-white text-base">Punya Kerusakan Laptop / PC Lain?</h4>
             <p className="text-xs text-neutral-600 dark:text-neutral-300 mt-0.5">Konsultasikan langsung dengan teknisi LUTECH Padang via WhatsApp (Gratis!)</p>
@@ -292,7 +296,6 @@ export const ServicesCatalog: React.FC<ServicesCatalogProps> = ({
             <span>Chat WhatsApp Teknisi ({safeCompany.phone})</span>
           </a>
         </div>
-      </div>
 
     </div>
   );

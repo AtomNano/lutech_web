@@ -195,12 +195,26 @@ export interface CompanyInfo {
     accountNumber: string;
     accountHolder: string;
   };
+  // Workshop Stats & Custom Text
+  handledUnitsText?: string;      // e.g. "1.500+"
+  maxWarrantyText?: string;       // e.g. "90 Hari"
+  transparencyText?: string;      // e.g. "100% Video Transparan"
   // Notification Config for Technicians
   technicianEmail?: string; // Default: luthfi2264a@gmail.com
   enableEmailNotification?: boolean; // Default: true
   enableWhatsAppRedirect?: boolean; // Default: true
   whatsappWebhookUrl?: string; // Optional WhatsApp Gateway API (Fonnte, Wablas, etc)
   whatsappWebhookToken?: string;
+}
+
+export interface FaqItem {
+  id: string;
+  category: 'waktu' | 'garansi' | 'pembayaran' | 'layanan' | 'keamanan' | string;
+  categoryLabel?: string;
+  question: string;
+  answer: string;
+  highlights?: string[];
+  order?: number;
 }
 
 export interface NotificationLog {

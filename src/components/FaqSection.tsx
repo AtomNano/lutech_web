@@ -13,17 +13,8 @@ import {
   CheckCircle2,
   Cpu
 } from 'lucide-react';
-import { CompanyInfo } from '../types';
-
-interface FaqItem {
-  id: string;
-  category: 'waktu' | 'garansi' | 'pembayaran' | 'layanan' | 'keamanan';
-  categoryLabel: string;
-  icon: React.ElementType;
-  question: string;
-  answer: string;
-  highlights?: string[];
-}
+import { CompanyInfo, FaqItem } from '../types';
+import { StorageService } from '../services/storage';
 
 interface FaqSectionProps {
   companyInfo?: CompanyInfo;
@@ -31,104 +22,51 @@ interface FaqSectionProps {
   onOpenBooking?: () => void;
 }
 
-const FAQ_DATA: FaqItem[] = [
-  {
-    id: 'faq-duration',
-    category: 'waktu',
-    categoryLabel: 'Estimasi Waktu',
-    icon: Clock,
-    question: 'Berapa lama estimasi waktu pengerjaan servis di LUTECH Padang?',
-    answer: 'Waktu perbaikan bervariasi tergantung tingkat keparahan kendala unit Anda. Kami mengutamakan ketelitian uji stabilitas tegangan agar unit tidak kembali bermasalah.',
-    highlights: [
-      '⚡ Servis Cepat / Bisa Ditunggu (1 - 4 Jam): Maintenance thermal paste suhu dingin, instal ulang OS & software, ganti keyboard/baterai/LCD layar laptop.',
-      '🔬 Servis Tingkat Lanjut (1 - 3 Hari Kerja): Perbaikan motherboard mati total, reballing chipset GPU, short circuit jalur daya 19V/3V/5V, dan pemulihan jalur korosi cairan.'
-    ]
-  },
-  {
-    id: 'faq-warranty',
-    category: 'garansi',
-    categoryLabel: 'Garansi Servis',
-    icon: ShieldCheck,
-    question: 'Bagaimana ketentuan dan masa garansi perbaikan di LUTECH?',
-    answer: 'Setiap perbaikan dilindungi oleh Garansi Resmi LUTECH Padang. Nota digital dan segel hologram khusus berlaku sebagai bukti klaim sah tanpa prosedur berbelit-belit.',
-    highlights: [
-      '🛡️ Servis Mesin & Motherboard: Garansi pengerjaan 30 hingga 90 hari.',
-      '📦 Sparepart Baru (SSD, RAM, LCD, Baterai, Adaptor): Garansi penggantian unit baru 3 bulan hingga 2 tahun (sesuai merek distributor resmi).',
-      '✅ Bebas Biaya Pengecekan Ulang selama masa garansi aktif jika timbul gejala serupa.'
-    ]
-  },
-  {
-    id: 'faq-payment',
-    category: 'pembayaran',
-    categoryLabel: 'Metode Pembayaran',
-    icon: CreditCard,
-    question: 'Apa saja metode pembayaran yang diterima di LUTECH Padang?',
-    answer: 'Kami menyediakan opsi pembayaran fleksibel, baik secara langsung di workshop maupun online tanpa perlu uang tunai.',
-    highlights: [
-      '📱 QRIS All Payment: Scan instan lewat BCA, Mandiri Livin, BRImo, BNI, Dana, OVO, GoPay, LinkAja, ShopeePay, dan seluruh m-Banking.',
-      '🏦 Transfer Bank Langsung: Rekening resmi LUTECH dengan verifikasi invoice instan.',
-      '💵 Tunai / Cash: Diterima langsung di kasir workshop saat pengambilan unit.',
-      '🧾 Pelunasan hanya dilakukan setelah unit selesai diperbaiki dan lulus uji fungsi.'
-    ]
-  },
-  {
-    id: 'faq-pickup',
-    category: 'layanan',
-    categoryLabel: 'Antar Jemput',
-    icon: Truck,
-    question: 'Apakah melayani penjemputan dan pengantaran unit di wilayah Kota Padang?',
-    answer: 'Ya, LUTECH menyediakan layanan Antar-Jemput (Pickup & Delivery) untuk seluruh kecamatan di Kota Padang (Padang Utara, Padang Barat, Padang Timur, Padang Selatan, Kuranji, Pauh, Lubuk Begalung, Nanggalo, Bungus, Koto Tangah). Teknisi kami menjemput unit langsung ke rumah, kantor, kampus, atau indekos Anda.',
-    highlights: [
-      '📋 Surat Tanda Terima Digital langsung diterbitkan saat penjemputan unit.',
-      '🔍 Status perjalanan dan pengerjaan dapat dipantau real-time via menu Lacak Tiket.'
-    ]
-  },
-  {
-    id: 'faq-cost-cancel',
-    category: 'layanan',
-    categoryLabel: 'Transparansi Biaya',
-    icon: Cpu,
-    question: 'Bagaimana jika setelah diagnosa saya batal servis karena biaya?',
-    answer: 'Di LUTECH Padang, transparansi adalah komitmen mutlak. Kami selalu mengonfirmasikan hasil diagnosa teknis dan estimasi total rincian biaya kepada Anda TERLEBIH DAHULU sebelum tindakan pengerjaan dimulai.',
-    highlights: [
-      '🚫 Tanpa Biaya Tersembunyi: Tidak ada biaya siluman atau penggantian komponen tanpa persetujuan Anda.',
-      '👌 Bebas Konfirmasi: Jika Anda memutuskan tidak melanjutkan servis, unit dirakit kembali secara utuh dan dapat diambil tanpa denda.'
-    ]
-  },
-  {
-    id: 'faq-privacy',
-    category: 'keamanan',
-    categoryLabel: 'Keamanan Data',
-    icon: Lock,
-    question: 'Apakah data dan privasi file di dalam laptop/PC saya aman?',
-    answer: 'Keamanan data dan privasi pelanggan adalah prioritas tertinggi kami. Seluruh proses perbaikan hardware dilakukan tanpa membuka, menyalin, atau melihat isi dokumen pribadi pelanggan.',
-    highlights: [
-      '🔒 Standar Operasional Ketat: Teknisi hanya menguji fungsionalitas hardware dan kestabilan sistem.',
-      '💾 Opsi Backup Aman: Tersedia layanan backup data menyeluruh sebelum tindakan instalasi ulang atau penggantian drive penyimpanan.'
-    ]
+const getCategoryIcon = (category: string) => {
+  switch (category?.toLowerCase()) {
+    case 'waktu': return Clock;
+    case 'garansi': return ShieldCheck;
+    case 'pembayaran': return CreditCard;
+    case 'keamanan': return Lock;
+    case 'layanan': return Cpu;
+    default: return HelpCircle;
   }
-];
+};
 
 export const FaqSection: React.FC<FaqSectionProps> = ({
   companyInfo,
   onOpenAiConsultant,
   onOpenBooking
 }) => {
+  const [faqsList] = useState<FaqItem[]>(() => StorageService.getFaqs());
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [openFaqId, setOpenFaqId] = useState<string | null>('faq-duration');
+  const [openFaqId, setOpenFaqId] = useState<string | null>(() => faqsList[0]?.id || null);
 
-  const categories = [
-    { id: 'all', label: 'Semua Pertanyaan' },
-    { id: 'waktu', label: 'Waktu Servis' },
-    { id: 'garansi', label: 'Garansi' },
-    { id: 'pembayaran', label: 'Pembayaran' },
-    { id: 'layanan', label: 'Antar Jemput & Biaya' },
-    { id: 'keamanan', label: 'Keamanan Data' }
-  ];
+  const categories = useMemo(() => {
+    const defaultCats = [
+      { id: 'all', label: 'Semua Pertanyaan' },
+      { id: 'waktu', label: 'Waktu Servis' },
+      { id: 'garansi', label: 'Garansi' },
+      { id: 'pembayaran', label: 'Pembayaran' },
+      { id: 'layanan', label: 'Layanan & SOP' },
+      { id: 'keamanan', label: 'Keamanan Data' }
+    ];
+
+    const presentCatIds = new Set<string>(faqsList.map(f => f.category));
+    // Add any custom categories added via admin
+    const extras = Array.from(presentCatIds)
+      .filter((cat: string) => !defaultCats.some(dc => dc.id === cat))
+      .map((cat: string) => ({
+        id: cat,
+        label: cat ? cat.charAt(0).toUpperCase() + cat.slice(1) : cat
+      }));
+
+    return [...defaultCats, ...extras];
+  }, [faqsList]);
 
   const filteredFaqs = useMemo(() => {
-    return FAQ_DATA.filter((item) => {
+    return faqsList.filter((item) => {
       const matchesCategory = selectedCategory === 'all' || item.category === selectedCategory;
       const matchesSearch = 
         searchQuery.trim() === '' ||
@@ -137,7 +75,7 @@ export const FaqSection: React.FC<FaqSectionProps> = ({
         (item.highlights && item.highlights.some(h => h.toLowerCase().includes(searchQuery.toLowerCase())));
       return matchesCategory && matchesSearch;
     });
-  }, [selectedCategory, searchQuery]);
+  }, [faqsList, selectedCategory, searchQuery]);
 
   const toggleFaq = (id: string) => {
     setOpenFaqId(prev => (prev === id ? null : id));
@@ -206,7 +144,7 @@ export const FaqSection: React.FC<FaqSectionProps> = ({
         {filteredFaqs.length > 0 ? (
           filteredFaqs.map((faq) => {
             const isOpen = openFaqId === faq.id;
-            const IconComponent = faq.icon;
+            const IconComponent = getCategoryIcon(faq.category);
 
             return (
               <div
@@ -232,7 +170,7 @@ export const FaqSection: React.FC<FaqSectionProps> = ({
                     </div>
                     <div>
                       <span className="text-[10px] font-bold text-amber-600 dark:text-amber-500 uppercase tracking-wider block mb-1">
-                        {faq.categoryLabel}
+                        {faq.categoryLabel || (faq.category ? faq.category.charAt(0).toUpperCase() + faq.category.slice(1) : 'Layanan')}
                       </span>
                       <h3 className="font-heading font-bold text-sm sm:text-base text-neutral-950 dark:text-white leading-snug">
                         {faq.question}
