@@ -104,7 +104,7 @@ export function App() {
   const isDedicatedAdmin = currentView === 'admin' && isAdminAuthenticated;
 
   return (
-    <div className={`${isDedicatedAdmin ? 'h-screen overflow-hidden' : 'min-h-screen'} bg-neutral-50 dark:bg-black text-neutral-900 dark:text-neutral-200 flex flex-col selection:bg-amber-500 selection:text-black font-sans`}>
+    <div className={`${isDedicatedAdmin ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'} bg-neutral-50 dark:bg-black text-neutral-900 dark:text-neutral-200 flex flex-col selection:bg-amber-500 selection:text-black font-sans`}>
       
       {/* Top Navbar - Only rendered on public website views */}
       {!isDedicatedAdmin && (

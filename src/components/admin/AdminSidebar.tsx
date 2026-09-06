@@ -68,8 +68,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         id="admin-sidebar"
         className={`
           fixed md:relative top-0 bottom-0 left-0 z-50 md:z-20
-          w-64 min-w-[16rem] h-screen max-h-screen bg-white dark:bg-neutral-900 border-r border-neutral-200 dark:border-neutral-800
-          flex flex-col justify-between transition-transform duration-300 ease-in-out shadow-xl md:shadow-none shrink-0 overflow-hidden
+          w-64 min-w-[16rem] h-full bg-white dark:bg-neutral-900 border-r border-neutral-200 dark:border-neutral-800
+          flex flex-col justify-between transition-transform duration-300 ease-in-out shadow-xl md:shadow-none shrink-0 overflow-y-auto
           ${mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
         `}
       >

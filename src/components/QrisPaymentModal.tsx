@@ -37,7 +37,8 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
 }) => {
   const safeCompany = companyInfo || initialCompanyInfo;
   const bank = safeCompany.bankAccount || initialCompanyInfo.bankAccount;
-  const [paymentTab, setPaymentTab] = useState<'qris' | 'transfer'>('qris');
+  const [paymentTab, setPaymentTab] = useState<'qris' | 'transfer' | 'online'>('qris');
+  const [proofImage, setProofImage] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [copiedBank, setCopiedBank] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -52,15 +53,53 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
   };
 
+  
+  
+  const handleSimulateProofUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setProofImage(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleXenditPayment = async () => {
+    setIsProcessing(true);
+    try {
+      const res = await fetch('/api/xendit/invoice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ticketId: ticket.id,
+          amount: unpaidAmount,
+          customerName: ticket.customerName
+        })
+      });
+      const data = await res.json();
+      if (data.success && data.invoiceUrl) {
+         window.location.href = data.invoiceUrl;
+      } else {
+         alert("Gagal memproses pembayaran otomatis: " + (data.error || "Coba lagi nanti."));
+         setIsProcessing(false);
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Terjadi kesalahan jaringan.");
+      setIsProcessing(false);
+    }
+  };
+
   const handleSimulatePayment = () => {
     setIsProcessing(true);
     setTimeout(() => {
       const updated = StorageService.updateTicket(ticket.id, {
-        paymentStatus: 'paid',
-        paidAmount: ticket.totalFee,
+        paymentStatus: 'pending_verification',
+        paymentProof: proofImage || undefined,
         paymentMethod: paymentTab === 'qris' ? 'qris' : 'bank_transfer',
-        paymentDate: new Date().toISOString().replace('T', ' ').slice(0, 16),
-        status: ticket.status === 'ready_for_pickup' ? 'ready_for_pickup' : ticket.status
+        paymentDate: new Date().toISOString().replace('T', ' ').slice(0, 16)
       });
 
       confetti({
@@ -300,31 +339,42 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
             </div>
 
             {/* Method Tabs */}
-            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800">
+            <div className="grid grid-cols-3 gap-2 p-1 rounded-xl bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800">
               <button
                 type="button"
                 onClick={() => setPaymentTab('qris')}
-                className={`py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all ${
+                className={`py-2 text-[10px] sm:text-xs font-semibold rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1.5 transition-all ${
                   paymentTab === 'qris'
                     ? 'bg-amber-500 text-neutral-950 shadow-md font-bold'
                     : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
                 }`}
               >
                 <QrCode className="w-3.5 h-3.5" />
-                <span>QRIS (Scan All Pay)</span>
+                <span>QRIS Manual</span>
               </button>
-
               <button
                 type="button"
                 onClick={() => setPaymentTab('transfer')}
-                className={`py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all ${
+                className={`py-2 text-[10px] sm:text-xs font-semibold rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1.5 transition-all ${
                   paymentTab === 'transfer'
                     ? 'bg-amber-500 text-neutral-950 shadow-md font-bold'
                     : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
                 }`}
               >
                 <Building2 className="w-3.5 h-3.5" />
-                <span>Transfer Bank Nagari / BCA</span>
+                <span>Transfer Bank</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentTab('online')}
+                className={`py-2 text-[10px] sm:text-xs font-semibold rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1.5 transition-all ${
+                  paymentTab === 'online'
+                    ? 'bg-blue-600 text-white shadow-md font-bold'
+                    : 'text-neutral-600 dark:text-neutral-400 hover:text-blue-600 dark:hover:text-blue-400'
+                }`}
+              >
+                <CreditCard className="w-3.5 h-3.5" />
+                <span>Otomatis (Xendit)</span>
               </button>
             </div>
 
@@ -425,27 +475,80 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
               </div>
             )}
 
-            {/* Simulated instant confirmation action button */}
-            <div className="pt-2 border-t border-neutral-200 dark:border-neutral-800 space-y-2">
-              <button
-                type="button"
-                onClick={handleSimulatePayment}
-                disabled={isProcessing}
-                className="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
-              >
-                {isProcessing ? (
-                  <span>Memverifikasi Pembayaran...</span>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>Saya Sudah Bayar (Konfirmasi Pelunasan)</span>
-                  </>
-                )}
-              </button>
+            
+            {/* Tab 3: Online Payment (Xendit) */}
+            {paymentTab === 'online' && (
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 text-center space-y-3 shadow-sm">
+                  <div className="w-12 h-12 bg-blue-100 dark:bg-blue-800/50 rounded-full flex items-center justify-center mx-auto mb-2">
+                    <CreditCard className="w-6 h-6 text-blue-600 dark:text-blue-400" />
+                  </div>
+                  <h4 className="font-bold text-blue-900 dark:text-blue-300 text-sm">Pembayaran Otomatis</h4>
+                  <p className="text-[11px] text-blue-700 dark:text-blue-400 max-w-xs mx-auto">
+                    Bayar menggunakan Virtual Account (BCA, Mandiri, BNI, BRI), E-Wallet, atau Kartu Kredit. Verifikasi lunas akan berjalan otomatis.
+                  </p>
+                </div>
+              </div>
+            )}
 
-              <p className="text-[10px] text-neutral-500 dark:text-neutral-400 text-center">
-                🛡️ Transaksi aman & status pembayaran tiket Anda akan otomatis terupdate lunas di sistem LUTECH Padang.
-              </p>
+            
+            {/* Optional Proof Upload */}
+            {paymentTab !== 'online' && (
+              <div className="p-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-dashed border-neutral-300 dark:border-neutral-800 space-y-2 text-xs">
+                <label className="block text-neutral-700 dark:text-neutral-300 font-medium">
+                  Upload Bukti Transfer / Screenshot (WAJIB)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleSimulateProofUpload}
+                  className="w-full text-neutral-600 dark:text-neutral-400 text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-neutral-200 file:text-neutral-800 dark:file:bg-neutral-800 dark:file:text-neutral-200 hover:file:bg-neutral-300 dark:hover:file:bg-neutral-700 cursor-pointer"
+                />
+                {proofImage && (
+                  <div className="flex items-center gap-2 text-amber-600 dark:text-amber-500 text-[11px]">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Foto bukti siap dikirimkan</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Action Buttons */}
+            <div className="pt-2 border-t border-neutral-200 dark:border-neutral-800 space-y-2">
+              {paymentTab === 'online' ? (
+                <button
+                  type="button"
+                  onClick={handleXenditPayment}
+                  disabled={isProcessing}
+                  className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-blue-500/20 active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
+                >
+                  {isProcessing ? (
+                    <span>Membuat Invoice Pembayaran...</span>
+                  ) : (
+                    <>
+                      <ArrowRight className="w-4 h-4" />
+                      <span>Bayar Sekarang (Xendit)</span>
+                    </>
+                  )}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleSimulatePayment}
+                  disabled={isProcessing || !proofImage}
+                  className="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
+                >
+                  {isProcessing ? (
+                    <span>Memverifikasi Pembayaran...</span>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Saya Sudah Bayar (Konfirmasi Manual)</span>
+                    </>
+                  )}
+                </button>
+              )}
+
             </div>
 
           </div>

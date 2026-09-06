@@ -85,8 +85,11 @@ export const StorageService = {
   },
 
   // Service Tickets
-  getTickets(): ServiceTicket[] {
-    const tickets = getFromStorage<ServiceTicket[]>(STORAGE_KEYS.TICKETS, initialServiceTickets);
+  getTickets(includeDeleted: boolean = false): ServiceTicket[] {
+    let tickets = getFromStorage<ServiceTicket[]>(STORAGE_KEYS.TICKETS, initialServiceTickets);
+    if (!includeDeleted) {
+      tickets = tickets.filter(t => !t.isDeleted);
+    }
     // Normalize properties for backwards compatibility
     return tickets.map(t => ({
       ...t,

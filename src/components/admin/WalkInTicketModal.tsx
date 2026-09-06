@@ -18,6 +18,7 @@ import {
 import { ServiceTicket, Technician, CompanyInfo, DeviceType, ServiceCategory } from '../../types';
 import { StorageService } from '../../services/storage';
 import { sendTicketNotificationEmail } from '../../services/mail';
+import { RupiahInput } from './RupiahInput';
 
 interface WalkInTicketModalProps {
   isOpen: boolean;
@@ -404,24 +405,17 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
 
                 <div className="space-y-1">
                   <label className="block text-neutral-400">Estimasi Biaya Awal (Rp)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={10000}
+                  <RupiahInput
                     value={estimatedCost}
-                    onChange={(e) => setEstimatedCost(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white font-mono focus:outline-none focus:border-amber-500 text-xs"
+                    onChange={setEstimatedCost}
                   />
                 </div>
 
                 <div className="space-y-1">
                   <label className="block text-neutral-400">Uang Muka / DP (Rp)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={10000}
+                  <RupiahInput
                     value={downPayment}
-                    onChange={(e) => setDownPayment(Number(e.target.value))}
+                    onChange={setDownPayment}
                     className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-emerald-400 font-mono focus:outline-none focus:border-amber-500 text-xs"
                   />
                 </div>

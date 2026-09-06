@@ -28,7 +28,7 @@ export type TicketStatus =
   | 'completed'        // Sudah Selesai & Diambil
   | 'cancelled';       // Dibatalkan
 
-export type PaymentStatus = 'unpaid' | 'down_payment' | 'paid' | 'refunded';
+export type PaymentStatus = 'unpaid' | 'down_payment' | 'paid' | 'refunded' | 'pending_verification';
 export type PaymentMethod = 'qris' | 'bank_transfer' | 'cash';
 export type DeliveryType = 'dropoff' | 'pickup' | 'onsite';
 
@@ -118,6 +118,8 @@ export interface ServiceTicket {
   technicianNotes?: string;
   customerFeedbackRating?: number;
   customerFeedbackComment?: string;
+  isDeleted?: boolean;
+  deletedAt?: string;
 }
 
 export interface PortfolioItem {

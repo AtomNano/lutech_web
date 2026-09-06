@@ -46,7 +46,7 @@ import {
   HelpCircle,
   ExternalLink,
   ChevronLeft
-} from 'lucide-react';
+, RefreshCcw } from 'lucide-react';
 import { 
   ServiceTicket, 
   Technician, 
@@ -60,6 +60,7 @@ import {
 } from '../types';
 import { StorageService } from '../services/storage';
 import { FirebaseService } from '../services/firebaseService';
+import { RupiahInput } from './admin/RupiahInput';
 import { initialCompanyInfo } from '../data/initialData';
 import { AdminSidebar, AdminTab } from './admin/AdminSidebar';
 import { ServicesManagementTab } from './admin/ServicesManagementTab';
@@ -517,19 +518,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [companyInfo]);
 
   // Financial Calculations
-  const totalRevenue = tickets
+  const activeTickets = tickets.filter(t => !t.isDeleted);
+  const totalRevenue = activeTickets
     .filter(t => t.paymentStatus === 'paid')
     .reduce((sum, t) => sum + (t.totalFee || 0), 0);
 
-  const totalSparepartCost = tickets
+  const totalSparepartCost = activeTickets
     .filter(t => t.paymentStatus === 'paid')
     .reduce((sum, t) => sum + (t.sparepartCost || 0), 0);
 
   const netProfit = totalRevenue - totalSparepartCost;
 
-  const activeServices = tickets.filter(t => t.status !== 'completed' && t.status !== 'cancelled').length;
-  const completedServices = tickets.filter(t => t.status === 'completed').length;
-  const readyPickup = tickets.filter(t => t.status === 'ready_for_pickup').length;
+  const activeServices = activeTickets.filter(t => t.status !== 'completed' && t.status !== 'cancelled').length;
+  const completedServices = activeTickets.filter(t => t.status === 'completed').length;
+  const readyPickup = activeTickets.filter(t => t.status === 'ready_for_pickup').length;
 
   // Filtered Tickets
   const filteredTickets = tickets.filter(t => {
@@ -545,6 +547,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     return matchSearch && matchStatus && matchTech;
   });
+
+
+  const handleEmptyTrash = () => {
+    if (window.confirm('PERINGATAN: Yakin ingin menghapus SEMUA tiket di sampah secara permanen? Data tidak dapat dikembalikan!')) {
+      const trashTickets = tickets.filter(t => t.isDeleted);
+      import('../services/storage').then(mod => {
+        trashTickets.forEach(t => mod.StorageService.deleteTicket(t.id));
+      });
+    }
+  };
+
+  const handleSoftDeleteTicket = (ticket: ServiceTicket) => {
+    if (window.confirm('Yakin ingin memindahkan tiket ini ke sampah? (Tiket dapat dipulihkan nanti)')) {
+      import('../services/storage').then(mod => {
+        mod.StorageService.updateTicket(ticket.id, { isDeleted: true, deletedAt: new Date().toISOString() });
+      });
+    }
+  };
+
+  const handleRestoreTicket = (ticket: ServiceTicket) => {
+    import('../services/storage').then(mod => {
+      mod.StorageService.updateTicket(ticket.id, { isDeleted: false, deletedAt: undefined });
+    });
+  };
+
+  const handleHardDeleteTicket = (ticket: ServiceTicket) => {
+    if (window.confirm('PERINGATAN: Yakin ingin menghapus tiket ini PERMANEN? Data tidak dapat dikembalikan!')) {
+      import('../services/storage').then(mod => {
+        mod.StorageService.deleteTicket(ticket.id);
+      });
+    }
+  };
 
   const handleOpenEdit = (ticket: ServiceTicket) => {
     setEditingTicket(ticket);
@@ -584,7 +618,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     const replacedList = editReplacedComponents.split(',').map(s => s.trim()).filter(Boolean);
 
-    StorageService.updateTicket(editingTicket.id, {
+    const savedTicket = StorageService.updateTicket(editingTicket.id, {
       status: editStatus,
       assignedTechnician: editTechnician,
       diagnosis: editDiagnosis,
@@ -601,6 +635,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       progressLog: updatedLogs,
       completedDate: editStatus === 'completed' ? new Date().toISOString().replace('T', ' ').slice(0, 10) : (editingTicket.completedDate || '')
     });
+
+    if (savedTicket && editingTicket.status !== editStatus) {
+      // Trigger notification if status changed
+      fetch('/api/notify-ticket-update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ticketId: editingTicket.id,
+          customerName: editingTicket.customerName,
+          customerPhone: editingTicket.customerPhone,
+          deviceBrand: editingTicket.deviceBrand,
+          oldStatus: editingTicket.status,
+          newStatus: editStatus,
+          progressNote: newProgressNote,
+          webhookUrl: safeCompany.whatsappWebhookUrl,
+          webhookToken: safeCompany.whatsappWebhookToken
+        })
+      }).catch(err => console.error("Failed to trigger update webhook:", err));
+    }
 
     setEditingTicket(null);
     onRefreshData();
@@ -675,7 +728,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   return (
-    <div className="h-screen max-h-screen w-full bg-neutral-100 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 flex flex-col md:flex-row overflow-hidden">
+    <div className="h-[100dvh] w-full bg-neutral-100 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 flex flex-col md:flex-row overflow-hidden">
 
       {/* Mobile Top Navigation Header */}
       <div className="md:hidden flex items-center justify-between px-4 py-3 bg-white dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 sticky top-0 z-40">
@@ -714,7 +767,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col min-w-0 h-screen max-h-screen bg-neutral-50 dark:bg-black overflow-y-auto">
+      <main className="flex-1 flex flex-col min-w-0 h-[100dvh] bg-neutral-50 dark:bg-black overflow-y-auto">
         
         {/* Top Header Bar inside Dashboard */}
         <header className="sticky top-0 z-20 hidden md:flex items-center justify-between px-6 py-4 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-neutral-200 dark:border-neutral-800">
@@ -1012,10 +1065,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {[
-                      { label: 'Laptop', count: tickets.filter(t => t.category === 'laptop').length, color: 'text-amber-600 dark:text-amber-500' },
-                      { label: 'PC Desktop', count: tickets.filter(t => t.category === 'pc_desktop').length, color: 'text-amber-600 dark:text-amber-500' },
-                      { label: 'Rakit PC Gaming', count: tickets.filter(t => t.category === 'pc_assembly').length, color: 'text-neutral-800 dark:text-neutral-200' },
-                      { label: 'Konsultasi IT', count: tickets.filter(t => t.category === 'consultation').length, color: 'text-amber-500' },
+                      { label: 'Laptop', count: activeTickets.filter(t => t.category === 'laptop').length, color: 'text-amber-600 dark:text-amber-500' },
+                      { label: 'PC Desktop', count: activeTickets.filter(t => t.category === 'pc_desktop').length, color: 'text-amber-600 dark:text-amber-500' },
+                      { label: 'Rakit PC Gaming', count: activeTickets.filter(t => t.category === 'pc_assembly').length, color: 'text-neutral-800 dark:text-neutral-200' },
+                      { label: 'Konsultasi IT', count: activeTickets.filter(t => t.category === 'consultation').length, color: 'text-amber-500' },
                     ].map((item, idx) => (
                       <div key={idx} className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-center space-y-1">
                         <span className="text-[11px] text-neutral-500 dark:text-neutral-400">{item.label}</span>
@@ -1033,11 +1086,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                       <div className="p-2.5 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 flex justify-between">
                         <span className="text-amber-600 dark:text-amber-400 font-medium">Pending:</span>
-                        <span className="font-mono font-bold text-neutral-900 dark:text-white">{tickets.filter(t => t.status === 'pending').length}</span>
+                        <span className="font-mono font-bold text-neutral-900 dark:text-white">{activeTickets.filter(t => t.status === 'pending').length}</span>
                       </div>
                       <div className="p-2.5 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 flex justify-between">
                         <span className="text-amber-500 font-medium">Pengerjaan:</span>
-                        <span className="font-mono font-bold text-neutral-900 dark:text-white">{tickets.filter(t => t.status === 'repairing').length}</span>
+                        <span className="font-mono font-bold text-neutral-900 dark:text-white">{activeTickets.filter(t => t.status === 'repairing').length}</span>
                       </div>
                       <div className="p-2.5 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 flex justify-between">
                         <span className="text-emerald-600 dark:text-emerald-400 font-medium">Siap Ambil:</span>
@@ -1307,6 +1360,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <Eye className="w-3.5 h-3.5" />
                               </button>
 
+                              {/* Soft Delete / Restore / Hard Delete */}
+                              {ticket.isDeleted ? (
+                                <>
+                                  <button
+                                    onClick={() => handleRestoreTicket(ticket)}
+                                    title="Pulihkan Tiket"
+                                    className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border border-emerald-500/30 transition-colors"
+                                  >
+                                    <RefreshCcw className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    onClick={() => handleHardDeleteTicket(ticket)}
+                                    title="Hapus Permanen"
+                                    className="p-1.5 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500/20 border border-red-500/30 transition-colors"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  onClick={() => handleSoftDeleteTicket(ticket)}
+                                  title="Pindah ke Sampah"
+                                  className="p-1.5 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/30 transition-colors cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </div>
                           </td>
 
@@ -2320,28 +2400,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {/* Financial Costs */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-neutral-950 border border-neutral-800">
                 <div className="space-y-1">
-                  <label className="block text-neutral-400 font-medium">Biaya Sparepart (Rp)</label>
-                  <input
-                    type="number"
+                  <label className="block text-neutral-400 font-medium">Biaya Sparepart</label>
+                  <RupiahInput
                     value={editSparepartCost}
-                    onChange={(e) => setEditSparepartCost(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white font-mono text-xs"
+                    onChange={setEditSparepartCost}
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-neutral-400 font-medium">Biaya Jasa Servis (Rp)</label>
-                  <input
-                    type="number"
+                  <label className="block text-neutral-400 font-medium">Biaya Jasa Servis</label>
+                  <RupiahInput
                     value={editServiceFee}
-                    onChange={(e) => setEditServiceFee(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white font-mono text-xs"
+                    onChange={setEditServiceFee}
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-neutral-400 font-medium">Total Tagihan (Rp)</label>
-                  <div className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-amber-500 font-mono font-bold text-xs flex items-center">
+                  <label className="block text-neutral-400 font-medium">Total Tagihan</label>
+                  <div className="w-full pl-9 pr-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-amber-500 font-mono font-bold text-xs flex items-center relative">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <span className="text-neutral-500 font-semibold text-xs sm:text-sm">Rp</span>
+                    </div>
                     {(Number(editSparepartCost) + Number(editServiceFee)).toLocaleString('id-ID')}
                   </div>
                 </div>
@@ -2627,11 +2706,60 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <span className={`font-bold px-2 py-0.5 rounded-md ${
                       viewingDetailTicket.paymentStatus === 'paid'
                         ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
+                        : viewingDetailTicket.paymentStatus === 'pending_verification'
+                        ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-500/30'
                         : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-500/30'
                     }`}>
-                      {viewingDetailTicket.paymentStatus === 'paid' ? 'LUNAS (QRIS / Cash / Transfer)' : 'BELUM BAYAR'}
+                      {viewingDetailTicket.paymentStatus === 'paid' ? 'LUNAS' : viewingDetailTicket.paymentStatus === 'pending_verification' ? 'MENUNGGU VERIFIKASI' : 'BELUM BAYAR'}
                     </span>
                   </div>
+                  {viewingDetailTicket.paymentProof && (
+                    <div className="pt-2 border-t border-amber-500/20">
+                      <span className="text-neutral-500 block mb-1">Bukti Pembayaran:</span>
+                      <a href={viewingDetailTicket.paymentProof} target="_blank" rel="noreferrer" className="block relative aspect-video rounded-lg overflow-hidden border border-neutral-800 group cursor-pointer hover:border-amber-500 transition-colors">
+                        <img src={viewingDetailTicket.paymentProof} alt="Bukti Pembayaran" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                          <span className="text-white text-xs font-semibold px-3 py-1.5 rounded-lg bg-black/60 backdrop-blur-sm">Lihat Full Size</span>
+                        </div>
+                      </a>
+                      
+                      {viewingDetailTicket.paymentStatus === 'pending_verification' && (
+                        <div className="flex items-center gap-2 mt-3">
+                          <button
+                            onClick={() => {
+                              const updated = StorageService.updateTicket(viewingDetailTicket.id, {
+                                paymentStatus: 'paid',
+                                paidAmount: viewingDetailTicket.totalFee
+                              });
+                              if (updated) {
+                                setViewingDetailTicket(updated);
+                                onRefreshData();
+                              }
+                            }}
+                            className="flex-1 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-bold text-[11px] transition-colors"
+                          >
+                            Setujui (Lunas)
+                          </button>
+                          <button
+                            onClick={() => {
+                              const updated = StorageService.updateTicket(viewingDetailTicket.id, {
+                                paymentStatus: 'unpaid',
+                                paymentProof: undefined
+                              });
+                              if (updated) {
+                                setViewingDetailTicket(updated);
+                                onRefreshData();
+                              }
+                            }}
+                            className="flex-1 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-500 font-bold text-[11px] transition-colors"
+                          >
+                            Tolak Bukti
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                 </div>
               </div>
 
