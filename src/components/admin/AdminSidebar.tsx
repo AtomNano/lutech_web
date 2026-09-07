@@ -1,5 +1,6 @@
 import React from 'react';
-import { 
+import {
+  CreditCard, 
   LayoutDashboard, 
   Laptop, 
   Wrench, 
@@ -15,7 +16,7 @@ import { StaffUser } from '../../types';
 import { LutechLogo } from '../LutechLogo';
 import { ThemeToggle } from '../ThemeToggle';
 
-export type AdminTab = 'dashboard' | 'tickets' | 'services' | 'portfolios' | 'faq' | 'settings';
+export type AdminTab = 'dashboard' | 'tickets' | 'payments' | 'services' | 'portfolios' | 'faq' | 'settings';
 
 interface AdminSidebarProps {
   activeTab: AdminTab;

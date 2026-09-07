@@ -63,6 +63,7 @@ import { FirebaseService } from '../services/firebaseService';
 import { RupiahInput } from './admin/RupiahInput';
 import { initialCompanyInfo } from '../data/initialData';
 import { AdminSidebar, AdminTab } from './admin/AdminSidebar';
+import { PaymentHistoryTab } from './admin/PaymentHistoryTab';
 import { ServicesManagementTab } from './admin/ServicesManagementTab';
 import { FaqManagementTab } from './admin/FaqManagementTab';
 import { StaffManagementTab } from './admin/StaffManagementTab';
@@ -804,6 +805,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <h1 className="font-heading font-black text-lg text-neutral-950 dark:text-white">
                   {activeTab === 'dashboard' && 'Dashboard Workshop & Analitik'}
                   {activeTab === 'tickets' && 'Daftar Tiket & Servis Perangkat'}
+                  {activeTab === 'payments' && 'Riwayat Transaksi & Pendapatan'}
                   {activeTab === 'services' && 'Kelola Katalog Layanan & Biaya (CRUD)'}
                   {activeTab === 'faq' && 'Kelola Pertanyaan & Jawaban (FAQ)'}
                   {activeTab === 'portfolios' && 'Konten Reels & Portofolio Instagram'}
@@ -2610,9 +2612,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     Tipe: <span className="capitalize">{viewingDetailTicket.deviceType || 'Laptop'}</span>
                     {viewingDetailTicket.serialNumber && ` • SN: ${viewingDetailTicket.serialNumber}`}
                   </p>
-                  <p className="text-neutral-600 dark:text-neutral-400">
-                    Teknisi Bertugas: <strong className="text-amber-600 dark:text-amber-400">{viewingDetailTicket.assignedTechnician || 'Belum Ditugaskan'}</strong>
-                  </p>
+                  <div className="flex items-center gap-2 mt-1 mb-1">
+                    <span className="text-neutral-600 dark:text-neutral-400">Teknisi Bertugas:</span>
+                    <select
+                      value={viewingDetailTicket.assignedTechnician || ''}
+                      onChange={(e) => {
+                        const newTech = e.target.value;
+                        const updated = StorageService.updateTicket(viewingDetailTicket.id, { 
+                          assignedTechnician: newTech,
+                          technicianName: newTech || 'Tim Teknisi LUTECH'
+                        });
+                        if (updated) {
+                          setViewingDetailTicket(updated);
+                          onRefreshData();
+                        }
+                      }}
+                      className="px-2 py-1 bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 rounded-md text-[11px] text-amber-600 dark:text-amber-400 font-bold focus:outline-none focus:border-amber-500 cursor-pointer"
+                    >
+                      <option value="">-- Pilih Teknisi --</option>
+                      {StorageService.getStaffUsers().map(u => (
+                        <option key={u.id} value={u.name}>{u.name} ({u.roleLabel})</option>
+                      ))}
+                    </select>
+                  </div>
                   <p className="text-neutral-500">
                     Garansi Unit: <span className="text-neutral-800 dark:text-neutral-200 font-semibold">{viewingDetailTicket.warrantyPeriod || '30 - 90 Hari Resmi LUTECH'}</span>
                   </p>

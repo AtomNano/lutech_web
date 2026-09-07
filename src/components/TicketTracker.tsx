@@ -396,7 +396,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                   <div className="p-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs text-neutral-700 dark:text-neutral-300 flex items-start gap-2.5">
                     <Wrench className="w-4 h-4 text-amber-600 dark:text-amber-500 shrink-0 mt-0.5" />
                     <div>
-                      <strong className="text-amber-700 dark:text-amber-500">Catatan Teknisi ({ticket.technicianName}):</strong>
+                      <strong className="text-amber-700 dark:text-amber-500">Catatan Teknisi ({(ticket.assignedTechnician || ticket.technicianName || 'Tim Teknisi LUTECH')}):</strong>
                       <p className="mt-0.5 text-neutral-700 dark:text-neutral-300">{ticket.statusNotes}</p>
                     </div>
                   </div>
@@ -444,7 +444,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                     {ticket.solutionProvided || ticket.diagnosedProblem || 'Sedang dalam tahap analisa jalur komponen dan pengukuran multimeter.'}
                   </p>
                   <div className="text-[11px] text-neutral-600 dark:text-neutral-400 pt-1">
-                    <span>Teknisi Penangung Jawab: <strong className="text-neutral-900 dark:text-neutral-200">{ticket.technicianName}</strong></span>
+                    <span>Teknisi Penangung Jawab: <strong className="text-neutral-900 dark:text-neutral-200">{(ticket.assignedTechnician || ticket.technicianName || 'Tim Teknisi LUTECH')}</strong></span>
                   </div>
                 </div>
 
@@ -508,7 +508,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                 <div className="p-8 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-dashed border-neutral-300 dark:border-neutral-800 text-center space-y-2">
                   <Video className="w-8 h-8 text-neutral-400 dark:text-neutral-600 mx-auto" />
                   <p className="text-xs text-neutral-600 dark:text-neutral-400">
-                    Dokumentasi video/foto sedang diupload oleh teknisi {ticket.technicianName}.
+                    Dokumentasi video/foto sedang diupload oleh teknisi {(ticket.assignedTechnician || ticket.technicianName || 'Tim Teknisi LUTECH')}.
                   </p>
                 </div>
               )}
