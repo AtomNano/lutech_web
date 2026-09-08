@@ -59,7 +59,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   };
 
   const latestPortfolio = portfolios.length > 0 ? portfolios[0] : null;
-  const activeTicket = tickets.find(t => t.status === 'in_progress' || t.status === 'diagnosing' || t.status === 'waiting_part') || (tickets.length > 0 ? tickets[0] : null);
+  const activeTicket = tickets.find(t => t.status === 'in_progress' || t.status === 'diagnosing' || t.status === 'pending') || (tickets.length > 0 ? tickets[0] : null);
 
   const getStatusLabel = (status: string) => {
     switch (status) {
@@ -263,7 +263,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     <div className="w-full h-1.5 bg-neutral-200 dark:bg-[#2B2B2B] rounded-full overflow-hidden">
                       <div 
                         className="h-full bg-gradient-to-r from-amber-500 to-[#FFC107] rounded-full" 
-                        style={{ width: activeTicket.status === 'completed' ? '100%' : activeTicket.status === 'ready' ? '90%' : activeTicket.status === 'in_progress' ? '65%' : '35%' }}
+                        style={{ width: activeTicket.status === 'completed' ? '100%' : activeTicket.status === 'ready_for_pickup' ? '90%' : activeTicket.status === 'in_progress' ? '65%' : '35%' }}
                       />
                     </div>
                   </div>

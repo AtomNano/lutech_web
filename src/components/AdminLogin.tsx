@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { StaffUser } from '../types';
 import { StorageService } from '../services/storage';
+import { FirebaseService } from '../services/firebaseService';
 
 interface AdminLoginProps {
   onSuccess: (user: StaffUser) => void;
@@ -67,7 +68,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isLocked) return;
 
@@ -81,9 +82,12 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
       return;
     }
 
-    const authResult = StorageService.authenticateStaff(identifier, password);
-
+    const localStaffList = StorageService.getStaffUsers();
+    const authResult = await FirebaseService.authenticateStaff(identifier, password, localStaffList);
+    
+    setIsLoading(false);
     if (authResult.success && authResult.user) {
+      StorageService.loginStaff(authResult.user);
       setError('');
       onSuccess(authResult.user);
     } else {

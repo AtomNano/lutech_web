@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { CompanyInfo, PortfolioItem, ServicePackage, ServiceTicket, StaffUser, Technician } from '../types';
+import { CompanyInfo, PortfolioItem, ServicePackage, ServiceTicket, StaffUser, Technician, FaqItem } from '../types';
 import { FirebaseService } from '../services/firebaseService';
 import { StorageService } from '../services/storage';
 import { initialCompanyInfo } from '../data/initialData';
@@ -11,6 +11,8 @@ export function useAppData() {
   const [portfolios, setPortfolios] = useState<PortfolioItem[]>(() => StorageService.getPortfolios());
   const [services, setServices] = useState<ServicePackage[]>(() => StorageService.getServices());
   const [technicians, setTechnicians] = useState<Technician[]>(() => StorageService.getTechnicians());
+  const [faqs, setFaqs] = useState<FaqItem[]>(() => StorageService.getFaqs());
+  const [staff, setStaff] = useState<StaffUser[]>(() => StorageService.getStaffUsers());
 
   const refreshAllData = useCallback(async () => {
     // 1. Refresh from local storage
@@ -59,6 +61,34 @@ export function useAppData() {
             });
           }
         }));
+        
+        unsubs.push(FirebaseService.subscribeToServices((srvs) => {
+          if (srvs && srvs.length > 0) {
+            setServices(srvs);
+            StorageService.saveServices(srvs);
+          }
+        }));
+        
+        unsubs.push(FirebaseService.subscribeToTechnicians((techs) => {
+          if (techs && techs.length > 0) {
+            setTechnicians(techs);
+            StorageService.saveTechnicians(techs);
+          }
+        }));
+        
+        unsubs.push(FirebaseService.subscribeToStaff((staffs) => {
+          if (staffs && staffs.length > 0) {
+            setStaff(staffs);
+            StorageService.saveStaffUsers(staffs);
+          }
+        }));
+        
+        unsubs.push(FirebaseService.subscribeToFaqs((items) => {
+          if (items && items.length > 0) {
+            setFaqs(items);
+            StorageService.saveFaqs(items);
+          }
+        }));
       } catch (err) {
         console.error("Firebase init error:", err);
       } finally {
@@ -86,6 +116,6 @@ export function useAppData() {
     };
   }, []);
 
-  return { loading, companyInfo, tickets, portfolios, services, technicians, refreshAllData };
+  return { loading, companyInfo, tickets, portfolios, services, technicians, faqs, staff, refreshAllData };
 }
 

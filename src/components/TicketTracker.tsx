@@ -601,7 +601,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                     {ticket.paymentStatus === 'paid' && 'LUNAS'}
                     {ticket.paymentStatus === 'pending_verification' && 'MENUNGGU VERIFIKASI'}
                     {ticket.paymentStatus === 'down_payment' && `DP TERBAYAR (Rp ${ticket.paidAmount.toLocaleString('id-ID')})`}
-                    {(ticket.paymentStatus === 'unpaid' || ticket.paymentStatus === 'pending') && 'BELUM DIBAYAR'}
+                    {(ticket.paymentStatus === 'unpaid' || (ticket.paymentStatus as string) === 'pending') && 'BELUM DIBAYAR'}
                   </span>
                 </div>
 

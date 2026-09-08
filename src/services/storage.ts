@@ -1,3 +1,4 @@
+import { FirebaseService } from './firebaseService';
 import { 
   CompanyInfo, 
   FaqItem,
@@ -82,6 +83,7 @@ export const StorageService = {
   
   saveCompanyInfo(info: CompanyInfo): void {
     saveToStorage(STORAGE_KEYS.COMPANY, info);
+    FirebaseService.saveCompanyInfo(info).catch(e => console.error(e));
   },
 
   // Service Tickets
@@ -417,6 +419,9 @@ export const StorageService = {
     }));
   },
 
+  saveTechnicians(techs: Technician[]): void {
+    saveToStorage(STORAGE_KEYS.TECHNICIANS, techs);
+  },
   addTechnician(tech: Omit<Technician, 'id'>): Technician {
     const techs = this.getTechnicians();
     const newTech: Technician = {
@@ -439,6 +444,9 @@ export const StorageService = {
   // Services
   getServices(): ServicePackage[] {
     return getFromStorage(STORAGE_KEYS.SERVICES, initialServicePackages);
+  },
+  saveServices(services: ServicePackage[]): void {
+    saveToStorage(STORAGE_KEYS.SERVICES, services);
   },
 
   addService(pkg: Omit<ServicePackage, 'id'>): ServicePackage {
@@ -536,6 +544,7 @@ export const StorageService = {
     };
     const updated = [...users, newUser];
     this.saveStaffUsers(updated);
+    FirebaseService.saveStaff(newUser).catch(e => console.error(e));
     return newUser;
   },
 
@@ -546,6 +555,7 @@ export const StorageService = {
     const updated = { ...users[idx], ...updates };
     users[idx] = updated;
     this.saveStaffUsers(users);
+    FirebaseService.saveStaff(updated).catch(e => console.error(e));
     return updated;
   },
 
@@ -556,6 +566,7 @@ export const StorageService = {
     const filtered = users.filter(u => u.id !== id);
     if (filtered.length === users.length) return false;
     this.saveStaffUsers(filtered);
+    FirebaseService.deleteStaff(id).catch(e => console.error(e));
     return true;
   },
 

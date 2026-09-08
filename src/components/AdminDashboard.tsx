@@ -280,7 +280,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     populatePortfolioFromTicket(ticket);
     setEditingPortfolioId(null);
     setEditingTicket(null);
-    setActiveTab('portfolio');
+    setActiveTab('portfolios');
     setIsAddingPortfolio(true);
   };
 
@@ -1415,7 +1415,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       )}
 
       {/* Tab: Staff & Technicians Management (CRUD & Roles) */}
-      {(activeTab === 'staff' || activeTab === 'technicians') && (
+      {(activeTab as string === 'staff' || activeTab as string === 'technicians') && (
         <StaffManagementTab currentStaffUser={currentStaffUser} onRefreshData={onRefreshData} />
       )}
 
@@ -2610,7 +2610,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </p>
                   <p className="text-neutral-600 dark:text-neutral-400">
                     Tipe: <span className="capitalize">{viewingDetailTicket.deviceType || 'Laptop'}</span>
-                    {viewingDetailTicket.serialNumber && ` • SN: ${viewingDetailTicket.serialNumber}`}
+                    {viewingDetailTicket.deviceSerial && ` • SN: ${viewingDetailTicket.deviceSerial}`}
                   </p>
                   <div className="flex items-center gap-2 mt-1 mb-1">
                     <span className="text-neutral-600 dark:text-neutral-400">Teknisi Bertugas:</span>
@@ -2636,7 +2636,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </select>
                   </div>
                   <p className="text-neutral-500">
-                    Garansi Unit: <span className="text-neutral-800 dark:text-neutral-200 font-semibold">{viewingDetailTicket.warrantyPeriod || '30 - 90 Hari Resmi LUTECH'}</span>
+                    Garansi Unit: <span className="text-neutral-800 dark:text-neutral-200 font-semibold">{viewingDetailTicket.warranty || '30 - 90 Hari Resmi LUTECH'}</span>
                   </p>
                 </div>
               </div>
@@ -2786,7 +2786,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Progress Timeline Logs */}
-              {viewingDetailTicket.progressLogs && viewingDetailTicket.progressLogs.length > 0 && (
+              {viewingDetailTicket.progressLog && viewingDetailTicket.progressLogs.length > 0 && (
                 <div className="space-y-2">
                   <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Log Riwayat Pengerjaan</span>
                   <div className="space-y-2">

@@ -65,6 +65,7 @@ export function App() {
 
   const handleAdminLogout = () => {
     StorageService.clearAuthSession();
+    FirebaseService.logoutStaff().catch(e => console.error(e));
     setCurrentStaffUser(null);
     setIsAdminAuthenticated(false);
     setCurrentView('home');
@@ -349,7 +350,7 @@ export function App() {
                   <div className="space-y-2 text-xs text-neutral-600 dark:text-neutral-300">
                     <p className="flex items-center gap-2">
                       <Clock className="w-4 h-4 text-neutral-400" />
-                      <span>{companyInfo.workingHours}</span>
+                      <span>{companyInfo.operationalHours}</span>
                     </p>
                     <p className="flex items-center gap-2">
                       <PhoneCall className="w-4 h-4 text-amber-600 dark:text-amber-500" />
