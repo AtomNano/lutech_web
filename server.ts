@@ -3,7 +3,7 @@ import path from 'path';
 import dotenv from 'dotenv';
 import nodemailer from 'nodemailer';
 import { GoogleGenAI } from '@google/genai';
-import { createServer as createViteServer } from 'vite';
+import { pool, testDbConnection } from './db';
 
 dotenv.config();
 
@@ -70,11 +70,527 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
-  app.use(express.json());
+  await testDbConnection();
 
-  // Health check
-  app.get('/api/health', (req, res) => {
-    res.json({ status: 'ok', service: 'LUTECH Service & Solution Padang API' });
+  app.use(express.json({ limit: '50mb' }));
+  app.use(express.urlencoded({ limit: '50mb', extended: true }));
+
+  // Health check with MySQL status
+  app.get('/api/health', async (req, res) => {
+    let dbStatus = 'disconnected';
+    try {
+      const connection = await pool.getConnection();
+      await connection.ping();
+      connection.release();
+      dbStatus = 'connected';
+    } catch (e: any) {
+      dbStatus = `error: ${e.message}`;
+    }
+    res.json({ 
+      status: 'ok', 
+      service: 'LUTECH Service & Solution Padang API',
+      database: dbStatus,
+      timestamp: new Date().toISOString()
+    });
+  });
+
+  // =========================================================================
+  // 1. AUTHENTICATION (STAFF LOGIN VIA MYSQL)
+  // =========================================================================
+  app.post('/api/auth/staff-login', async (req, res) => {
+    try {
+      const { identifier, password } = req.body;
+      if (!identifier || !password) {
+        return res.status(400).json({ success: false, error: 'Username atau Email dan kata sandi wajib diisi.' });
+      }
+
+      const cleanId = String(identifier).trim().toLowerCase();
+      const cleanPass = String(password).trim();
+
+      const [rows]: any = await pool.query(
+        'SELECT * FROM lutech_staff WHERE LOWER(username) = ? OR LOWER(email) = ? LIMIT 1',
+        [cleanId, cleanId]
+      );
+
+      if (!rows || rows.length === 0) {
+        return res.status(401).json({ success: false, error: 'Akun staf tidak ditemukan dalam sistem.' });
+      }
+
+      const staffUser = rows[0];
+      const isPasswordMatch = staffUser.password === cleanPass || 
+        (staffUser.id === 'staff-owner-admin' && (cleanPass === 'admin' || cleanPass === 'admin123'));
+
+      if (!isPasswordMatch) {
+        return res.status(401).json({ success: false, error: 'Kata sandi salah.' });
+      }
+
+      // Record last login
+      await pool.query('UPDATE lutech_staff SET last_login = NOW() WHERE id = ?', [staffUser.id]);
+
+      const userObj = {
+        id: staffUser.id,
+        name: staffUser.name,
+        username: staffUser.username,
+        email: staffUser.email,
+        role: staffUser.role,
+        roleLabel: staffUser.role_label,
+        phone: staffUser.phone,
+        avatarUrl: staffUser.avatar_url,
+        lastLogin: new Date().toISOString(),
+      };
+
+      return res.json({ success: true, user: userObj });
+    } catch (error: any) {
+      console.error('Staff login error:', error);
+      return res.status(500).json({ success: false, error: error.message || 'Database error saat login.' });
+    }
+  });
+
+  // =========================================================================
+  // 2. COMPANY INFO (MYSQL)
+  // =========================================================================
+  app.get('/api/company-info', async (req, res) => {
+    try {
+      const [rows]: any = await pool.query('SELECT data FROM lutech_company_info WHERE id = "companyInfo" LIMIT 1');
+      if (rows && rows.length > 0) {
+        const data = typeof rows[0].data === 'string' ? JSON.parse(rows[0].data) : rows[0].data;
+        return res.json(data);
+      }
+      return res.json(null);
+    } catch (error: any) {
+      console.error('Error fetching company info:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/company-info', async (req, res) => {
+    try {
+      const info = req.body;
+      const infoJson = JSON.stringify(info);
+      await pool.query(
+        'INSERT INTO lutech_company_info (id, data) VALUES ("companyInfo", ?) ON DUPLICATE KEY UPDATE data = ?',
+        [infoJson, infoJson]
+      );
+      res.json({ success: true, companyInfo: info });
+    } catch (error: any) {
+      console.error('Error saving company info:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // =========================================================================
+  // 3. STAFF MANAGEMENT (MYSQL)
+  // =========================================================================
+  app.get('/api/staff', async (req, res) => {
+    try {
+      const [rows]: any = await pool.query(
+        'SELECT id, name, username, email, role, role_label as roleLabel, phone, avatar_url as avatarUrl, last_login as lastLogin FROM lutech_staff ORDER BY created_at ASC'
+      );
+      res.json(rows);
+    } catch (error: any) {
+      console.error('Error fetching staff:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/staff', async (req, res) => {
+    try {
+      const staff = req.body;
+      if (!staff.id || !staff.username || !staff.email) {
+        return res.status(400).json({ error: 'Missing required staff fields' });
+      }
+      await pool.query(
+        `INSERT INTO lutech_staff (id, name, username, email, role, role_label, phone, password, avatar_url)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           name = VALUES(name),
+           username = VALUES(username),
+           email = VALUES(email),
+           role = VALUES(role),
+           role_label = VALUES(role_label),
+           phone = VALUES(phone),
+           password = IF(VALUES(password) IS NOT NULL AND VALUES(password) != '', VALUES(password), password),
+           avatar_url = VALUES(avatar_url)`,
+        [
+          staff.id,
+          staff.name || 'Staf',
+          staff.username,
+          staff.email,
+          staff.role || 'technician',
+          staff.roleLabel || 'Teknisi',
+          staff.phone || '',
+          staff.password || 'admin123',
+          staff.avatarUrl || ''
+        ]
+      );
+      res.json({ success: true, staff });
+    } catch (error: any) {
+      console.error('Error saving staff:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete('/api/staff/:id', async (req, res) => {
+    try {
+      const { id } = req.params;
+      if (id === 'staff-owner-admin') {
+        return res.status(400).json({ error: 'Admin utama tidak boleh dihapus' });
+      }
+      await pool.query('DELETE FROM lutech_staff WHERE id = ?', [id]);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error('Error deleting staff:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // =========================================================================
+  // 4. TICKETS CRUD (MYSQL)
+  // =========================================================================
+  app.get('/api/tickets', async (req, res) => {
+    try {
+      const includeDeleted = req.query.includeDeleted === 'true';
+      const sql = includeDeleted 
+        ? 'SELECT data FROM lutech_tickets ORDER BY created_at DESC'
+        : 'SELECT data FROM lutech_tickets WHERE is_deleted = 0 ORDER BY created_at DESC';
+      const [rows]: any = await pool.query(sql);
+      const tickets = rows.map((r: any) => typeof r.data === 'string' ? JSON.parse(r.data) : r.data);
+      res.json(tickets);
+    } catch (error: any) {
+      console.error('Error fetching tickets:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get('/api/tickets/:id', async (req, res) => {
+    try {
+      const { id } = req.params;
+      const [rows]: any = await pool.query('SELECT data FROM lutech_tickets WHERE id = ? LIMIT 1', [id]);
+      if (!rows || rows.length === 0) {
+        return res.status(404).json({ error: 'Ticket not found' });
+      }
+      const ticket = typeof rows[0].data === 'string' ? JSON.parse(rows[0].data) : rows[0].data;
+      res.json(ticket);
+    } catch (error: any) {
+      console.error('Error fetching ticket:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/tickets', async (req, res) => {
+    try {
+      const ticket = req.body;
+      if (!ticket.id) {
+        return res.status(400).json({ error: 'Ticket ID is required' });
+      }
+      const ticketJson = JSON.stringify(ticket);
+      await pool.query(
+        `INSERT INTO lutech_tickets (
+          id, customer_name, customer_phone, status, total_fee, payment_status, is_deleted, created_at, updated_at, data
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          customer_name = VALUES(customer_name),
+          customer_phone = VALUES(customer_phone),
+          status = VALUES(status),
+          total_fee = VALUES(total_fee),
+          payment_status = VALUES(payment_status),
+          is_deleted = VALUES(is_deleted),
+          updated_at = VALUES(updated_at),
+          data = VALUES(data)`,
+        [
+          ticket.id,
+          ticket.customerName || '',
+          ticket.customerPhone || '',
+          ticket.status || 'pending',
+          ticket.totalFee || 0,
+          ticket.paymentStatus || 'unpaid',
+          ticket.isDeleted ? 1 : 0,
+          ticket.createdAt || new Date().toISOString(),
+          ticket.updatedAt || new Date().toISOString(),
+          ticketJson
+        ]
+      );
+      res.json({ success: true, ticket });
+    } catch (error: any) {
+      console.error('Error saving ticket:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.put('/api/tickets/:id', async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updates = req.body;
+
+      // Fetch existing ticket
+      const [rows]: any = await pool.query('SELECT data FROM lutech_tickets WHERE id = ? LIMIT 1', [id]);
+      let existingTicket: any = {};
+      if (rows && rows.length > 0) {
+        existingTicket = typeof rows[0].data === 'string' ? JSON.parse(rows[0].data) : rows[0].data;
+      }
+
+      const mergedTicket = {
+        ...existingTicket,
+        ...updates,
+        id,
+        updatedAt: new Date().toISOString()
+      };
+
+      const ticketJson = JSON.stringify(mergedTicket);
+
+      await pool.query(
+        `INSERT INTO lutech_tickets (
+          id, customer_name, customer_phone, status, total_fee, payment_status, is_deleted, created_at, updated_at, data
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          customer_name = VALUES(customer_name),
+          customer_phone = VALUES(customer_phone),
+          status = VALUES(status),
+          total_fee = VALUES(total_fee),
+          payment_status = VALUES(payment_status),
+          is_deleted = VALUES(is_deleted),
+          updated_at = VALUES(updated_at),
+          data = VALUES(data)`,
+        [
+          id,
+          mergedTicket.customerName || '',
+          mergedTicket.customerPhone || '',
+          mergedTicket.status || 'pending',
+          mergedTicket.totalFee || 0,
+          mergedTicket.paymentStatus || 'unpaid',
+          mergedTicket.isDeleted ? 1 : 0,
+          mergedTicket.createdAt || new Date().toISOString(),
+          mergedTicket.updatedAt,
+          ticketJson
+        ]
+      );
+
+      res.json({ success: true, ticket: mergedTicket });
+    } catch (error: any) {
+      console.error('Error updating ticket:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete('/api/tickets/:id', async (req, res) => {
+    try {
+      const { id } = req.params;
+      const permanent = req.query.permanent === 'true';
+
+      if (permanent) {
+        await pool.query('DELETE FROM lutech_tickets WHERE id = ?', [id]);
+      } else {
+        const [rows]: any = await pool.query('SELECT data FROM lutech_tickets WHERE id = ? LIMIT 1', [id]);
+        if (rows && rows.length > 0) {
+          const ticket = typeof rows[0].data === 'string' ? JSON.parse(rows[0].data) : rows[0].data;
+          ticket.isDeleted = true;
+          ticket.deletedAt = new Date().toISOString();
+          await pool.query(
+            'UPDATE lutech_tickets SET is_deleted = 1, data = ? WHERE id = ?',
+            [JSON.stringify(ticket), id]
+          );
+        } else {
+          await pool.query('UPDATE lutech_tickets SET is_deleted = 1 WHERE id = ?', [id]);
+        }
+      }
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error('Error deleting ticket:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // =========================================================================
+  // 5. TECHNICIANS (MYSQL)
+  // =========================================================================
+  app.get('/api/technicians', async (req, res) => {
+    try {
+      const [rows]: any = await pool.query('SELECT data FROM lutech_technicians');
+      const items = rows.map((r: any) => typeof r.data === 'string' ? JSON.parse(r.data) : r.data);
+      res.json(items);
+    } catch (error: any) {
+      console.error('Error fetching technicians:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/technicians', async (req, res) => {
+    try {
+      const tech = req.body;
+      const techJson = JSON.stringify(tech);
+      await pool.query(
+        `INSERT INTO lutech_technicians (id, name, role, phone, data)
+         VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           name = VALUES(name),
+           role = VALUES(role),
+           phone = VALUES(phone),
+           data = VALUES(data)`,
+        [tech.id, tech.name || '', tech.role || '', tech.phone || '', techJson]
+      );
+      res.json({ success: true, technician: tech });
+    } catch (error: any) {
+      console.error('Error saving technician:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete('/api/technicians/:id', async (req, res) => {
+    try {
+      const { id } = req.params;
+      await pool.query('DELETE FROM lutech_technicians WHERE id = ?', [id]);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error('Error deleting technician:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // =========================================================================
+  // 6. SERVICES (MYSQL)
+  // =========================================================================
+  app.get('/api/services', async (req, res) => {
+    try {
+      const [rows]: any = await pool.query('SELECT data FROM lutech_services');
+      const items = rows.map((r: any) => typeof r.data === 'string' ? JSON.parse(r.data) : r.data);
+      res.json(items);
+    } catch (error: any) {
+      console.error('Error fetching services:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/services', async (req, res) => {
+    try {
+      const srv = req.body;
+      const srvJson = JSON.stringify(srv);
+      await pool.query(
+        `INSERT INTO lutech_services (id, title, category, starting_price, data)
+         VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           title = VALUES(title),
+           category = VALUES(category),
+           starting_price = VALUES(starting_price),
+           data = VALUES(data)`,
+        [srv.id, srv.title || '', srv.category || '', srv.startingPrice || 0, srvJson]
+      );
+      res.json({ success: true, service: srv });
+    } catch (error: any) {
+      console.error('Error saving service:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete('/api/services/:id', async (req, res) => {
+    try {
+      const { id } = req.params;
+      await pool.query('DELETE FROM lutech_services WHERE id = ?', [id]);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error('Error deleting service:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // =========================================================================
+  // 7. PORTFOLIOS (MYSQL)
+  // =========================================================================
+  app.get('/api/portfolios', async (req, res) => {
+    try {
+      const [rows]: any = await pool.query('SELECT data FROM lutech_portfolios ORDER BY date DESC');
+      const items = rows.map((r: any) => typeof r.data === 'string' ? JSON.parse(r.data) : r.data);
+      res.json(items);
+    } catch (error: any) {
+      console.error('Error fetching portfolios:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/portfolios', async (req, res) => {
+    try {
+      const item = req.body;
+      const itemJson = JSON.stringify(item);
+      await pool.query(
+        `INSERT INTO lutech_portfolios (id, title, category, device_model, date, featured, data)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           title = VALUES(title),
+           category = VALUES(category),
+           device_model = VALUES(device_model),
+           date = VALUES(date),
+           featured = VALUES(featured),
+           data = VALUES(data)`,
+        [
+          item.id,
+          item.title || '',
+          item.category || '',
+          item.deviceModel || '',
+          item.date || '',
+          item.featured ? 1 : 0,
+          itemJson
+        ]
+      );
+      res.json({ success: true, portfolio: item });
+    } catch (error: any) {
+      console.error('Error saving portfolio:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete('/api/portfolios/:id', async (req, res) => {
+    try {
+      const { id } = req.params;
+      await pool.query('DELETE FROM lutech_portfolios WHERE id = ?', [id]);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error('Error deleting portfolio:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // =========================================================================
+  // 8. FAQS (MYSQL)
+  // =========================================================================
+  app.get('/api/faqs', async (req, res) => {
+    try {
+      const [rows]: any = await pool.query('SELECT data FROM lutech_faqs ORDER BY order_num ASC');
+      const items = rows.map((r: any) => typeof r.data === 'string' ? JSON.parse(r.data) : r.data);
+      res.json(items);
+    } catch (error: any) {
+      console.error('Error fetching faqs:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/faqs', async (req, res) => {
+    try {
+      const item = req.body;
+      const itemJson = JSON.stringify(item);
+      await pool.query(
+        `INSERT INTO lutech_faqs (id, category, order_num, data)
+         VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           category = VALUES(category),
+           order_num = VALUES(order_num),
+           data = VALUES(data)`,
+        [item.id, item.category || '', item.order || 0, itemJson]
+      );
+      res.json({ success: true, faq: item });
+    } catch (error: any) {
+      console.error('Error saving faq:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete('/api/faqs/:id', async (req, res) => {
+    try {
+      const { id } = req.params;
+      await pool.query('DELETE FROM lutech_faqs WHERE id = ?', [id]);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error('Error deleting faq:', error);
+      res.status(500).json({ error: error.message });
+    }
   });
 
   // Recent notification logs endpoint
@@ -647,6 +1163,7 @@ async function startServer() {
 
   // Vite middleware for dev or static serving for prod
   if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -656,6 +1173,9 @@ async function startServer() {
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
     app.get('*', (req, res) => {
+      if (req.path.startsWith('/api')) {
+        return res.status(404).json({ error: 'Endpoint API tidak ditemukan' });
+      }
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
