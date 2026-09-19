@@ -13,12 +13,14 @@ import {
   ShieldCheck,
   LogIn,
   LogOut,
-  User
+  User,
+  Download
 } from 'lucide-react';
 import { CompanyInfo, StaffUser } from '../types';
 import { initialCompanyInfo } from '../data/initialData';
 import { LutechLogo } from './LutechLogo';
 import { ThemeToggle } from './ThemeToggle';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 
 interface NavbarProps {
   currentTab?: string;
@@ -57,6 +59,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     else if (setCurrentTab) setCurrentTab(tab);
   };
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const { canInstall, installPwa } = usePwaInstall();
 
   const safeCompany = companyInfo || initialCompanyInfo;
 
@@ -204,6 +207,17 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
 
+            {canInstall && (
+              <button
+                onClick={installPwa}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500 text-amber-500 hover:text-black border border-amber-500/40 text-xs font-bold transition-all whitespace-nowrap shadow-xs active:scale-95 cursor-pointer"
+                title="Pasang Aplikasi LUTECH di Perangkat Anda"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Pasang Aplikasi</span>
+              </button>
+            )}
+
             <button
               id="cta-booking-navbar-btn"
               onClick={onOpenBooking}
@@ -312,6 +326,22 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
           </div>
+
+          {canInstall && (
+            <button
+              onClick={() => {
+                installPwa();
+                setMobileMenuOpen(false);
+              }}
+              className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/20 to-amber-500/5 border border-amber-500/40 text-amber-500 text-xs font-bold transition-all active:scale-98 cursor-pointer"
+            >
+              <div className="flex items-center gap-2.5">
+                <Download className="w-4 h-4 text-amber-500" />
+                <span>Pasang Aplikasi LUTECH di HP</span>
+              </div>
+              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-500 text-black">INSTALL</span>
+            </button>
+          )}
 
           {isAdminAuthenticated && (
             <button

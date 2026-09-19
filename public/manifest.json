@@ -1,0 +1,63 @@
+{
+  "name": "LUTECH Padang - Servis PC & Laptop",
+  "short_name": "LUTECH",
+  "description": "Solusi terpercaya perbaikan motherboard, ganti sparepart, rakit PC, dan pelacakan tiket servis digital di Kota Padang.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b0f17",
+  "theme_color": "#FFC107",
+  "lang": "id",
+  "dir": "ltr",
+  "categories": ["business", "utilities", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Lacak Tiket Servis",
+      "short_name": "Lacak Servis",
+      "description": "Cek status pengerjaan laptop Anda secara live",
+      "url": "/?view=tracking",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Booking Servis Baru",
+      "short_name": "Booking Unit",
+      "description": "Daftarkan unit servis Anda",
+      "url": "/?view=booking",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Portal Staf Workshop",
+      "short_name": "Dashboard Staf",
+      "description": "Akses manajemen dan teknisi LUTECH",
+      "url": "/?view=admin",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+    }
+  ]
+}

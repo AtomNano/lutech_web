@@ -11,6 +11,7 @@ import { QrisPaymentModal } from './components/QrisPaymentModal';
 import { InvoicePrintModal } from './components/InvoicePrintModal';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AdminLogin } from './components/AdminLogin';
+import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import { FaqSection } from './components/FaqSection';
 import { StorageService } from './services/storage';
 import { sendTicketNotificationEmail } from './services/mail';
@@ -505,6 +506,9 @@ export function App() {
         isOpen={!!activeInvoiceTicket}
         onClose={() => setActiveInvoiceTicket(null)}
       />
+
+      {/* 4. PWA Installation Prompt & iOS Guide */}
+      <PwaInstallPrompt />
 
       {/* Footer - Only rendered on public website views */}
       {!isDedicatedAdmin && (
