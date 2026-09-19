@@ -72,7 +72,18 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLocked || isLoading) return;
+    if (isLoading) return;
+
+    // Check lock status
+    const currentAttempts = StorageService.getLoginAttempts();
+    if (currentAttempts.lockedUntil && Date.now() < currentAttempts.lockedUntil) {
+      setIsLocked(true);
+      setLockCountdown(Math.ceil((currentAttempts.lockedUntil - Date.now()) / 1000));
+      return;
+    } else if (isLocked) {
+      setIsLocked(false);
+      StorageService.resetLoginAttempts();
+    }
 
     if (!identifier.trim()) {
       setError('Silakan masukkan Username atau Email staf.');
@@ -86,25 +97,33 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
 
     setIsLoading(true);
     setError('');
-    const localStaffList = StorageService.getStaffUsers();
-    const authResult = await FirebaseService.authenticateStaff(identifier, password, localStaffList);
-    setIsLoading(false);
 
-    if (authResult.success && authResult.user) {
-      StorageService.loginStaff(authResult.user);
-      setError('');
-      onSuccess(authResult.user);
-    } else {
-      setError(authResult.error || 'Autentikasi gagal.');
-      if (authResult.remainingAttempts !== undefined) {
-        setRemainingAttempts(authResult.remainingAttempts);
+    try {
+      const localStaffList = StorageService.getStaffUsers();
+      const authResult = await FirebaseService.authenticateStaff(identifier, password, localStaffList);
+
+      if (authResult.success && authResult.user) {
+        StorageService.resetLoginAttempts();
+        StorageService.saveAuthSession(authResult.user);
+        setError('');
+        onSuccess(authResult.user);
+      } else {
+        setError(authResult.error || 'Autentikasi gagal.');
+        if (authResult.remainingAttempts !== undefined) {
+          setRemainingAttempts(authResult.remainingAttempts);
+        }
+        
+        const attempts = StorageService.getLoginAttempts();
+        if (attempts.lockedUntil && Date.now() < attempts.lockedUntil) {
+          setIsLocked(true);
+          setLockCountdown(Math.ceil((attempts.lockedUntil - Date.now()) / 1000));
+        }
       }
-      
-      const attempts = StorageService.getLoginAttempts();
-      if (attempts.lockedUntil && Date.now() < attempts.lockedUntil) {
-        setIsLocked(true);
-        setLockCountdown(Math.ceil((attempts.lockedUntil - Date.now()) / 1000));
-      }
+    } catch (err: any) {
+      console.error('AdminLogin error:', err);
+      setError(err?.message || 'Gagal menghubungi server database.');
+    } finally {
+      setIsLoading(false);
     }
   };
 

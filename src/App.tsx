@@ -61,6 +61,8 @@ export function App() {
   const handleAdminLoginSuccess = (user: StaffUser) => {
     setCurrentStaffUser(user);
     setIsAdminAuthenticated(true);
+    setCurrentView('admin');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleAdminLogout = () => {

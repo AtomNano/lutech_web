@@ -658,6 +658,11 @@ export const StorageService = {
     return { success: true, user: updatedUser };
   },
 
+  loginStaff(user: StaffUser): void {
+    this.resetLoginAttempts();
+    this.saveAuthSession(user);
+  },
+
   getAuthSession(): StaffUser | null {
     return getFromStorage<StaffUser | null>(STORAGE_KEYS.AUTH_SESSION, null);
   },
