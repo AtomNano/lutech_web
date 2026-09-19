@@ -48,7 +48,10 @@ export function useAppData() {
           if (info) setCompanyInfo(info);
         }));
         unsubs.push(FirebaseService.subscribeToTickets((tList) => {
-          if (tList) setTickets(tList);
+          if (tList) {
+            setTickets(tList);
+            StorageService.saveTickets(tList);
+          }
         }));
         unsubs.push(FirebaseService.subscribeToPortfolios((ports) => {
           if (ports) {

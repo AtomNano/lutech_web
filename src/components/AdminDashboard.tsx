@@ -1353,6 +1353,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <MessageCircle className="w-3.5 h-3.5" />
                               </button>
 
+                              {/* Cetak Nota */}
+                              <button
+                                onClick={() => window.open(`/invoice/${encodeURIComponent(ticket.id)}`, '_blank')}
+                                title="Cetak Nota Servis Resmi"
+                                className="p-1.5 rounded-lg bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 border border-amber-500/30 transition-colors cursor-pointer"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                              </button>
+
                               {/* View Detail in Dashboard */}
                               <button
                                 onClick={() => setViewingDetailTicket(ticket)}
@@ -2821,6 +2830,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </button>
 
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.open(`/invoice/${encodeURIComponent(viewingDetailTicket.id)}`, '_blank')}
+                  className="px-3.5 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-amber-400 border border-neutral-700 font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                  title="Cetak Nota Servis Resmi"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Cetak Nota</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => sendWhatsAppUpdate(viewingDetailTicket)}

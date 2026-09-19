@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { CompanyInfo, ServiceTicket, TicketStatus } from '../types';
 import { StorageService } from '../services/storage';
+import { ApiService } from '../services/apiService';
 import { initialCompanyInfo } from '../data/initialData';
 import { EmptyState } from './EmptyState';
 
@@ -34,6 +35,7 @@ interface TicketTrackerProps {
   initialSearchQuery?: string;
   initialTicketId?: string;
   companyInfo?: CompanyInfo;
+  tickets?: ServiceTicket[];
   onOpenPayment?: (ticket: ServiceTicket) => void;
   onOpenPaymentModal?: (ticket: ServiceTicket) => void;
   onOpenInvoiceModal?: (ticket: ServiceTicket) => void;
@@ -67,6 +69,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
   initialSearchQuery = '',
   initialTicketId = '',
   companyInfo = initialCompanyInfo,
+  tickets = [],
   onOpenPayment,
   onOpenPaymentModal,
   onOpenInvoiceModal,
@@ -77,6 +80,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
   const [searchQuery, setSearchQuery] = useState(initialTicketId || initialSearchQuery);
   const [ticket, setTicket] = useState<ServiceTicket | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
   const [copied, setCopied] = useState(false);
   const [activeMediaTab, setActiveMediaTab] = useState<'all' | 'before' | 'in_progress' | 'result'>('all');
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
@@ -84,36 +88,100 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
   const [allTickets, setAllTickets] = useState<ServiceTicket[]>([]);
 
   useEffect(() => {
-    const all = StorageService.getTickets();
-    setAllTickets(all);
-    if (initialSearchQuery) {
-      handleSearch(initialSearchQuery);
-    } else if (initialTicketId) {
-      handleSearch(initialTicketId);
-    } else if (all.length > 0) {
-      setTicket(all[0]);
+    const query = (initialTicketId || initialSearchQuery || '').trim();
+    if (query) {
+      setSearchQuery(query);
+      handleSearch(query);
+    } else if (tickets && tickets.length > 0) {
+      setTicket(tickets[0]);
+      setNotFound(false);
     } else {
-      setTicket(null);
+      const all = StorageService.getTickets();
+      setAllTickets(all);
+      if (all.length > 0) {
+        setTicket(all[0]);
+        setNotFound(false);
+      }
     }
-  }, [initialSearchQuery, initialTicketId]);
+  }, [initialSearchQuery, initialTicketId, tickets]);
 
-  const handleSearch = (queryToSearch: string) => {
+  const handleSearch = async (queryToSearch: string) => {
     const q = (queryToSearch || searchQuery).trim();
     if (!q) return;
 
-    const found = StorageService.getTicketById(q);
-    if (found) {
-      setTicket(found);
-      setNotFound(false);
-    } else {
-      const list = StorageService.searchTickets(q);
-      if (list.length > 0) {
-        setTicket(list[0]);
-        setNotFound(false);
-      } else {
-        setTicket(null);
-        setNotFound(true);
+    setIsSearching(true);
+    setNotFound(false);
+
+    try {
+      // 1. Check in prop tickets first (in-memory fast)
+      if (tickets && tickets.length > 0) {
+        const clean = q.toUpperCase();
+        const digits = q.replace(/\D/g, '');
+        const foundInProps = tickets.find(t => 
+          (t.id && t.id.trim().toUpperCase() === clean) ||
+          (digits.length >= 4 && t.customerPhone && t.customerPhone.replace(/\D/g, '').includes(digits)) ||
+          (t.customerName && t.customerName.toLowerCase().includes(q.toLowerCase()))
+        );
+        if (foundInProps) {
+          setTicket(foundInProps);
+          setNotFound(false);
+          setIsSearching(false);
+          return;
+        }
       }
+
+      // 2. Check in StorageService (localStorage cache)
+      const foundLocal = StorageService.getTicketById(q);
+      if (foundLocal) {
+        setTicket(foundLocal);
+        setNotFound(false);
+        setIsSearching(false);
+        return;
+      }
+
+      const listLocal = StorageService.searchTickets(q);
+      if (listLocal.length > 0) {
+        setTicket(listLocal[0]);
+        setNotFound(false);
+        setIsSearching(false);
+        return;
+      }
+
+      // 3. Query Backend MySQL via ApiService!
+      const directTicket = await ApiService.getTicketById(q);
+      if (directTicket) {
+        setTicket(directTicket);
+        setNotFound(false);
+        // Cache it
+        const current = StorageService.getTickets();
+        if (!current.some(t => t.id === directTicket.id)) {
+          StorageService.saveTickets([directTicket, ...current]);
+        }
+        setIsSearching(false);
+        return;
+      }
+
+      // 4. Fallback search via search endpoint
+      const searchResults = await ApiService.searchTickets(q);
+      if (searchResults && searchResults.length > 0) {
+        setTicket(searchResults[0]);
+        setNotFound(false);
+        // Cache them
+        const current = StorageService.getTickets();
+        const merged = [...searchResults, ...current.filter(c => !searchResults.some(s => s.id === c.id))];
+        StorageService.saveTickets(merged);
+        setIsSearching(false);
+        return;
+      }
+
+      // Not found anywhere
+      setTicket(null);
+      setNotFound(true);
+    } catch (err) {
+      console.error('Ticket search error:', err);
+      setNotFound(true);
+    } finally {
+      setIsSearching(false);
     }
   };
 
@@ -194,9 +262,20 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
           <button
             type="submit"
             id="tracker-search-submit-btn"
-            className="px-6 py-3 rounded-xl bg-[#FFC107] hover:bg-[#ffcd38] text-neutral-950 font-black text-sm shadow-md transition-all shrink-0"
+            disabled={isSearching}
+            className="px-6 py-3 rounded-xl bg-[#FFC107] hover:bg-[#ffcd38] text-neutral-950 font-black text-sm shadow-md transition-all shrink-0 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 active:scale-95"
           >
-            Lacak Tiket
+            {isSearching ? (
+              <>
+                <div className="w-4 h-4 border-2 border-neutral-950 border-t-transparent rounded-full animate-spin" />
+                <span>Mencari...</span>
+              </>
+            ) : (
+              <>
+                <Search className="w-4 h-4 text-neutral-950" />
+                <span>Lacak Tiket</span>
+              </>
+            )}
           </button>
         </form>
 
@@ -527,14 +606,24 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                   <Receipt className="w-4 h-4 text-amber-600 dark:text-amber-500" />
                   <h3 className="font-heading font-bold text-neutral-950 dark:text-white text-base">Rincian Nota Biaya</h3>
                 </div>
-                <button
-                  onClick={handlePrintInvoice}
-                  className="p-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white text-xs flex items-center gap-1 border border-neutral-200 dark:border-transparent"
-                  title="Cetak Nota"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Cetak</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => window.open(`/invoice/${encodeURIComponent(ticket.id)}`, '_blank')}
+                    className="p-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 text-xs flex items-center gap-1 border border-neutral-200 dark:border-neutral-700 cursor-pointer"
+                    title="Buka Nota Resmi di Tab Baru"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Tab Baru</span>
+                  </button>
+                  <button
+                    onClick={handlePrintInvoice}
+                    className="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs flex items-center gap-1 shadow-sm transition-all cursor-pointer active:scale-95"
+                    title="Cetak Nota Servis Resmi"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Cetak Nota</span>
+                  </button>
+                </div>
               </div>
 
               {/* Itemized Repair Items */}

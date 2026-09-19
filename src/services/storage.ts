@@ -118,23 +118,42 @@ export const StorageService = {
     }));
   },
 
+  saveTickets(tickets: ServiceTicket[]): void {
+    if (!Array.isArray(tickets)) return;
+    saveToStorage(STORAGE_KEYS.TICKETS, tickets);
+  },
+
   getTicketById(id: string): ServiceTicket | undefined {
     const tickets = this.getTickets();
     const cleanId = id.trim().toUpperCase();
-    return tickets.find(t => t.id.toUpperCase() === cleanId);
+    return tickets.find(t => t.id && t.id.trim().toUpperCase() === cleanId);
   },
 
   searchTickets(query: string): ServiceTicket[] {
     const tickets = this.getTickets();
     const clean = query.trim().toLowerCase();
     if (!clean) return [];
+    const digits = clean.replace(/\D/g, '');
     
-    return tickets.filter(t => 
-      t.id.toLowerCase().includes(clean) ||
-      t.customerPhone.replace(/\D/g, '').includes(clean.replace(/\D/g, '')) ||
-      t.customerName.toLowerCase().includes(clean) ||
-      t.deviceBrand.toLowerCase().includes(clean)
-    );
+    return tickets.filter(t => {
+      const matchId = t.id && t.id.toLowerCase().includes(clean);
+      const matchName = t.customerName && t.customerName.toLowerCase().includes(clean);
+      const matchBrand = t.deviceBrand && t.deviceBrand.toLowerCase().includes(clean);
+      const matchModel = t.deviceModel && t.deviceModel.toLowerCase().includes(clean);
+      
+      let matchPhone = false;
+      if (t.customerPhone) {
+        const phoneDigits = t.customerPhone.replace(/\D/g, '');
+        if (digits.length >= 4) {
+          matchPhone = phoneDigits.includes(digits) || 
+                       phoneDigits.replace(/^62/, '0').includes(digits.replace(/^62/, '0'));
+        } else {
+          matchPhone = t.customerPhone.toLowerCase().includes(clean);
+        }
+      }
+
+      return matchId || matchName || matchBrand || matchModel || matchPhone;
+    });
   },
 
   createTicket(data: Partial<ServiceTicket>): ServiceTicket {

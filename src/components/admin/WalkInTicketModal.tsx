@@ -186,8 +186,8 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => window.print()}
-                  className="px-4 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-xs flex items-center gap-2 border border-neutral-700 transition-colors"
+                  onClick={() => window.open(`/invoice/${encodeURIComponent(createdTicket.id)}`, '_blank')}
+                  className="px-4 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-xs flex items-center gap-2 border border-neutral-700 transition-colors cursor-pointer"
                 >
                   <Printer className="w-4 h-4 text-amber-400" />
                   <span>Cetak Nota Penerimaan</span>

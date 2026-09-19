@@ -1041,4 +1041,59 @@ html.light .divide-neutral-800\/60 > :not([hidden]) ~ :not([hidden]) {
   padding-bottom: env(safe-area-inset-bottom, 1rem);
 }
 
+/* ========================================================================= */
+/* PRINT STYLESHEET (Clean A4 / Thermal Receipt Printing)                   */
+/* ========================================================================= */
+@media print {
+  @page {
+    margin: 10mm;
+    size: auto;
+  }
 
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    overflow: visible !important;
+    height: auto !important;
+    min-height: 0 !important;
+    font-size: 12pt !important;
+  }
+
+  /* Hide entire page content */
+  body * {
+    visibility: hidden;
+  }
+
+  /* Make only the printable invoice visible and docked to top */
+  #printable-invoice-content,
+  #printable-invoice-content * {
+    visibility: visible !important;
+  }
+
+  #printable-invoice-content {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 10mm 15mm !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    max-height: none !important;
+    z-index: 999999 !important;
+  }
+
+  /* Hide print-hidden elements */
+  .print\:hidden,
+  .print-hidden,
+  #pwa-install-prompt,
+  nav,
+  footer {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}

@@ -78,7 +78,7 @@ export function App() {
   // Quick navigation helpers
   const handleNavigateToTrack = (ticketId?: string) => {
     if (ticketId) {
-      setSearchTicketId(ticketId.trim().toUpperCase());
+      setSearchTicketId(ticketId.trim());
     }
     setCurrentView('tracking');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -420,6 +420,7 @@ export function App() {
           <div className="py-8">
             <TicketTracker
               companyInfo={companyInfo}
+              tickets={tickets}
               initialTicketId={searchTicketId}
               onOpenInvoiceModal={(t) => setActiveInvoiceTicket(t)}
               onOpenPaymentModal={(t) => setActivePaymentTicket(t)}

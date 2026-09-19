@@ -31,12 +31,26 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
   const safeCompany = companyInfo || initialCompanyInfo;
   if (!isOpen || !ticket) return null;
 
+  const laborFee = Number(ticket.laborFee ?? ticket.serviceFee ?? 0);
+  const partsFee = Number(ticket.partsFee ?? ticket.sparepartCost ?? 0);
+  const totalFee = Number(ticket.totalFee ?? (laborFee + partsFee) ?? 0);
+  const paidAmount = Number(ticket.paidAmount ?? (ticket.paymentStatus === 'paid' ? totalFee : 0));
+  const discount = Number(ticket.discount ?? 0);
+  const deviceType = (ticket.deviceType || 'laptop').toUpperCase();
+  const problem = ticket.problemDescription || ticket.issueDescription || '-';
+  const diagnosis = ticket.diagnosedProblem || ticket.diagnosis || '';
+  const technician = ticket.technicianName || ticket.assignedTechnician || 'Tim Teknisi LUTECH';
+
   const handlePrint = () => {
     window.print();
   };
 
+  const handleOpenStandalone = () => {
+    window.open(`/invoice/${encodeURIComponent(ticket.id)}`, '_blank');
+  };
+
   const formatRupiah = (val: number) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
+    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(val || 0));
   };
 
   return (
@@ -44,22 +58,30 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
       <div className="relative w-full max-w-3xl bg-white text-neutral-900 rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col print:max-h-none print:shadow-none print:border-none print:rounded-none">
         
         {/* Modal Toolbar (Hidden on Print) */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-3 bg-neutral-900 text-white border-b border-neutral-800 print:hidden shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3 bg-neutral-900 text-white border-b border-neutral-800 print:hidden shrink-0">
           <div className="flex items-center gap-2">
             <Printer className="w-4 h-4 text-amber-500" />
             <span className="font-heading font-bold text-xs sm:text-sm">Nota & Invoice Servis Resmi LUTECH Padang</span>
           </div>
           <div className="flex items-center gap-2">
             <button
+              onClick={handleOpenStandalone}
+              className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-amber-400 font-bold text-xs flex items-center gap-1.5 transition-all border border-neutral-700"
+              title="Buka tampilan nota di tab baru khusus cetak/download PDF"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Tab Baru (PDF)</span>
+            </button>
+            <button
               onClick={handlePrint}
-              className="px-3 sm:px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-1.5 transition-all shadow"
+              className="px-3 sm:px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-1.5 transition-all shadow cursor-pointer active:scale-95"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Cetak Nota</span>
             </button>
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800"
+              className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -67,7 +89,7 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
         </div>
 
         {/* Printable Invoice Container */}
-        <div className="p-6 sm:p-10 space-y-6 text-xs text-neutral-800 bg-white overflow-y-auto overscroll-contain flex-1 touch-pan-y print:overflow-visible">
+        <div id="printable-invoice-content" className="p-6 sm:p-10 space-y-6 text-xs text-neutral-800 bg-white overflow-y-auto overscroll-contain flex-1 touch-pan-y print:overflow-visible">
           
           {/* Header Row */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b-2 border-neutral-900 pb-5">
@@ -124,9 +146,9 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
 
             <div className="space-y-1">
               <p className="font-bold text-neutral-900 uppercase text-[10px]">Perangkat Servis:</p>
-              <p className="font-semibold text-neutral-950">{ticket.deviceBrand} ({ticket.deviceType.toUpperCase()})</p>
+              <p className="font-semibold text-neutral-950">{ticket.deviceBrand} ({deviceType})</p>
               <p className="text-neutral-600">Serial No: {ticket.deviceSerial || '-'}</p>
-              <p className="text-neutral-600">Teknisi: {ticket.technicianName}</p>
+              <p className="text-neutral-600">Teknisi: {technician}</p>
             </div>
           </div>
 
@@ -134,12 +156,12 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
           <div className="space-y-2">
             <div className="p-3 rounded-lg border border-neutral-200 bg-white">
               <span className="font-bold text-neutral-900 block mb-0.5">Keluhan Awal:</span>
-              <p className="text-neutral-700">{ticket.problemDescription}</p>
+              <p className="text-neutral-700">{problem}</p>
             </div>
-            {ticket.diagnosedProblem && (
+            {diagnosis && (
               <div className="p-3 rounded-lg border border-neutral-200 bg-white">
                 <span className="font-bold text-neutral-900 block mb-0.5">Hasil Diagnosa & Solusi:</span>
-                <p className="text-neutral-700">{ticket.diagnosedProblem}</p>
+                <p className="text-neutral-700">{diagnosis}</p>
               </div>
             )}
           </div>
@@ -168,11 +190,24 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
                     </tr>
                   ))
                 ) : (
-                  <tr>
-                    <td colSpan={5} className="py-3 px-4 text-center text-neutral-500 italic">
-                      Biaya servis umum: {formatRupiah(ticket.totalFee)}
-                    </td>
-                  </tr>
+                  <>
+                    <tr>
+                      <td className="py-2.5 px-4 text-neutral-500">1</td>
+                      <td className="py-2.5 px-4 font-medium text-neutral-900">Jasa Servis & Analisa Hardware</td>
+                      <td className="py-2.5 px-4 text-neutral-600 capitalize">Jasa</td>
+                      <td className="py-2.5 px-4 font-semibold text-amber-700">{ticket.warranty || '30 Hari'}</td>
+                      <td className="py-2.5 px-4 text-right font-mono font-medium">{formatRupiah(laborFee || totalFee)}</td>
+                    </tr>
+                    {partsFee > 0 && (
+                      <tr>
+                        <td className="py-2.5 px-4 text-neutral-500">2</td>
+                        <td className="py-2.5 px-4 font-medium text-neutral-900">Komponen / Sparepart Pengganti</td>
+                        <td className="py-2.5 px-4 text-neutral-600 capitalize">Sparepart</td>
+                        <td className="py-2.5 px-4 font-semibold text-amber-700">{ticket.warranty || '30 Hari'}</td>
+                        <td className="py-2.5 px-4 text-right font-mono font-medium">{formatRupiah(partsFee)}</td>
+                      </tr>
+                    )}
+                  </>
                 )}
               </tbody>
             </table>
@@ -183,25 +218,25 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
             <div className="w-64 space-y-1.5">
               <div className="flex justify-between text-neutral-600">
                 <span>Biaya Jasa:</span>
-                <span className="font-mono">{formatRupiah(ticket.laborFee)}</span>
+                <span className="font-mono">{formatRupiah(laborFee)}</span>
               </div>
               <div className="flex justify-between text-neutral-600">
                 <span>Total Sparepart:</span>
-                <span className="font-mono">{formatRupiah(ticket.partsFee)}</span>
+                <span className="font-mono">{formatRupiah(partsFee)}</span>
               </div>
-              {ticket.discount > 0 && (
+              {discount > 0 && (
                 <div className="flex justify-between text-amber-700 font-semibold">
                   <span>Diskon:</span>
-                  <span className="font-mono">-{formatRupiah(ticket.discount)}</span>
+                  <span className="font-mono">-{formatRupiah(discount)}</span>
                 </div>
               )}
               <div className="pt-2 border-t-2 border-neutral-900 flex justify-between font-bold text-neutral-950 text-sm">
                 <span>Total Akhir:</span>
-                <span className="font-mono">{formatRupiah(ticket.totalFee)}</span>
+                <span className="font-mono">{formatRupiah(totalFee)}</span>
               </div>
               <div className="flex justify-between text-neutral-700">
                 <span>Sudah Dibayar:</span>
-                <span className="font-mono font-bold text-amber-700">{formatRupiah(ticket.paidAmount || 0)}</span>
+                <span className="font-mono font-bold text-amber-700">{formatRupiah(paidAmount)}</span>
               </div>
             </div>
           </div>
@@ -223,7 +258,7 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
             <div className="text-center space-y-8 pt-2">
               <p className="font-semibold text-neutral-900">Teknisi LUTECH Padang,</p>
               <div className="pt-6 border-b border-neutral-400 w-32 mx-auto" />
-              <p className="font-bold text-neutral-950">({ticket.technicianName})</p>
+              <p className="font-bold text-neutral-950">({technician})</p>
             </div>
 
           </div>

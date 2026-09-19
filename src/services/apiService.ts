@@ -100,6 +100,34 @@ export const ApiService = {
     return [];
   },
 
+  async getTicketById(id: string): Promise<ServiceTicket | null> {
+    try {
+      const cleanId = id.trim();
+      if (!cleanId) return null;
+      const res = await fetch(`${API_BASE}/tickets/${encodeURIComponent(cleanId)}`);
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch (e) {
+      console.warn('API getTicketById warning:', e);
+    }
+    return null;
+  },
+
+  async searchTickets(query: string): Promise<ServiceTicket[]> {
+    try {
+      const cleanQ = query.trim();
+      if (!cleanQ) return [];
+      const res = await fetch(`${API_BASE}/tickets/search?q=${encodeURIComponent(cleanQ)}`);
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch (e) {
+      console.warn('API searchTickets warning:', e);
+    }
+    return [];
+  },
+
   async createTicket(ticket: ServiceTicket): Promise<void> {
     try {
       await fetch(`${API_BASE}/tickets`, {

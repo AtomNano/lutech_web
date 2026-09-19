@@ -262,13 +262,298 @@ async function startServer() {
     }
   });
 
+  // Dedicated Ticket Search (by ID, WhatsApp, or Customer Name)
+  app.get('/api/tickets/search', async (req, res) => {
+    try {
+      const q = String(req.query.q || '').trim();
+      if (!q) {
+        return res.json([]);
+      }
+
+      const cleanDigits = q.replace(/\D/g, '');
+      const cleanQ = `%${q}%`;
+      const cleanUpperQ = `%${q.toUpperCase()}%`;
+
+      let sql = `
+        SELECT data FROM lutech_tickets 
+        WHERE is_deleted = 0 AND (
+          UPPER(id) LIKE ? 
+          OR customer_name LIKE ?
+          OR customer_phone LIKE ?
+      `;
+      const params: any[] = [cleanUpperQ, cleanQ, cleanQ];
+
+      if (cleanDigits.length >= 4) {
+        sql += ` OR REPLACE(REPLACE(REPLACE(REPLACE(customer_phone, ' ', ''), '-', ''), '+', ''), '62', '0') LIKE ?`;
+        params.push(`%${cleanDigits.replace(/^62/, '0')}%`);
+      }
+
+      sql += `) ORDER BY created_at DESC LIMIT 15`;
+
+      const [rows]: any = await pool.query(sql, params);
+      const tickets = rows.map((r: any) => typeof r.data === 'string' ? JSON.parse(r.data) : r.data);
+      res.json(tickets);
+    } catch (error: any) {
+      console.error('Error searching tickets:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Standalone Printable Receipt / Invoice HTML View
+  app.get(['/api/tickets/:id/print', '/invoice/:id'], async (req, res) => {
+    try {
+      const { id } = req.params;
+      const cleanId = id.trim();
+      let [rows]: any = await pool.query(
+        'SELECT data FROM lutech_tickets WHERE UPPER(TRIM(id)) = UPPER(TRIM(?)) LIMIT 1', 
+        [cleanId]
+      );
+      if (!rows || rows.length === 0) {
+        return res.status(404).send('<!DOCTYPE html><html><body style="font-family:sans-serif;text-align:center;padding:50px;"><h2>Nota Tidak Ditemukan</h2><p>Nomor tiket servis tidak terdaftar dalam sistem LUTECH Padang.</p><a href="/" style="display:inline-block;margin-top:20px;padding:10px 20px;background:#FFC107;color:#000;text-decoration:none;border-radius:8px;font-weight:bold;">Kembali ke Beranda</a></body></html>');
+      }
+      const ticket = typeof rows[0].data === 'string' ? JSON.parse(rows[0].data) : rows[0].data;
+      
+      const laborFee = Number(ticket.laborFee || ticket.serviceFee || 0);
+      const partsFee = Number(ticket.partsFee || ticket.sparepartCost || 0);
+      const totalFee = Number(ticket.totalFee || (laborFee + partsFee) || 0);
+      const paidAmount = Number(ticket.paidAmount || (ticket.paymentStatus === 'paid' ? totalFee : 0));
+      const discount = Number(ticket.discount || 0);
+      const isPaid = ticket.paymentStatus === 'paid';
+      const repairItems = ticket.repairItems || [];
+      const formatRp = (n: number) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+
+      const html = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nota Servis ${ticket.id} - LUTECH Padang</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { background: #f3f4f6; color: #111827; padding: 24px; font-size: 13px; }
+    .invoice-wrapper { max-width: 800px; margin: 0 auto; background: #ffffff; padding: 40px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111827; padding-bottom: 20px; margin-bottom: 24px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-logo { width: 44px; height: 44px; background: #111827; color: #FFC107; font-weight: 900; font-size: 20px; display: flex; align-items: center; justify-content: center; border-radius: 8px; font-family: 'Outfit', sans-serif; }
+    .brand-title { font-family: 'Outfit', sans-serif; font-size: 24px; font-weight: 900; letter-spacing: -0.5px; }
+    .brand-title span { color: #d97706; }
+    .brand-sub { font-size: 11px; color: #4b5563; margin-top: 4px; line-height: 1.4; }
+    .invoice-meta { text-align: right; }
+    .invoice-badge { display: inline-block; background: #111827; color: #ffffff; font-weight: 800; font-size: 12px; padding: 4px 12px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; }
+    .ticket-id { font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 800; color: #111827; margin-top: 6px; }
+    .payment-tag { display: inline-block; margin-top: 6px; font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 9999px; }
+    .payment-tag.paid { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+    .payment-tag.unpaid { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+    .card { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px; }
+    .card-label { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #6b7280; margin-bottom: 4px; letter-spacing: 0.5px; }
+    .card-title { font-size: 14px; font-weight: 700; color: #111827; }
+    .card-desc { font-size: 12px; color: #4b5563; margin-top: 2px; }
+    .problem-box { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; margin-bottom: 20px; }
+    .problem-label { font-weight: 700; color: #111827; font-size: 12px; margin-bottom: 4px; }
+    .problem-text { color: #374151; font-size: 12px; line-height: 1.5; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+    th { background: #f3f4f6; text-align: left; padding: 10px 14px; font-size: 11px; font-weight: 700; color: #374151; border-bottom: 1px solid #e5e7eb; }
+    td { padding: 10px 14px; font-size: 12px; border-bottom: 1px solid #f3f4f6; color: #1f2937; }
+    td.mono { font-family: 'JetBrains Mono', monospace; }
+    td.text-right, th.text-right { text-align: right; }
+    .totals { display: flex; justify-content: flex-end; margin-bottom: 24px; }
+    .totals-box { width: 280px; }
+    .total-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 12px; color: #4b5563; }
+    .total-row.grand { border-top: 2px solid #111827; margin-top: 6px; padding-top: 8px; font-size: 15px; font-weight: 800; color: #111827; }
+    .footer { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; border-top: 1px solid #e5e7eb; padding-top: 20px; }
+    .warranty-title { font-size: 11px; font-weight: 800; text-transform: uppercase; color: #111827; margin-bottom: 6px; }
+    .warranty-list { font-size: 11px; color: #4b5563; padding-left: 16px; line-height: 1.5; }
+    .sign-box { text-align: center; }
+    .sign-role { font-size: 11px; font-weight: 600; color: #4b5563; }
+    .sign-space { height: 50px; border-bottom: 1px solid #9ca3af; width: 140px; margin: 0 auto 6px; }
+    .sign-name { font-size: 12px; font-weight: 700; color: #111827; }
+    .print-actions { max-width: 800px; margin: 0 auto 16px; display: flex; justify-content: space-between; align-items: center; }
+    .btn-print { background: #FFC107; color: #111827; border: none; padding: 10px 20px; font-weight: 800; font-size: 13px; border-radius: 8px; cursor: pointer; transition: 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    .btn-print:hover { background: #ffcd38; }
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .invoice-wrapper { box-shadow: none; border-radius: 0; padding: 0; max-width: 100%; }
+      .print-actions { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-actions">
+    <a href="/" style="color:#4b5563; text-decoration:none; font-size:12px; font-weight:600;">← Kembali ke Website LUTECH</a>
+    <button class="btn-print" onclick="window.print()">🖨️ Cetak Nota / Simpan PDF</button>
+  </div>
+
+  <div class="invoice-wrapper">
+    <div class="header">
+      <div>
+        <div class="brand">
+          <div class="brand-logo">LP</div>
+          <div class="brand-title">LUTECH <span>PADANG</span></div>
+        </div>
+        <div class="brand-sub">
+          <strong>Spesialis Servis Laptop • PC Custom Rig • IT Solutions</strong><br>
+          Jl. Alai Timur No. 4, Padang, Sumatera Barat<br>
+          WA: 0858-0578-6626 • Instagram: @lutech_padang
+        </div>
+      </div>
+      <div class="invoice-meta">
+        <span class="invoice-badge">NOTA SERVIS RESMI</span>
+        <div class="ticket-id">${ticket.id}</div>
+        <div style="font-size:11px; color:#6b7280; margin-top:2px;">Tgl: ${ticket.createdAt || new Date().toISOString().slice(0, 10)}</div>
+        <span class="payment-tag ${isPaid ? 'paid' : 'unpaid'}">
+          ${isPaid ? '● LUNAS (PAID)' : '○ BELUM LUNAS'}
+        </span>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="card-label">Data Pelanggan</div>
+        <div class="card-title">${ticket.customerName || '-'}</div>
+        <div class="card-desc">No. WhatsApp: ${ticket.customerPhone || '-'}</div>
+        <div class="card-desc">Alamat: ${ticket.customerAddress || 'Kota Padang'}</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Perangkat Servis</div>
+        <div class="card-title">${ticket.deviceBrand || '-'} ${(ticket.deviceModel || '')}</div>
+        <div class="card-desc">Tipe: ${(ticket.deviceType || 'laptop').toUpperCase()} | SN: ${ticket.deviceSerial || '-'}</div>
+        <div class="card-desc">Teknisi: ${ticket.technicianName || ticket.assignedTechnician || 'Tim Teknisi LUTECH'}</div>
+      </div>
+    </div>
+
+    <div class="problem-box">
+      <div class="problem-label">Keluhan Masuk:</div>
+      <div class="problem-text">${ticket.problemDescription || ticket.issueDescription || '-'}</div>
+      ${ticket.diagnosedProblem || ticket.diagnosis ? `
+      <div class="problem-label" style="margin-top:8px;">Hasil Diagnosa & Solusi:</div>
+      <div class="problem-text">${ticket.diagnosedProblem || ticket.diagnosis}</div>` : ''}
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>No</th>
+          <th>Rincian Jasa & Komponen</th>
+          <th>Kategori</th>
+          <th>Garansi</th>
+          <th class="text-right">Biaya</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${repairItems.length > 0 ? repairItems.map((item: any, idx: number) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td><strong>${item.name}</strong></td>
+          <td style="text-transform:capitalize;">${item.category || 'Jasa'}</td>
+          <td style="color:#d97706; font-weight:700;">${item.warranty || '30 Hari'}</td>
+          <td class="mono text-right">${formatRp(item.cost)}</td>
+        </tr>`).join('') : `
+        <tr>
+          <td>1</td>
+          <td><strong>Biaya Jasa Servis & Analisa Hardware</strong></td>
+          <td>Jasa</td>
+          <td style="color:#d97706; font-weight:700;">${ticket.warranty || '30 Hari'}</td>
+          <td class="mono text-right">${formatRp(laborFee || totalFee)}</td>
+        </tr>
+        ${partsFee > 0 ? `
+        <tr>
+          <td>2</td>
+          <td><strong>Penggantian Komponen / Sparepart</strong></td>
+          <td>Sparepart</td>
+          <td style="color:#d97706; font-weight:700;">${ticket.warranty || '30 Hari'}</td>
+          <td class="mono text-right">${formatRp(partsFee)}</td>
+        </tr>` : ''}`}
+      </tbody>
+    </table>
+
+    <div class="totals">
+      <div class="totals-box">
+        <div class="total-row">
+          <span>Biaya Jasa:</span>
+          <span style="font-family:'JetBrains Mono';">${formatRp(laborFee)}</span>
+        </div>
+        <div class="total-row">
+          <span>Biaya Sparepart:</span>
+          <span style="font-family:'JetBrains Mono';">${formatRp(partsFee)}</span>
+        </div>
+        ${discount > 0 ? `
+        <div class="total-row" style="color:#b45309; font-weight:700;">
+          <span>Diskon:</span>
+          <span style="font-family:'JetBrains Mono';">-${formatRp(discount)}</span>
+        </div>` : ''}
+        <div class="total-row grand">
+          <span>TOTAL BIAYA:</span>
+          <span style="font-family:'JetBrains Mono'; color:#d97706;">${formatRp(totalFee)}</span>
+        </div>
+        <div class="total-row" style="font-weight:700; color:#374151;">
+          <span>Sudah Dibayar:</span>
+          <span style="font-family:'JetBrains Mono';">${formatRp(paidAmount)}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div>
+        <div class="warranty-title">Ketentuan Garansi LUTECH Padang:</div>
+        <ol class="warranty-list">
+          <li>Garansi berlaku sesuai durasi yang tertera sejak tanggal pengambilan unit.</li>
+          <li>Garansi tidak berlaku jika: Segel rusak/sobek, terkena cairan baru, atau human error (terbanting).</li>
+          <li>Harap simpan nota ini atau nomor tiket digital saat melakukan klaim garansi.</li>
+        </ol>
+      </div>
+      <div class="sign-box">
+        <div class="sign-role">Teknisi LUTECH Padang,</div>
+        <div class="sign-space"></div>
+        <div class="sign-name">${ticket.technicianName || ticket.assignedTechnician || 'Admin LUTECH'}</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.send(html);
+    } catch (error: any) {
+      console.error('Error generating print receipt:', error);
+      res.status(500).send('Error generating invoice: ' + error.message);
+    }
+  });
+
+  // Get Ticket by ID or Phone Fallback
   app.get('/api/tickets/:id', async (req, res) => {
     try {
       const { id } = req.params;
-      const [rows]: any = await pool.query('SELECT data FROM lutech_tickets WHERE id = ? LIMIT 1', [id]);
+      const cleanId = id.trim();
+
+      // 1. Try exact ID (case-insensitive)
+      let [rows]: any = await pool.query(
+        'SELECT data FROM lutech_tickets WHERE UPPER(TRIM(id)) = UPPER(TRIM(?)) LIMIT 1', 
+        [cleanId]
+      );
+
+      // 2. If not found, try searching by phone number (if numeric or formatted)
+      if (!rows || rows.length === 0) {
+        const cleanDigits = cleanId.replace(/\D/g, '');
+        if (cleanDigits.length >= 7) {
+          [rows] = await pool.query(
+            `SELECT data FROM lutech_tickets 
+             WHERE is_deleted = 0 AND (
+               REPLACE(REPLACE(REPLACE(REPLACE(customer_phone, ' ', ''), '-', ''), '+', ''), '62', '0') LIKE ?
+               OR customer_phone LIKE ?
+             )
+             ORDER BY created_at DESC LIMIT 1`,
+            [`%${cleanDigits.replace(/^62/, '0')}%`, `%${cleanId}%`]
+          );
+        }
+      }
+
       if (!rows || rows.length === 0) {
         return res.status(404).json({ error: 'Ticket not found' });
       }
+
       const ticket = typeof rows[0].data === 'string' ? JSON.parse(rows[0].data) : rows[0].data;
       res.json(ticket);
     } catch (error: any) {
