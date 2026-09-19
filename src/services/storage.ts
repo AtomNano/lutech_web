@@ -535,7 +535,12 @@ export const StorageService = {
       saveToStorage(STORAGE_KEYS.STAFF_USERS, initialStaffUsers);
       return initialStaffUsers;
     }
-    return getFromStorage<StaffUser[]>(STORAGE_KEYS.STAFF_USERS, initialStaffUsers);
+    const list = getFromStorage<StaffUser[]>(STORAGE_KEYS.STAFF_USERS, initialStaffUsers);
+    if (!Array.isArray(list) || list.length === 0) {
+      saveToStorage(STORAGE_KEYS.STAFF_USERS, initialStaffUsers);
+      return initialStaffUsers;
+    }
+    return list;
   },
 
   saveStaffUsers(users: StaffUser[]): void {

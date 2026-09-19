@@ -180,7 +180,10 @@ export const FirebaseService = {
   // Firebase Auth Migration Login
   async authenticateStaff(identifier: string, passwordInput: string, localStaffList: StaffUser[]): Promise<{success: boolean, user?: StaffUser, error?: string}> {
     const cleanId = identifier.trim().toLowerCase();
-    const staffUser = localStaffList.find(u => u.username.toLowerCase() === cleanId || u.email.toLowerCase() === cleanId);
+    const effectiveStaffList = Array.isArray(localStaffList) && localStaffList.length > 0 
+      ? [...localStaffList, ...initialStaffUsers]
+      : initialStaffUsers;
+    const staffUser = effectiveStaffList.find(u => u.username.toLowerCase() === cleanId || u.email.toLowerCase() === cleanId);
     
     if (!staffUser) {
       return { success: false, error: 'Akun staf tidak ditemukan dalam sistem.' };
