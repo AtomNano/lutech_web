@@ -529,6 +529,12 @@ export const StorageService = {
 
   // Staff & RBAC Authentication
   getStaffUsers(): StaffUser[] {
+    const stored = localStorage.getItem(STORAGE_KEYS.STAFF_USERS);
+    if (!stored) {
+      // Fresh install — seed default admin account
+      saveToStorage(STORAGE_KEYS.STAFF_USERS, initialStaffUsers);
+      return initialStaffUsers;
+    }
     return getFromStorage<StaffUser[]>(STORAGE_KEYS.STAFF_USERS, initialStaffUsers);
   },
 

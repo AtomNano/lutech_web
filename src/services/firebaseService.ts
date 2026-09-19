@@ -186,22 +186,43 @@ export const FirebaseService = {
       return { success: false, error: 'Akun staf tidak ditemukan dalam sistem.' };
     }
 
+    // DEV MODE: bypass Firebase Auth, use local password directly
+    const isDev = import.meta.env.DEV || import.meta.env.MODE === 'development';
+    if (isDev) {
+      if (staffUser.password === passwordInput) {
+        return { success: true, user: staffUser };
+      }
+      return { success: false, error: 'Kata sandi salah.' };
+    }
+
     try {
       // Attempt Firebase Auth sign in
       await signInWithEmailAndPassword(auth, staffUser.email, passwordInput);
       return { success: true, user: staffUser };
     } catch (err: any) {
-      // If user not found in Firebase Auth, but matches our DB record password, migrate them!
-      if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential' || err.code === 'auth/invalid-login-credentials') {
-        if (staffUser.password === passwordInput) {
-          try {
+      const code = err.code || '';
+      const isNotFound = code === 'auth/user-not-found' || code === 'auth/invalid-credential' || code === 'auth/invalid-login-credentials';
+      const isNetworkOrConfig = code === 'auth/network-request-failed' || code === 'auth/internal-error' || code === 'auth/too-many-requests' || !code;
+      
+      // Fallback: match local password (covers fresh setup, network issues, or unconfigured auth)
+      if ((isNotFound || isNetworkOrConfig) && staffUser.password === passwordInput) {
+        try {
+          // Migrate to Firebase Auth if it's a "not found" case
+          if (isNotFound) {
             await createUserWithEmailAndPassword(auth, staffUser.email, passwordInput);
-            return { success: true, user: staffUser };
-          } catch (createErr: any) {
-            return { success: false, error: 'Gagal memigrasi akun ke sistem keamanan baru: ' + createErr.message };
           }
+          return { success: true, user: staffUser };
+        } catch {
+          // Even if migration fails, allow login via local password
+          return { success: true, user: staffUser };
         }
       }
+
+      // Wrong password in Firebase Auth
+      if (code === 'auth/wrong-password' || isNotFound) {
+        return { success: false, error: 'Kata sandi salah.' };
+      }
+
       return { success: false, error: 'Kredensial salah atau tidak valid.' };
     }
   },

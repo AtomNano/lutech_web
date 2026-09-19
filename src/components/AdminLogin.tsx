@@ -28,6 +28,8 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
   const [error, setError] = useState('');
   const [remainingAttempts, setRemainingAttempts] = useState<number | null>(null);
   
+  const [isLoading, setIsLoading] = useState(false);
+
   // Rate limit / lockout state
   const [isLocked, setIsLocked] = useState(false);
   const [lockCountdown, setLockCountdown] = useState(0);
@@ -70,7 +72,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLocked) return;
+    if (isLocked || isLoading) return;
 
     if (!identifier.trim()) {
       setError('Silakan masukkan Username atau Email staf.');
@@ -82,10 +84,12 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
       return;
     }
 
+    setIsLoading(true);
+    setError('');
     const localStaffList = StorageService.getStaffUsers();
     const authResult = await FirebaseService.authenticateStaff(identifier, password, localStaffList);
-    
     setIsLoading(false);
+
     if (authResult.success && authResult.user) {
       StorageService.loginStaff(authResult.user);
       setError('');
@@ -236,11 +240,23 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
           {/* Submit Button */}
           <button
             type="submit"
-            disabled={isLocked}
+            disabled={isLocked || isLoading}
             className="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 transition-all active:scale-95 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
           >
-            <span>Verifikasi & Masuk Dashboard</span>
-            <ArrowRight className="w-4 h-4" />
+            {isLoading ? (
+              <>
+                <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                </svg>
+                <span>Memverifikasi...</span>
+              </>
+            ) : (
+              <>
+                <span>Verifikasi &amp; Masuk Dashboard</span>
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
           </button>
         </form>
 
