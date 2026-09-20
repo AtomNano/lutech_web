@@ -1041,42 +1041,55 @@ html.light .divide-neutral-800\/60 > :not([hidden]) ~ :not([hidden]) {
   padding-bottom: env(safe-area-inset-bottom, 1rem);
 }
 
+
 /* ========================================================================= */
 /* PRINT STYLESHEET (Clean A4 / Thermal Receipt Printing)                   */
 /* ========================================================================= */
 @media print {
   @page {
-    margin: 10mm;
+    margin: 8mm 10mm;
     size: auto;
+  }
+
+  *, *::before, *::after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    box-sizing: border-box !important;
   }
 
   html, body {
     background: #ffffff !important;
-    color: #000000 !important;
+    color: #111827 !important;
     overflow: visible !important;
     height: auto !important;
     min-height: 0 !important;
-    font-size: 12pt !important;
+    font-size: 11pt !important;
   }
 
-  /* Hide entire page content */
+  /* Hide entire page content except print containers */
   body * {
     visibility: hidden;
   }
 
-  /* Make only the printable invoice visible and docked to top */
+  /* Make printable containers and all their contents visible */
   #printable-invoice-content,
-  #printable-invoice-content * {
+  #printable-invoice-content *,
+  #lutech-printable-report,
+  #lutech-printable-report *,
+  .printable-document,
+  .printable-document * {
     visibility: visible !important;
   }
 
-  #printable-invoice-content {
+  #printable-invoice-content,
+  #lutech-printable-report,
+  .printable-document {
     position: absolute !important;
     left: 0 !important;
     top: 0 !important;
     width: 100% !important;
     margin: 0 !important;
-    padding: 10mm 15mm !important;
+    padding: 5mm 10mm !important;
     background: #ffffff !important;
     color: #111827 !important;
     border: none !important;
@@ -1087,12 +1100,30 @@ html.light .divide-neutral-800\/60 > :not([hidden]) ~ :not([hidden]) {
     z-index: 999999 !important;
   }
 
+  /* Ensure tables paginate cleanly */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    page-break-inside: auto !important;
+  }
+
+  tr {
+    page-break-inside: avoid !important;
+    page-break-after: auto !important;
+  }
+
+  thead {
+    display: table-header-group !important;
+  }
+
   /* Hide print-hidden elements */
   .print\:hidden,
   .print-hidden,
   #pwa-install-prompt,
   nav,
-  footer {
+  footer,
+  aside,
+  header {
     display: none !important;
     visibility: hidden !important;
   }

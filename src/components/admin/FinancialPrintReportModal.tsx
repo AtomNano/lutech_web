@@ -7,9 +7,11 @@ import {
   ShieldCheck, 
   CheckCircle2, 
   Download,
-  Building2
+  Building2,
+  ExternalLink
 } from 'lucide-react';
 import { CompanyInfo, ServiceTicket, StaffUser } from '../../types';
+import { printElement, openElementInNewTab } from '../../utils/printHelper';
 
 interface FinancialPrintReportModalProps {
   isOpen: boolean;
@@ -47,7 +49,11 @@ export const FinancialPrintReportModal: React.FC<FinancialPrintReportModalProps>
   const inProgressCount = filteredTickets.filter(t => t.status === 'in_progress' || t.status === 'diagnosing').length;
 
   const handlePrint = () => {
-    window.print();
+    printElement(printRef.current, 'Laporan Keuangan & Operasional - LUTECH Padang');
+  };
+
+  const handleOpenNewTab = () => {
+    openElementInNewTab(printRef.current, 'Laporan Keuangan & Operasional - LUTECH Padang');
   };
 
   const currentDateStr = new Date().toLocaleDateString('id-ID', {
@@ -57,10 +63,10 @@ export const FinancialPrintReportModal: React.FC<FinancialPrintReportModalProps>
   });
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:static print:block print:p-0 print:bg-white print:overflow-visible print:inset-auto print:z-auto">
       
       {/* Container */}
-      <div className="w-full max-w-4xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[95vh] overflow-hidden">
+      <div className="w-full max-w-4xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[95vh] overflow-hidden print:static print:block print:max-h-none print:overflow-visible print:border-none print:shadow-none print:rounded-none print:w-full print:max-w-none print:bg-white print:p-0 print:m-0">
         
         {/* Top Controls Bar (Hidden during print) */}
         <div className="print:hidden flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/80 dark:bg-black/40">
@@ -90,8 +96,17 @@ export const FinancialPrintReportModal: React.FC<FinancialPrintReportModalProps>
             </select>
 
             <button
+              onClick={handleOpenNewTab}
+              className="px-3 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 font-bold text-xs flex items-center gap-1.5 transition-all border border-neutral-300 dark:border-neutral-700 cursor-pointer"
+              title="Buka tampilan di tab baru mandiri"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Tab Baru</span>
+            </button>
+
+            <button
               onClick={handlePrint}
-              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-black text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-black text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-95"
             >
               <Printer className="w-4 h-4" />
               <span>Cetak / PDF</span>
@@ -99,7 +114,7 @@ export const FinancialPrintReportModal: React.FC<FinancialPrintReportModalProps>
 
             <button
               onClick={onClose}
-              className="p-2 rounded-xl text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+              className="p-2 rounded-xl text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -107,10 +122,10 @@ export const FinancialPrintReportModal: React.FC<FinancialPrintReportModalProps>
         </div>
 
         {/* Printable Paper Area */}
-        <div className="overflow-y-auto p-4 sm:p-8 flex-1 bg-neutral-100 dark:bg-neutral-950/50">
+        <div className="overflow-y-auto p-4 sm:p-8 flex-1 bg-neutral-100 dark:bg-neutral-950/50 print:p-0 print:m-0 print:overflow-visible print:bg-white">
           <div 
             ref={printRef}
-            className="w-full max-w-3xl mx-auto bg-white text-neutral-900 p-6 sm:p-10 rounded-2xl shadow-sm border border-neutral-200 print:border-none print:shadow-none print:p-0 print:m-0"
+            className="w-full max-w-3xl mx-auto bg-white text-neutral-900 p-6 sm:p-10 rounded-2xl shadow-sm border border-neutral-200 print:border-none print:shadow-none print:p-0 print:m-0 print:max-w-none print:w-full printable-document"
             id="lutech-printable-report"
           >
             

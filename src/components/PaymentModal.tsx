@@ -287,8 +287,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
             <div className="space-y-2 pt-2">
               <button
-                onClick={() => window.print()}
-                className="w-full py-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 border border-neutral-300 dark:border-neutral-700 font-semibold text-xs flex items-center justify-center gap-2"
+                onClick={() => window.open(`/invoice/${encodeURIComponent(ticket.id)}`, '_blank')}
+                className="w-full py-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 border border-neutral-300 dark:border-neutral-700 font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 <span>Download / Cetak Nota Pembayaran Lunas</span>

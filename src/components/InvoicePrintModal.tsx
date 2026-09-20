@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { CompanyInfo, ServiceTicket } from '../types';
 import { initialCompanyInfo } from '../data/initialData';
+import { printElement } from '../utils/printHelper';
 
 interface InvoicePrintModalProps {
   ticket: ServiceTicket | null;
@@ -28,6 +29,7 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
   isOpen,
   onClose,
 }) => {
+  const invoiceRef = React.useRef<HTMLDivElement>(null);
   const safeCompany = companyInfo || initialCompanyInfo;
   if (!isOpen || !ticket) return null;
 
@@ -42,7 +44,7 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
   const technician = ticket.technicianName || ticket.assignedTechnician || 'Tim Teknisi LUTECH';
 
   const handlePrint = () => {
-    window.print();
+    printElement(invoiceRef.current, `Nota Servis ${ticket.id} - LUTECH Padang`);
   };
 
   const handleOpenStandalone = () => {
@@ -54,8 +56,8 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 print:p-0 print:bg-white touch-pan-y">
-      <div className="relative w-full max-w-3xl bg-white text-neutral-900 rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col print:max-h-none print:shadow-none print:border-none print:rounded-none">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 print:static print:block print:p-0 print:bg-white print:overflow-visible print:inset-auto print:z-auto touch-pan-y">
+      <div className="relative w-full max-w-3xl bg-white text-neutral-900 rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col print:static print:block print:max-h-none print:shadow-none print:border-none print:rounded-none print:w-full print:max-w-none print:p-0 print:m-0">
         
         {/* Modal Toolbar (Hidden on Print) */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-3 bg-neutral-900 text-white border-b border-neutral-800 print:hidden shrink-0">
@@ -89,7 +91,11 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
         </div>
 
         {/* Printable Invoice Container */}
-        <div id="printable-invoice-content" className="p-6 sm:p-10 space-y-6 text-xs text-neutral-800 bg-white overflow-y-auto overscroll-contain flex-1 touch-pan-y print:overflow-visible">
+        <div 
+          ref={invoiceRef}
+          id="printable-invoice-content" 
+          className="p-6 sm:p-10 space-y-6 text-xs text-neutral-800 bg-white overflow-y-auto overscroll-contain flex-1 touch-pan-y print:overflow-visible print:p-0 print:m-0 printable-document"
+        >
           
           {/* Header Row */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b-2 border-neutral-900 pb-5">
