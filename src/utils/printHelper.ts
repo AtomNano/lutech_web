@@ -62,6 +62,10 @@ export const printElement = (element: HTMLElement | null, documentTitle: string 
             font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
             font-size: 11pt !important;
           }
+          /* Force ALL content in isolated print frame to be 100% visible */
+          html, body, body *, .isolated-print-wrapper, .isolated-print-wrapper * {
+            visibility: visible !important;
+          }
           .isolated-print-wrapper {
             width: 100% !important;
             max-width: 820px !important;
@@ -86,11 +90,17 @@ export const printElement = (element: HTMLElement | null, documentTitle: string 
           }
           .print\\:hidden, .print-hidden {
             display: none !important;
+            visibility: hidden !important;
+          }
+          @media print {
+            body, body *, * {
+              visibility: visible !important;
+            }
           }
         </style>
       </head>
       <body>
-        <div class="isolated-print-wrapper">
+        <div id="lutech-printable-report" class="isolated-print-wrapper printable-document">
           ${element.innerHTML}
         </div>
       </body>
@@ -170,12 +180,13 @@ export const openElementInNewTab = (element: HTMLElement | null, documentTitle: 
             background: #f59e0b;
             color: #000;
             border: none;
-            padding: 8px 18px;
-            font-weight: 700;
+            padding: 9px 20px;
+            font-weight: 800;
             font-size: 13px;
             border-radius: 8px;
             cursor: pointer;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.12);
+            transition: all 0.2s;
           }
           .btn-print:hover {
             background: #d97706;
@@ -189,19 +200,28 @@ export const openElementInNewTab = (element: HTMLElement | null, documentTitle: 
             border-radius: 12px;
             box-shadow: 0 4px 20px rgba(0,0,0,0.06);
           }
+          /* CRITICAL: Guarantee all content in standalone tab is visible when printing */
           @media print {
-            body {
+            html, body {
               background: #ffffff !important;
+              color: #111827 !important;
               padding: 0 !important;
+              margin: 0 !important;
             }
-            .toolbar {
+            body, body *, .paper-wrapper, .paper-wrapper *, * {
+              visibility: visible !important;
+            }
+            .toolbar, .btn-print, .print-hidden, .print\\:hidden {
               display: none !important;
+              visibility: hidden !important;
             }
             .paper-wrapper {
               box-shadow: none !important;
               border-radius: 0 !important;
               padding: 0 !important;
               max-width: 100% !important;
+              width: 100% !important;
+              margin: 0 !important;
             }
             table {
               width: 100% !important;
@@ -222,7 +242,7 @@ export const openElementInNewTab = (element: HTMLElement | null, documentTitle: 
           <span style="font-weight:bold; color:#4b5563;">Pratinjau Cetak / PDF Laporan Resmi</span>
           <button class="btn-print" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
         </div>
-        <div class="paper-wrapper">
+        <div id="lutech-printable-report" class="paper-wrapper printable-document">
           ${element.innerHTML}
         </div>
       </body>

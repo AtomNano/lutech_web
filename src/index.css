@@ -1066,8 +1066,8 @@ html.light .divide-neutral-800\/60 > :not([hidden]) ~ :not([hidden]) {
     font-size: 11pt !important;
   }
 
-  /* Hide entire page content except print containers */
-  body * {
+  /* Hide SPA page content except print containers */
+  #root * {
     visibility: hidden;
   }
 
@@ -1077,7 +1077,11 @@ html.light .divide-neutral-800\/60 > :not([hidden]) ~ :not([hidden]) {
   #lutech-printable-report,
   #lutech-printable-report *,
   .printable-document,
-  .printable-document * {
+  .printable-document *,
+  .paper-wrapper,
+  .paper-wrapper *,
+  .isolated-print-wrapper,
+  .isolated-print-wrapper * {
     visibility: visible !important;
   }
 
