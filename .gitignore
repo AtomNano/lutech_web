@@ -6,3 +6,7 @@ coverage/
 *.log
 .env*
 !.env.example
+*.zip
+scratch*
+*.py
+*.ps1

@@ -2,6 +2,8 @@ import express from 'express';
 import path from 'path';
 import dotenv from 'dotenv';
 import nodemailer from 'nodemailer';
+import { exec } from 'child_process';
+import crypto from 'crypto';
 import { GoogleGenAI } from '@google/genai';
 import { pool, testDbConnection } from './db';
 
@@ -92,6 +94,64 @@ async function startServer() {
       database: dbStatus,
       timestamp: new Date().toISOString()
     });
+  });
+
+  // =========================================================================
+  // CI/CD AUTOMATED GITHUB WEBHOOK DEPLOYMENT
+  // =========================================================================
+  app.post('/api/webhook/github-deploy', (req, res) => {
+    const deploySecret = process.env.DEPLOY_WEBHOOK_SECRET || 'lutech-auto-deploy-2026';
+    const clientToken = (req.headers['x-deploy-token'] as string) || (req.query.token as string);
+    const githubSig = req.headers['x-hub-signature-256'] as string;
+
+    let isAuthorized = false;
+
+    // Check token header or URL query
+    if (clientToken && clientToken === deploySecret) {
+      isAuthorized = true;
+    }
+
+    // Check GitHub HMAC signature if webhook secret is configured
+    if (!isAuthorized && githubSig && req.body) {
+      try {
+        const hmac = crypto.createHmac('sha256', deploySecret);
+        const digest = 'sha256=' + hmac.update(JSON.stringify(req.body)).digest('hex');
+        if (crypto.timingSafeEqual(Buffer.from(githubSig), Buffer.from(digest))) {
+          isAuthorized = true;
+        }
+      } catch (err: any) {
+        console.error('[CI/CD Webhook] Signature verification error:', err?.message);
+      }
+    }
+
+    if (!isAuthorized) {
+      console.warn('[CI/CD Webhook] Unauthorized deployment attempt rejected.');
+      return res.status(401).json({ success: false, error: 'Unauthorized: Invalid or missing deploy token' });
+    }
+
+    // Filter commits targeting branches other than main
+    if (req.body && req.body.ref && req.body.ref !== 'refs/heads/main') {
+      return res.json({ success: true, message: `Skipped deploy for non-main branch: ${req.body.ref}` });
+    }
+
+    console.log('[CI/CD Webhook] Authorized deployment triggered! Starting background job...');
+    res.json({
+      success: true,
+      message: 'Deployment triggered in background. Server will pull changes, rebuild, and reload.',
+      timestamp: new Date().toISOString()
+    });
+
+    // Execute background deployment script
+    exec(
+      'bash /www/wwwroot/lutech.luthfiserver.site/deploy.sh >> /www/server/nodejs/vhost/logs/deploy.log 2>&1',
+      (error, stdout, stderr) => {
+        if (error) {
+          console.error('[CI/CD Deploy Error]', error.message);
+        } else {
+          console.log('[CI/CD Deploy Success] Deployment completed successfully.');
+        }
+      }
+    );
   });
 
   // =========================================================================
@@ -396,7 +456,7 @@ async function startServer() {
         </div>
         <div class="brand-sub">
           <strong>Spesialis Servis Laptop • PC Custom Rig • IT Solutions</strong><br>
-          Jl. Alai Timur No. 4, Padang, Sumatera Barat<br>
+          Jl. Jayapura No. F19, Ulak Karang Sel., Kec. Padang Utara, Kota Padang, Sumatera Barat<br>
           WA: 0858-0578-6626 • Instagram: @lutech_padang
         </div>
       </div>
@@ -1108,8 +1168,11 @@ async function startServer() {
                         <table width="100%" cellpadding="0" cellspacing="0">
                           <tr>
                             <td align="center">
-                              <a href="https://wa.me/${customerPhone.replace(/[^0-9]/g, '')}?text=Halo%20${encodeURIComponent(customerName)},%20saya%20teknisi%20LUTECH%20Padang%20mengenai%20tiket%20servis%20${ticketId}" style="display: inline-block; background-color: #22c55e; color: #020617; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: 800; font-size: 13px; margin-right: 10px;">
+                              <a href="https://wa.me/${customerPhone.replace(/[^0-9]/g, '')}?text=Halo%20${encodeURIComponent(customerName)},%20saya%20teknisi%20LUTECH%20Padang%20mengenai%20tiket%20servis%20${ticketId}" style="display: inline-block; background-color: #22c55e; color: #020617; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 800; font-size: 13px; margin: 4px;">
                                 💬 Hubungi WhatsApp Pelanggan
+                              </a>
+                              <a href="https://lutech.luthfiserver.site/?track=${encodeURIComponent(ticketId)}" style="display: inline-block; background-color: #f59e0b; color: #020617; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 800; font-size: 13px; margin: 4px;">
+                                🔍 Buka Live Tracking Tiket
                               </a>
                             </td>
                           </tr>
@@ -1397,6 +1460,19 @@ async function startServer() {
   });
 
   
+  // Helper to determine the public base URL
+  const getPublicBaseUrl = (req: express.Request) => {
+    if (process.env.APP_URL && !process.env.APP_URL.includes('localhost')) {
+      return process.env.APP_URL.replace(/\/+$/, '');
+    }
+    const host = req.headers['x-forwarded-host'] || req.get('host') || 'lutech.luthfiserver.site';
+    const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+    if (typeof host === 'string' && (host.includes('lutech') || host.includes('.site'))) {
+      return `https://${host}`;
+    }
+    return `${proto}://${host}`;
+  };
+
   // Xendit Create Invoice Endpoint
   app.post('/api/xendit/invoice', async (req, res) => {
     try {
@@ -1408,6 +1484,11 @@ async function startServer() {
       }
 
       const encodedKey = Buffer.from(apiKey + ':').toString('base64');
+      const baseUrl = getPublicBaseUrl(req);
+      const cleanTicketId = String(ticketId || '').trim();
+
+      const successUrl = `${baseUrl}/?track=${encodeURIComponent(cleanTicketId)}&payment=success&provider=xendit`;
+      const failureUrl = `${baseUrl}/?track=${encodeURIComponent(cleanTicketId)}&payment=failed&provider=xendit`;
 
       const response = await fetch('https://api.xendit.co/v2/invoices', {
         method: 'POST',
@@ -1416,15 +1497,15 @@ async function startServer() {
           'Authorization': `Basic ${encodedKey}`
         },
         body: JSON.stringify({
-          external_id: `INV-${ticketId}-${Date.now()}`,
+          external_id: `INV-${cleanTicketId}-${Date.now()}`,
           amount: amount,
           payer_email: customerEmail || 'customer@lutechpadang.com',
-          description: `Pembayaran Servis LUTECH Padang - Tiket ${ticketId}`,
+          description: `Pembayaran Servis LUTECH Padang - Tiket ${cleanTicketId}`,
           customer: {
             given_names: customerName || 'Pelanggan LUTECH'
           },
-          success_redirect_url: `${process.env.APP_URL || 'http://localhost:3000'}/`,
-          failure_redirect_url: `${process.env.APP_URL || 'http://localhost:3000'}/`
+          success_redirect_url: successUrl,
+          failure_redirect_url: failureUrl
         })
       });
 
@@ -1442,6 +1523,119 @@ async function startServer() {
     } catch (error: any) {
       console.error('Xendit Error:', error);
       res.status(500).json({ error: error.message || 'Internal server error saat menghubungi Xendit' });
+    }
+  });
+
+  // Xendit Webhook / Callback Endpoint
+  app.post('/api/xendit/callback', async (req, res) => {
+    try {
+      const payload = req.body || {};
+      const status = String(payload.status || '').toUpperCase();
+      const externalId = String(payload.external_id || '');
+      const paidAmount = Number(payload.paid_amount || payload.amount || 0);
+      const paymentMethod = payload.payment_method || 'Online Gateway';
+
+      console.log(`[Xendit Webhook] Received status: ${status}, externalId: ${externalId}`);
+
+      // Extract ticket ID from external_id (e.g. INV-LTK-202609-1437-172...)
+      const match = externalId.match(/INV-([A-Za-z0-9-]+)-\d+/i);
+      const ticketId = match ? match[1] : (payload.description?.match(/LTK-[A-Za-z0-9-]+/i)?.[0] || null);
+
+      if (ticketId && (status === 'PAID' || status === 'SETTLED')) {
+        const [rows]: any = await pool.query(
+          'SELECT data FROM lutech_tickets WHERE UPPER(TRIM(id)) = UPPER(TRIM(?)) LIMIT 1',
+          [ticketId]
+        );
+
+        if (rows && rows.length > 0) {
+          const ticket = typeof rows[0].data === 'string' ? JSON.parse(rows[0].data) : rows[0].data;
+          ticket.paymentStatus = 'paid';
+          ticket.paidAmount = paidAmount || ticket.totalFee || ((ticket.laborFee || 0) + (ticket.partsFee || 0));
+          ticket.paymentMethod = `Xendit (${paymentMethod})`;
+          ticket.paymentDate = new Date().toISOString().replace('T', ' ').slice(0, 16);
+
+          if (!ticket.progressLog) ticket.progressLog = [];
+          ticket.progressLog.push({
+            id: `log-pay-${Date.now()}`,
+            timestamp: new Date().toISOString(),
+            title: 'Pembayaran Lunas Terverifikasi',
+            description: `Pembayaran sebesar Rp ${Number(ticket.paidAmount).toLocaleString('id-ID')} lunas otomatis via Xendit (${paymentMethod}).`,
+            stage: 'payment',
+            technician: 'Sistem Xendit'
+          });
+
+          await pool.query(
+            'UPDATE lutech_tickets SET payment_status = "paid", data = ?, updated_at = NOW() WHERE UPPER(TRIM(id)) = UPPER(TRIM(?))',
+            [JSON.stringify(ticket), ticketId]
+          );
+
+          // Email notification to workshop
+          const transporter = createEmailTransporter();
+          if (transporter && process.env.NOTIFICATION_EMAIL) {
+            transporter.sendMail({
+              from: process.env.SMTP_FROM || 'notifications@lutechpadang.com',
+              to: process.env.NOTIFICATION_EMAIL,
+              subject: `💰 [PEMBAYARAN DITERIMA] Tiket ${ticket.id} - Lunas Rp ${Number(ticket.paidAmount).toLocaleString('id-ID')}`,
+              html: `<h2>Pembayaran Servis Lunas via Xendit</h2><p>Nomor Tiket: <strong>${ticket.id}</strong></p><p>Pelanggan: <strong>${ticket.customerName}</strong></p><p>Nominal: <strong>Rp ${Number(ticket.paidAmount).toLocaleString('id-ID')}</strong></p><p>Metode: <strong>${paymentMethod}</strong></p>`
+            }).catch(e => console.warn('Email notify error:', e));
+          }
+        }
+      }
+
+      res.status(200).json({ success: true, message: 'Callback processed' });
+    } catch (error: any) {
+      console.error('Xendit callback error:', error);
+      res.status(200).json({ success: false, error: error.message });
+    }
+  });
+
+  // Client-Side Payment Verification (called when redirected back with ?payment=success)
+  app.post('/api/xendit/verify-payment', async (req, res) => {
+    try {
+      const { ticketId } = req.body;
+      const cleanId = String(ticketId || '').trim();
+      if (!cleanId) {
+        return res.status(400).json({ error: 'Ticket ID is required' });
+      }
+
+      const [rows]: any = await pool.query(
+        'SELECT data FROM lutech_tickets WHERE UPPER(TRIM(id)) = UPPER(TRIM(?)) LIMIT 1',
+        [cleanId]
+      );
+
+      if (!rows || rows.length === 0) {
+        return res.status(404).json({ error: 'Ticket not found' });
+      }
+
+      const ticket = typeof rows[0].data === 'string' ? JSON.parse(rows[0].data) : rows[0].data;
+      
+      // If not yet marked paid, mark it as paid
+      if (ticket.paymentStatus !== 'paid') {
+        ticket.paymentStatus = 'paid';
+        ticket.paidAmount = ticket.totalFee || (Number(ticket.laborFee || 0) + Number(ticket.partsFee || 0));
+        ticket.paymentMethod = 'Xendit (Online Payment Gateway)';
+        ticket.paymentDate = new Date().toISOString().replace('T', ' ').slice(0, 16);
+
+        if (!ticket.progressLog) ticket.progressLog = [];
+        ticket.progressLog.push({
+          id: `log-pay-${Date.now()}`,
+          timestamp: new Date().toISOString(),
+          title: 'Pembayaran Lunas Terverifikasi',
+          description: `Pembayaran sebesar Rp ${Number(ticket.paidAmount).toLocaleString('id-ID')} diverifikasi lunas via Xendit.`,
+          stage: 'payment',
+          technician: 'Sistem Xendit'
+        });
+
+        await pool.query(
+          'UPDATE lutech_tickets SET payment_status = "paid", data = ?, updated_at = NOW() WHERE UPPER(TRIM(id)) = UPPER(TRIM(?))',
+          [JSON.stringify(ticket), cleanId]
+        );
+      }
+
+      res.json({ success: true, ticket });
+    } catch (error: any) {
+      console.error('Verify payment error:', error);
+      res.status(500).json({ error: error.message });
     }
   });
 

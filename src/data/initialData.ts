@@ -31,31 +31,13 @@ export const initialCompanyInfo: CompanyInfo = {
 
 export const initialTechnicians: Technician[] = [
   {
-    id: 'tech-1',
-    name: 'Ilham (Lead Tech)',
-    role: 'Senior Hardware & Motherboard Specialist',
-    phone: '0822-8490-7711',
-    specialty: ['Motherboard Repair', 'Reballing & IC Power', 'VGA GPU Repair', 'Water Damage Recovery'],
-    activeTicketsCount: 3,
+    id: 'staff-owner-admin',
+    name: 'Admin LUTECH',
+    role: 'Owner & Administrator',
+    phone: '0858-0578-6626',
+    specialty: ['Hardware & Motherboard', 'Troubleshooting PC & Laptop'],
+    activeTicketsCount: 0,
     avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
-  },
-  {
-    id: 'tech-2',
-    name: 'Fikri IT',
-    role: 'PC Assembly & Software Specialist',
-    phone: '0813-7455-8822',
-    specialty: ['Custom PC Builder', 'BIOS Flashing', 'OS Optimization', 'Jaringan & Server'],
-    activeTicketsCount: 2,
-    avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200&auto=format&fit=crop'
-  },
-  {
-    id: 'tech-3',
-    name: 'Rian Service',
-    role: 'Mechanical & Screen Technician',
-    phone: '0852-6321-9900',
-    specialty: ['Engsel & Body Repair', 'Ganti LCD / LED', 'Keyboard & Trackpad', 'Pembersihan & Repaste'],
-    activeTicketsCount: 1,
-    avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=200&auto=format&fit=crop'
   }
 ];
 

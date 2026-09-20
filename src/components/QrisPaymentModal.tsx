@@ -495,19 +495,52 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
             {/* Optional Proof Upload */}
             {paymentTab !== 'online' && (
               <div className="p-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-dashed border-neutral-300 dark:border-neutral-800 space-y-2 text-xs">
-                <label className="block text-neutral-700 dark:text-neutral-300 font-medium">
-                  Upload Bukti Transfer / Screenshot (WAJIB)
-                </label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleSimulateProofUpload}
-                  className="w-full text-neutral-600 dark:text-neutral-400 text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-neutral-200 file:text-neutral-800 dark:file:bg-neutral-800 dark:file:text-neutral-200 hover:file:bg-neutral-300 dark:hover:file:bg-neutral-700 cursor-pointer"
-                />
-                {proofImage && (
-                  <div className="flex items-center gap-2 text-amber-600 dark:text-amber-500 text-[11px]">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Foto bukti siap dikirimkan</span>
+                <div className="flex items-center justify-between">
+                  <label className="block text-neutral-700 dark:text-neutral-300 font-medium">
+                    Upload Bukti Transfer / Screenshot (WAJIB)
+                  </label>
+                  {proofImage && (
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Siap Dikirim
+                    </span>
+                  )}
+                </div>
+
+                {!proofImage ? (
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleSimulateProofUpload}
+                    className="w-full text-neutral-600 dark:text-neutral-400 text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-neutral-200 file:text-neutral-800 dark:file:bg-neutral-800 dark:file:text-neutral-200 hover:file:bg-neutral-300 dark:hover:file:bg-neutral-700 cursor-pointer"
+                  />
+                ) : (
+                  <div className="space-y-2">
+                    <div className="relative aspect-video max-h-48 w-full rounded-lg overflow-hidden border border-neutral-200 dark:border-neutral-700 bg-neutral-900 group">
+                      <img
+                        src={proofImage}
+                        alt="Preview Bukti Transfer"
+                        className="w-full h-full object-contain"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setProofImage(null)}
+                        className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/70 hover:bg-red-600 text-white transition-colors"
+                        title="Hapus / Ganti Bukti Transfer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-neutral-500">
+                      <span>✓ Gambar bukti transfer terlampir</span>
+                      <button
+                        type="button"
+                        onClick={() => setProofImage(null)}
+                        className="text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
+                      >
+                        Ganti Foto
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

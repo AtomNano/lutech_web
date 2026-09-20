@@ -45,8 +45,13 @@ import {
   Menu,
   HelpCircle,
   ExternalLink,
-  ChevronLeft
-, RefreshCcw } from 'lucide-react';
+  ChevronLeft,
+  RefreshCcw,
+  LayoutGrid,
+  List,
+  CreditCard,
+  Download
+} from 'lucide-react';
 import { 
   ServiceTicket, 
   Technician, 
@@ -67,6 +72,8 @@ import { PaymentHistoryTab } from './admin/PaymentHistoryTab';
 import { ServicesManagementTab } from './admin/ServicesManagementTab';
 import { FaqManagementTab } from './admin/FaqManagementTab';
 import { StaffManagementTab } from './admin/StaffManagementTab';
+import { AnalyticsCharts } from './admin/AnalyticsCharts';
+import { TechnicianCommissionTab } from './admin/TechnicianCommissionTab';
 import { FinancialPrintReportModal } from './admin/FinancialPrintReportModal';
 import { WalkInTicketModal } from './admin/WalkInTicketModal';
 import { QrisUploadField } from './admin/QrisUploadField';
@@ -104,7 +111,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [technicianFilter, setTechnicianFilter] = useState<string>('all');
+  const [ticketViewLayout, setTicketViewLayout] = useState<'cards' | 'table'>('cards');
+  const [editModalTab, setEditModalTab] = useState<'status' | 'billing' | 'photos'>('status');
   const [settingsSubTab, setSettingsSubTab] = useState<'profile' | 'staff'>('profile');
+
+  // Available technicians synced with registered staff / logged-in staff
+  const staffList = StorageService.getStaffUsers();
+  const availableTechnicians = staffList.length > 0
+    ? staffList.map(s => ({ id: s.id, name: s.name, role: s.roleLabel || s.role }))
+    : (currentStaffUser ? [{ id: currentStaffUser.id, name: currentStaffUser.name, role: currentStaffUser.roleLabel || currentStaffUser.role }] : technicians);
 
   // Walk-In POS Modal
   const [isWalkInModalOpen, setIsWalkInModalOpen] = useState(false);
@@ -221,7 +236,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setSelectedTicketIdForPortfolio('');
     setPortTitle(''); setPortCategory('Service Motherboard'); setPortDeviceModel('');
     setPortCustomerInitials(''); setPortProblem(''); setPortSolution('');
-    setPortComponents(''); setPortInstagramUrl(''); setPortMediaType('video');
+    setPortComponents(''); setPortInstagramUrl(''); setPortMediaType('image');
     setPortMediaUrl(''); setPortThumbnailUrl('');
     setPortBeforeImageUrl(''); setPortAfterImageUrl('');
     setPortTicketId(''); setPortTechnicianName('');
@@ -356,6 +371,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const componentsList = portComponents.split(',').map(s => s.trim()).filter(Boolean);
     const fallbackThumb = portThumbnailUrl || portAfterImageUrl || portBeforeImageUrl || 'https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?q=80&w=800&auto=format&fit=crop';
     
+    // Check if there is a genuine video file or reels stream
+    const hasValidVideoUrl = Boolean(
+      portMediaUrl &&
+      !portMediaUrl.startsWith('data:image/') &&
+      !portMediaUrl.match(/\.(jpeg|jpg|png|webp|gif|svg)$/i) &&
+      (portMediaUrl.match(/\.(mp4|webm|ogg|mov)$/i) || portMediaUrl.includes('video') || portMediaUrl.includes('blob:'))
+    );
+    const hasInstagramReel = Boolean(portInstagramUrl && portInstagramUrl.includes('/reel/'));
+    const resolvedMediaType: 'image' | 'video' = (portMediaType === 'video' && (hasValidVideoUrl || hasInstagramReel)) ? 'video' : 'image';
+    const resolvedMediaUrl = hasValidVideoUrl ? portMediaUrl : fallbackThumb;
+
     const newPort = {
       title: portTitle,
       category: portCategory,
@@ -365,8 +391,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       solution: portSolution,
       replacedComponents: componentsList,
       instagramUrl: portInstagramUrl,
-      mediaType: portMediaType,
-      mediaUrl: portMediaUrl || fallbackThumb,
+      mediaType: resolvedMediaType,
+      mediaUrl: resolvedMediaUrl,
       thumbnailUrl: fallbackThumb,
       beforeImageUrl: portBeforeImageUrl,
       afterImageUrl: portAfterImageUrl,
@@ -533,6 +559,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const activeServices = activeTickets.filter(t => t.status !== 'completed' && t.status !== 'cancelled').length;
   const completedServices = activeTickets.filter(t => t.status === 'completed').length;
   const readyPickup = activeTickets.filter(t => t.status === 'ready_for_pickup').length;
+  const pendingActionCount = activeTickets.filter(t => t.status === 'pending' || t.paymentStatus === 'pending_verification').length;
+
+  const isTechnician = currentStaffUser?.role === 'technician';
+
+  useEffect(() => {
+    if (isTechnician && (activeTab === 'payments' || activeTab === 'settings' || activeTab === 'faq' || activeTab === 'services')) {
+      setActiveTab('tickets');
+    }
+  }, [isTechnician, activeTab]);
 
   // Filtered Tickets
   const filteredTickets = tickets.filter(t => {
@@ -584,14 +619,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleOpenEdit = (ticket: ServiceTicket) => {
     setEditingTicket(ticket);
     setEditStatus(ticket.status);
-    setEditTechnician(ticket.assignedTechnician || '');
+    setEditTechnician(ticket.assignedTechnician || currentStaffUser?.name || (availableTechnicians[0]?.name || ''));
     setEditDiagnosis(ticket.diagnosis || ticket.diagnosedProblem || '');
     setEditSparepartCost(ticket.sparepartCost || ticket.partsFee || 0);
     setEditServiceFee(ticket.serviceFee || ticket.laborFee || 0);
     setEditWarranty(ticket.warranty || '30 Hari Garansi Resmi LUTECH');
     setEditPaymentStatus(ticket.paymentStatus);
     setNewProgressNote('');
-    setNewProgressTech(ticket.assignedTechnician || 'Tim Teknisi LUTECH');
+    setNewProgressTech(ticket.assignedTechnician || currentStaffUser?.name || 'Tim Teknisi LUTECH');
+    setEditModalTab('status');
 
     // Load documentation photos & replaced components
     setEditBeforeImage(ticket.beforeImageUrl || (ticket.media?.find(m => m.stage === 'before')?.url) || '');
@@ -706,8 +742,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const sendWhatsAppUpdate = (ticket: ServiceTicket) => {
+    const origin = window.location.origin || 'https://lutech.luthfiserver.site';
+    const trackingUrl = `${origin}/?track=${encodeURIComponent(ticket.id)}`;
     const text = encodeURIComponent(
-      `Halo Kak *${ticket.customerName}*,\n\nIni kabar perkembangan pengerjaan unit *${ticket.deviceBrand}* di *LUTECH Service & Solution Padang*.\n\nNomor Tiket: *${ticket.id}*\nStatus Terkini: *${ticket.status.toUpperCase()}*\nDiagnosa/Catatan: ${ticket.diagnosis || 'Sedang dalam penanganan teknisi'}\nTotal Biaya: Rp ${(ticket.totalFee || 0).toLocaleString('id-ID')}\nStatus Pembayaran: *${ticket.paymentStatus.toUpperCase()}*\n\nCek live tracking detail & foto pengerjaan di web kami: ${window.location.origin}\n\nTerima kasih atas kepercayaannya pada LUTECH!`
+      `Halo Kak *${ticket.customerName}*,\n\n` +
+      `Ini kabar perkembangan pengerjaan unit *${ticket.deviceBrand}* di *LUTECH Service & Solution Padang*.\n\n` +
+      `📌 *Nomor Tiket*: *${ticket.id}*\n` +
+      `⚡ *Status Terkini*: *${ticket.status.toUpperCase()}*\n` +
+      `👨‍🔧 *Teknisi*: ${ticket.assignedTechnician || 'Tim Teknisi LUTECH'}\n` +
+      `🔍 *Diagnosa/Catatan*: ${ticket.diagnosis || 'Sedang dalam penanganan teknisi'}\n` +
+      `💰 *Total Biaya*: Rp ${(ticket.totalFee || 0).toLocaleString('id-ID')}\n` +
+      `💳 *Status Pembayaran*: *${ticket.paymentStatus.toUpperCase()}*\n\n` +
+      `Pantau live status pengerjaan, foto bukti komponen, dan detail servis Anda secara online di link langsung (tanpa perlu salin nomor tiket):\n` +
+      `👉 ${trackingUrl}\n\n` +
+      `Terima kasih atas kepercayaannya pada LUTECH!`
     );
     window.open(`https://wa.me/62${ticket.customerPhone.replace(/^0/, '')}?text=${text}`, '_blank');
   };
@@ -728,6 +776,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     document.body.removeChild(link);
   };
 
+  const handleDownloadProof = (proofUrl?: string, ticketId?: string) => {
+    if (!proofUrl) return;
+    try {
+      const a = document.createElement('a');
+      a.href = proofUrl;
+      a.download = `Bukti_Transfer_${ticketId || 'LUTECH'}.jpg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    } catch (e) {
+      window.open(proofUrl, '_blank');
+    }
+  };
+
   return (
     <div className="h-[100dvh] w-full bg-neutral-100 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 flex flex-col md:flex-row overflow-hidden">
 
@@ -743,8 +805,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <div className="flex items-center gap-2">
           <ThemeToggle />
           <button
+            type="button"
+            onClick={() => {
+              if (window.confirm('Keluar dari sesi admin LUTECH?')) {
+                onLogout();
+              }
+            }}
+            className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 transition-colors cursor-pointer"
+            title="Keluar Akun (Logout)"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
+          <button
             onClick={() => setMobileSidebarOpen(true)}
             className="p-2 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 cursor-pointer"
+            title="Buka Menu"
           >
             <Menu className="w-5 h-5" />
           </button>
@@ -761,6 +836,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         }}
         currentStaffUser={currentStaffUser}
         ticketsCount={tickets.length}
+        pendingActionCount={pendingActionCount}
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
         onExitToWebsite={onExitToWebsite || (() => {})}
@@ -768,7 +844,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col min-w-0 h-[100dvh] bg-neutral-50 dark:bg-black overflow-y-auto">
+      <main className="flex-1 flex flex-col min-w-0 h-[100dvh] bg-neutral-100 dark:bg-neutral-950 overflow-y-auto">
         
         {/* Top Header Bar inside Dashboard */}
         <header className="sticky top-0 z-20 hidden md:flex items-center justify-between px-6 py-4 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-neutral-200 dark:border-neutral-800">
@@ -805,6 +881,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <h1 className="font-heading font-black text-lg text-neutral-950 dark:text-white">
                   {activeTab === 'dashboard' && 'Dashboard Workshop & Analitik'}
                   {activeTab === 'tickets' && 'Daftar Tiket & Servis Perangkat'}
+                  {activeTab === 'analytics' && 'Grafik & Analitik Performa Bisnis'}
+                  {activeTab === 'commissions' && 'Sistem Pembagian Jasa & Hak Teknisi'}
                   {activeTab === 'payments' && 'Riwayat Transaksi & Pendapatan'}
                   {activeTab === 'services' && 'Kelola Katalog Layanan & Biaya (CRUD)'}
                   {activeTab === 'faq' && 'Kelola Pertanyaan & Jawaban (FAQ)'}
@@ -864,38 +942,40 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </header>
 
         {/* Content Wrapper */}
-        <div className="p-4 sm:p-6 lg:p-8 space-y-6 flex-1">
+        <div className="p-4 sm:p-6 lg:p-8 pb-28 md:pb-8 space-y-6 flex-1">
 
           {/* Metric Cards (shown on dashboard and tickets tabs) */}
           {(activeTab === 'dashboard' || activeTab === 'tickets') && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               
-              {/* Total Omset */}
-              <div className="p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-sm space-y-2">
-                <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
-                  <span className="text-xs font-medium">Total Omset Lunas</span>
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
-                    <DollarSign className="w-4 h-4" />
+              {/* Total Omset (Owner & Super Admin Only) */}
+              {!isTechnician && (
+                <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 shadow-sm space-y-2">
+                  <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
+                    <span className="text-xs font-medium">Total Omset Lunas</span>
+                    <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
+                      <DollarSign className="w-4 h-4" />
+                    </div>
+                  </div>
+                  <p className="font-heading font-extrabold text-lg sm:text-2xl text-amber-600 dark:text-amber-400 font-mono">
+                    Rp {totalRevenue.toLocaleString('id-ID')}
+                  </p>
+                  <div className="flex items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+                    <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
+                    <span className="truncate">Laba: <strong className="text-neutral-800 dark:text-neutral-200 font-mono">Rp {netProfit.toLocaleString('id-ID')}</strong></span>
                   </div>
                 </div>
-                <p className="font-heading font-extrabold text-xl sm:text-2xl text-amber-600 dark:text-amber-500 font-mono">
-                  Rp {totalRevenue.toLocaleString('id-ID')}
-                </p>
-                <div className="flex items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400">
-                  <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Laba Bersih: <strong className="text-neutral-800 dark:text-neutral-200 font-mono">Rp {netProfit.toLocaleString('id-ID')}</strong></span>
-                </div>
-              </div>
+              )}
 
               {/* Active Repairs */}
-              <div className="p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-sm space-y-2">
+              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 shadow-sm space-y-2">
                 <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
-                  <span className="text-xs font-medium">Servis Dalam Pengerjaan</span>
+                  <span className="text-xs font-medium">Sedang Dikerjakan</span>
                   <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
                     <Clock className="w-4 h-4" />
                   </div>
                 </div>
-                <p className="font-heading font-extrabold text-xl sm:text-2xl text-amber-600 dark:text-amber-500 font-mono">
+                <p className="font-heading font-extrabold text-lg sm:text-2xl text-amber-600 dark:text-amber-400 font-mono">
                   {activeServices} <span className="text-xs text-neutral-500 dark:text-neutral-400 font-normal">Unit</span>
                 </p>
                 <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
@@ -904,155 +984,160 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Completed Services */}
-              <div className="p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-sm space-y-2">
+              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 shadow-sm space-y-2">
                 <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
                   <span className="text-xs font-medium">Unit Sukses Selesai</span>
-                  <div className="w-8 h-8 rounded-lg bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 flex items-center justify-center text-amber-500">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-500">
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
                 </div>
-                <p className="font-heading font-extrabold text-xl sm:text-2xl text-amber-600 dark:text-amber-500 font-mono">
+                <p className="font-heading font-extrabold text-lg sm:text-2xl text-emerald-600 dark:text-emerald-400 font-mono">
                   {completedServices} <span className="text-xs text-neutral-500 dark:text-neutral-400 font-normal">Unit</span>
                 </p>
                 <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                  Tingkat kepuasan customer 99.4%
+                  Kepuasan customer 99.4%
                 </p>
               </div>
 
               {/* Active Technicians */}
-              <div className="p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-sm space-y-2">
+              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 shadow-sm space-y-2">
                 <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
                   <span className="text-xs font-medium">Teknisi Bertugas</span>
                   <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
                     <Users className="w-4 h-4" />
                   </div>
                 </div>
-                <p className="font-heading font-extrabold text-xl sm:text-2xl text-amber-600 dark:text-amber-500 font-mono">
-                  {technicians.length} <span className="text-xs text-neutral-500 dark:text-neutral-400 font-normal">Orang</span>
+                <p className="font-heading font-extrabold text-lg sm:text-2xl text-amber-600 dark:text-amber-400 font-mono">
+                  {availableTechnicians.length} <span className="text-xs text-neutral-500 dark:text-neutral-400 font-normal">Orang</span>
                 </p>
                 <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                  Standar SOP pengerjaan video Instagram
+                  Staf / Teknisi terdaftar di sistem
                 </p>
               </div>
 
             </div>
           )}
 
+
           {/* TAB 0: DASHBOARD EXECUTIVE OVERVIEW */}
           {activeTab === 'dashboard' && (
-            <div className="space-y-6">
+            <div className="space-y-4 sm:space-y-6">
               
               {/* Quick Actions Shortcuts Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div className="grid grid-cols-3 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => setIsWalkInModalOpen(true)}
-                  className="p-4 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-left transition-all group cursor-pointer"
+                  className="p-3 sm:p-4 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 text-left transition-all group cursor-pointer"
                 >
-                  <div className="w-9 h-9 rounded-xl bg-amber-500 text-neutral-950 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
-                    <Plus className="w-5 h-5" />
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-500 text-neutral-950 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
+                    <Plus className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <span className="font-bold text-xs text-neutral-900 dark:text-white block">+ Intake Unit</span>
-                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400">Walk-In Pelanggan</span>
+                  <span className="font-bold text-xs text-neutral-900 dark:text-white block leading-tight">+ Intake</span>
+                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400 hidden sm:block">Walk-In</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveTab('tickets')}
-                  className="p-4 rounded-2xl bg-white dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 text-left transition-all group cursor-pointer"
+                  className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-left transition-all group cursor-pointer"
                 >
-                  <div className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-amber-500 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
-                    <Laptop className="w-5 h-5" />
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-amber-500 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
+                    <Laptop className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <span className="font-bold text-xs text-neutral-900 dark:text-white block">Kelola Tiket</span>
-                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400">{tickets.length} total tiket</span>
+                  <span className="font-bold text-xs text-neutral-900 dark:text-white block leading-tight">Tiket</span>
+                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400 hidden sm:block">{tickets.length} total</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveTab('services')}
-                  className="p-4 rounded-2xl bg-white dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 text-left transition-all group cursor-pointer"
+                  className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-left transition-all group cursor-pointer"
                 >
-                  <div className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-amber-500 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
-                    <Wrench className="w-5 h-5" />
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-amber-500 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
+                    <Wrench className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <span className="font-bold text-xs text-neutral-900 dark:text-white block">Katalog Layanan</span>
-                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400">CRUD Biaya & Garansi</span>
+                  <span className="font-bold text-xs text-neutral-900 dark:text-white block leading-tight">Layanan</span>
+                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400 hidden sm:block">Katalog & Biaya</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveTab('portfolios')}
-                  className="p-4 rounded-2xl bg-white dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 text-left transition-all group cursor-pointer"
+                  className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-left transition-all group cursor-pointer"
                 >
-                  <div className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-pink-500 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
-                    <Instagram className="w-5 h-5" />
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-pink-500 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
+                    <Instagram className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <span className="font-bold text-xs text-neutral-900 dark:text-white block">Portofolio Reels</span>
-                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400">Dokumentasi Servis</span>
+                  <span className="font-bold text-xs text-neutral-900 dark:text-white block leading-tight">Portofolio</span>
+                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400 hidden sm:block">Reels Servis</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveTab('faq')}
-                  className="p-4 rounded-2xl bg-white dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 text-left transition-all group cursor-pointer"
+                  className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-left transition-all group cursor-pointer"
                 >
-                  <div className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-amber-500 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
-                    <HelpCircle className="w-5 h-5" />
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-amber-500 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
+                    <HelpCircle className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <span className="font-bold text-xs text-neutral-900 dark:text-white block">Kelola FAQ</span>
-                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400">Tanya Jawab Publik</span>
+                  <span className="font-bold text-xs text-neutral-900 dark:text-white block leading-tight">FAQ</span>
+                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400 hidden sm:block">Tanya Jawab</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveTab('settings')}
-                  className="p-4 rounded-2xl bg-white dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 text-left transition-all group cursor-pointer"
+                  className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-left transition-all group cursor-pointer"
                 >
-                  <div className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-400 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
-                    <Settings className="w-5 h-5" />
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-400 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
+                    <Settings className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <span className="font-bold text-xs text-neutral-900 dark:text-white block">Pengaturan Toko</span>
-                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400">Bank, QRIS, Staf</span>
+                  <span className="font-bold text-xs text-neutral-900 dark:text-white block leading-tight">Pengaturan</span>
+                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400 hidden sm:block">Bank & QRIS</span>
                 </button>
               </div>
 
               {/* Financial Summary & Categories & Pipeline Grid */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
                 
                 {/* Financial Summary */}
-                <div className="p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 space-y-4 shadow-sm">
-                  <h3 className="font-heading font-bold text-base text-neutral-900 dark:text-white flex items-center gap-2">
-                    <DollarSign className="w-5 h-5 text-amber-500" />
-                    <span>Rincian Pembukuan Kas</span>
-                  </h3>
+                {/* Financial Summary (Owner & Super Admin Only) */}
+                {!isTechnician && (
+                  <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 space-y-4 shadow-sm">
+                    <h3 className="font-heading font-bold text-sm sm:text-base text-neutral-900 dark:text-white flex items-center gap-2">
+                      <DollarSign className="w-4 h-4 sm:w-5 sm:h-5 text-amber-500" />
+                      <span>Rincian Pembukuan Kas</span>
+                    </h3>
 
-                  <div className="space-y-3 text-xs">
-                    <div className="flex justify-between p-3 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800">
-                      <span className="text-neutral-500 dark:text-neutral-400">Total Pendapatan Kotor:</span>
-                      <span className="font-mono font-bold text-amber-600 dark:text-amber-500">Rp {totalRevenue.toLocaleString('id-ID')}</span>
+                    <div className="space-y-2.5 text-xs">
+                      <div className="flex justify-between p-3 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800">
+                        <span className="text-neutral-500 dark:text-neutral-400">Total Pendapatan Kotor:</span>
+                        <span className="font-mono font-bold text-amber-600 dark:text-amber-400">Rp {totalRevenue.toLocaleString('id-ID')}</span>
+                      </div>
+                      <div className="flex justify-between p-3 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800">
+                        <span className="text-neutral-500 dark:text-neutral-400">Belanja Sparepart/Modal:</span>
+                        <span className="font-mono font-bold text-neutral-500 dark:text-neutral-400">- Rp {totalSparepartCost.toLocaleString('id-ID')}</span>
+                      </div>
+                      <div className="flex justify-between p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
+                        <span className="font-semibold text-neutral-900 dark:text-white">Laba Bersih:</span>
+                        <span className="font-mono font-extrabold text-base text-amber-600 dark:text-amber-400">Rp {netProfit.toLocaleString('id-ID')}</span>
+                      </div>
                     </div>
-                    <div className="flex justify-between p-3 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800">
-                      <span className="text-neutral-500 dark:text-neutral-400">Belanja Sparepart/Modal:</span>
-                      <span className="font-mono font-bold text-neutral-500 dark:text-neutral-400">- Rp {totalSparepartCost.toLocaleString('id-ID')}</span>
-                    </div>
-                    <div className="flex justify-between p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
-                      <span className="font-semibold text-neutral-900 dark:text-white">Laba Bersih Workshop:</span>
-                      <span className="font-mono font-extrabold text-base text-amber-600 dark:text-amber-400">Rp {netProfit.toLocaleString('id-ID')}</span>
+
+                    <div className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-[11px] text-neutral-500 dark:text-neutral-400">
+                      <span className="font-bold text-amber-600 dark:text-amber-500">Kalkulasi otomatis</span> dari tiket servis lunas (QRIS / Tunai / Transfer).
                     </div>
                   </div>
-
-                  <div className="p-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-[11px] text-neutral-500 dark:text-neutral-400 space-y-1">
-                    <span className="font-bold text-amber-600 dark:text-amber-500">Catatan Keuangan:</span>
-                    <p>Kalkulasi otomatis dari tiket servis lunas (QRIS / Tunai / Transfer).</p>
-                  </div>
-                </div>
+                )}
 
                 {/* Service Volume & Pipeline Breakdown */}
-                <div className="p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 space-y-4 lg:col-span-2 shadow-sm">
+                <div className={`p-4 sm:p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 space-y-4 shadow-sm ${
+                  isTechnician ? 'lg:col-span-3' : 'lg:col-span-2'
+                }`}>
                   <div className="flex items-center justify-between">
-                    <h3 className="font-heading font-bold text-base text-neutral-900 dark:text-white flex items-center gap-2">
-                      <BarChart3 className="w-5 h-5 text-amber-500" />
+                    <h3 className="font-heading font-bold text-sm sm:text-base text-neutral-900 dark:text-white flex items-center gap-2">
+                      <BarChart3 className="w-4 h-4 sm:w-5 sm:h-5 text-amber-500" />
                       <span>Distribusi Kategori Servis</span>
                     </h3>
                     <button
@@ -1060,45 +1145,45 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onClick={() => setActiveTab('tickets')}
                       className="text-xs text-amber-600 dark:text-amber-400 hover:underline font-semibold flex items-center gap-1 cursor-pointer"
                     >
-                      <span>Lihat Semua Tiket ({tickets.length})</span>
+                      <span>Semua ({tickets.length})</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
                     {[
-                      { label: 'Laptop', count: activeTickets.filter(t => t.category === 'laptop').length, color: 'text-amber-600 dark:text-amber-500' },
-                      { label: 'PC Desktop', count: activeTickets.filter(t => t.category === 'pc_desktop').length, color: 'text-amber-600 dark:text-amber-500' },
-                      { label: 'Rakit PC Gaming', count: activeTickets.filter(t => t.category === 'pc_assembly').length, color: 'text-neutral-800 dark:text-neutral-200' },
-                      { label: 'Konsultasi IT', count: activeTickets.filter(t => t.category === 'consultation').length, color: 'text-amber-500' },
+                      { label: 'Laptop', count: activeTickets.filter(t => t.category === 'laptop').length, color: 'text-amber-600 dark:text-amber-400' },
+                      { label: 'PC Desktop', count: activeTickets.filter(t => t.category === 'pc_desktop').length, color: 'text-amber-600 dark:text-amber-400' },
+                      { label: 'Rakit PC', count: activeTickets.filter(t => t.category === 'pc_assembly').length, color: 'text-neutral-800 dark:text-neutral-200' },
+                      { label: 'Konsultasi', count: activeTickets.filter(t => t.category === 'consultation').length, color: 'text-amber-500' },
                     ].map((item, idx) => (
-                      <div key={idx} className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-center space-y-1">
+                      <div key={idx} className="p-3 sm:p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-center space-y-1">
                         <span className="text-[11px] text-neutral-500 dark:text-neutral-400">{item.label}</span>
                         <p className={`font-heading font-extrabold text-2xl ${item.color} font-mono`}>
                           {item.count}
                         </p>
-                        <span className="text-[10px] text-neutral-500">Perangkat</span>
+                        <span className="text-[10px] text-neutral-500">Unit</span>
                       </div>
                     ))}
                   </div>
 
                   {/* Status Pipeline Tracker */}
-                  <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-3">
+                  <div className="p-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-3">
                     <span className="text-xs font-semibold text-neutral-900 dark:text-white">Pipeline Status Pengerjaan</span>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                      <div className="p-2.5 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 flex justify-between">
-                        <span className="text-amber-600 dark:text-amber-400 font-medium">Pending:</span>
+                      <div className="p-2.5 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 flex justify-between">
+                        <span className="text-amber-600 dark:text-amber-400 font-medium">Antrean:</span>
                         <span className="font-mono font-bold text-neutral-900 dark:text-white">{activeTickets.filter(t => t.status === 'pending').length}</span>
                       </div>
-                      <div className="p-2.5 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 flex justify-between">
-                        <span className="text-amber-500 font-medium">Pengerjaan:</span>
+                      <div className="p-2.5 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 flex justify-between">
+                        <span className="text-amber-500 font-medium">Dikerjakan:</span>
                         <span className="font-mono font-bold text-neutral-900 dark:text-white">{activeTickets.filter(t => t.status === 'repairing').length}</span>
                       </div>
-                      <div className="p-2.5 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 flex justify-between">
+                      <div className="p-2.5 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 flex justify-between">
                         <span className="text-emerald-600 dark:text-emerald-400 font-medium">Siap Ambil:</span>
                         <span className="font-mono font-bold text-neutral-900 dark:text-white">{readyPickup}</span>
                       </div>
-                      <div className="p-2.5 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 flex justify-between">
+                      <div className="p-2.5 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 flex justify-between">
                         <span className="text-neutral-500 dark:text-neutral-400 font-medium">Selesai:</span>
                         <span className="font-mono font-bold text-neutral-900 dark:text-white">{completedServices}</span>
                       </div>
@@ -1110,10 +1195,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Recent Active Tickets Preview */}
-              <div className="p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 space-y-4 shadow-sm">
+              <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 space-y-4 shadow-sm">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="font-heading font-bold text-base text-neutral-900 dark:text-white">
+                    <h3 className="font-heading font-bold text-sm sm:text-base text-neutral-900 dark:text-white">
                       Antrian Servis Aktif Terbaru
                     </h3>
                     <p className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -1123,27 +1208,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <button
                     type="button"
                     onClick={() => setActiveTab('tickets')}
-                    className="px-3.5 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
                   >
-                    <span>Buka Semua Tiket</span>
+                    <span>Semua</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
-                <div className="divide-y divide-neutral-200 dark:divide-neutral-800/80">
+                <div className="space-y-2">
                   {tickets.slice(0, 5).map((t) => (
-                    <div key={t.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-xs text-amber-600 dark:text-amber-400">{t.id}</span>
-                          <span className="text-xs font-bold text-neutral-900 dark:text-white">{t.customerName}</span>
-                          <span className="text-[11px] text-neutral-500 dark:text-neutral-400">({t.deviceBrand} {t.deviceModel})</span>
+                    <div key={t.id} className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-100 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-mono font-bold text-xs text-amber-600 dark:text-amber-400 shrink-0">{t.id}</span>
+                          <span className="text-xs font-bold text-neutral-900 dark:text-white truncate">{t.customerName}</span>
                         </div>
-                        <p className="text-xs text-neutral-600 dark:text-neutral-400 line-clamp-1">{t.issueDescription}</p>
+                        <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">{t.deviceBrand} {t.deviceModel} — {t.issueDescription}</p>
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-[10px] px-2.5 py-1 rounded-full font-bold bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 border border-neutral-300 dark:border-neutral-700 capitalize">
+                        <span className={`text-[10px] px-2.5 py-1 rounded-full font-bold border capitalize ${
+                          t.status === 'pending' ? 'bg-amber-500/10 text-amber-500 border-amber-500/30' :
+                          t.status === 'repairing' ? 'bg-blue-500/10 text-blue-400 border-blue-500/30' :
+                          t.status === 'ready_for_pickup' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
+                          t.status === 'completed' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30' :
+                          'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 border-neutral-300 dark:border-neutral-700'
+                        }`}>
                           {t.status.replace(/_/g, ' ')}
                         </span>
                         <button
@@ -1156,7 +1246,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <button
                           type="button"
                           onClick={() => handleOpenEdit(t)}
-                          className="px-2.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-xs font-semibold cursor-pointer"
+                          className="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 text-xs font-bold cursor-pointer"
                         >
                           Update
                         </button>
@@ -1166,119 +1256,282 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
+              {/* Visual Performance & Business Analytics */}
+              <div className="pt-2">
+                <AnalyticsCharts tickets={tickets} />
+              </div>
+
             </div>
           )}
 
+
           {/* Tab 1: Tickets Table & Management */}
           {activeTab === 'tickets' && (
-        <div className="space-y-6">
-          
-          {/* Controls & Walk-In Intake Bar */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 flex-1">
+        <div className="space-y-4">
+
+          {/* Quick Status Filter Pills */}
+          <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar -mx-1 px-1">
+            {[
+              { label: 'Semua', value: 'all', count: tickets.filter(t => !t.isDeleted).length },
+              { label: 'Antrean', value: 'pending', count: tickets.filter(t => !t.isDeleted && t.status === 'pending').length },
+              { label: 'Diagnosa', value: 'diagnosing', count: tickets.filter(t => !t.isDeleted && t.status === 'diagnosing').length },
+              { label: 'Dikerjakan', value: 'repairing', count: tickets.filter(t => !t.isDeleted && t.status === 'repairing').length },
+              { label: 'Testing', value: 'testing', count: tickets.filter(t => !t.isDeleted && t.status === 'testing').length },
+              { label: 'Siap Diambil', value: 'ready_for_pickup', count: tickets.filter(t => !t.isDeleted && t.status === 'ready_for_pickup').length },
+              { label: 'Selesai', value: 'completed', count: tickets.filter(t => !t.isDeleted && t.status === 'completed').length },
+              { label: 'Dibatalkan', value: 'cancelled', count: tickets.filter(t => !t.isDeleted && t.status === 'cancelled').length },
+            ].map(pill => (
+              <button
+                key={pill.value}
+                type="button"
+                onClick={() => setStatusFilter(pill.value)}
+                className={`shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                  statusFilter === pill.value
+                    ? 'bg-amber-500 text-neutral-950 border-amber-400 shadow-md shadow-amber-900/30'
+                    : 'bg-neutral-900 text-neutral-400 border-neutral-800 hover:border-amber-500/50 hover:text-neutral-200'
+                }`}
+              >
+                {pill.label}
+                {pill.count > 0 && (
+                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                    statusFilter === pill.value ? 'bg-neutral-950/30 text-neutral-950' : 'bg-neutral-800 text-neutral-400'
+                  }`}>{pill.count}</span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          {/* Controls Bar: Search + Tech Filter + Walk-In Button + View Toggle */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+
+            <div className="flex flex-1 gap-2">
               {/* Search Input */}
-              <div className="sm:col-span-6 relative">
+              <div className="relative flex-1">
                 <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Cari ID tiket, customer, WhatsApp, unit..."
+                  placeholder="Cari ID, customer, WA, unit..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white placeholder:text-neutral-500 focus:outline-none focus:border-amber-500"
                 />
               </div>
 
-              {/* Status Filter */}
-              <div className="sm:col-span-3">
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-neutral-200 focus:outline-none focus:border-amber-500"
-                >
-                  <option value="all">Semua Status</option>
-                  <option value="pending">Pending (Menunggu)</option>
-                  <option value="diagnosing">Diagnosa</option>
-                  <option value="waiting_approval">Menunggu Persetujuan</option>
-                  <option value="repairing">Sedang Dikerjakan</option>
-                  <option value="testing">Running Test</option>
-                  <option value="ready_for_pickup">Siap Diambil</option>
-                  <option value="completed">Selesai</option>
-                  <option value="cancelled">Dibatalkan</option>
-                </select>
-              </div>
-
               {/* Technician Filter */}
-              <div className="sm:col-span-3">
-                <select
-                  value={technicianFilter}
-                  onChange={(e) => setTechnicianFilter(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-neutral-200 focus:outline-none focus:border-amber-500"
+              <select
+                value={technicianFilter}
+                onChange={(e) => setTechnicianFilter(e.target.value)}
+                className="hidden sm:block px-3 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-neutral-200 focus:outline-none focus:border-amber-500 shrink-0"
+              >
+                <option value="all">Semua Teknisi</option>
+                {availableTechnicians.map((t) => (
+                  <option key={t.id} value={t.name}>{t.name}</option>
+                ))}
+              </select>
+
+              {/* View Toggle */}
+              <div className="flex rounded-xl border border-neutral-800 overflow-hidden shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setTicketViewLayout('cards')}
+                  title="Tampilan Kartu"
+                  className={`p-2.5 transition-colors ${ticketViewLayout === 'cards' ? 'bg-amber-500 text-neutral-950' : 'bg-neutral-900 text-neutral-400 hover:text-neutral-200'}`}
                 >
-                  <option value="all">Semua Teknisi</option>
-                  {technicians.map((t) => (
-                    <option key={t.id} value={t.name}>{t.name}</option>
-                  ))}
-                </select>
+                  <LayoutGrid className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTicketViewLayout('table')}
+                  title="Tampilan Tabel"
+                  className={`p-2.5 transition-colors ${ticketViewLayout === 'table' ? 'bg-amber-500 text-neutral-950' : 'bg-neutral-900 text-neutral-400 hover:text-neutral-200'}`}
+                >
+                  <List className="w-4 h-4" />
+                </button>
               </div>
             </div>
 
-            {/* Walk-In Quick Intake Button for Technicians/Staff */}
+            {/* Walk-In Button */}
             <button
               onClick={() => setIsWalkInModalOpen(true)}
               className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-900/20 transition-all shrink-0"
             >
               <PlusCircle className="w-4 h-4" />
-              <span>+ Input Servis Walk-In (Pelanggan Datang)</span>
+              <span>+ Walk-In Servis</span>
             </button>
-
           </div>
 
-          {/* Tickets Table (Swipeable on Mobile) */}
-          <div className="rounded-2xl bg-neutral-900 border border-neutral-800 shadow-xl overflow-hidden">
-            <div className="overflow-x-auto no-scrollbar touch-pan-x min-w-full">
-              <table className="w-full min-w-[840px] text-left text-xs">
-                <thead className="bg-neutral-950/80 border-b border-neutral-800 text-neutral-400 uppercase font-semibold">
-                  <tr>
-                    <th className="py-3.5 px-4">ID & Tanggal</th>
-                    <th className="py-3.5 px-4">Customer</th>
-                    <th className="py-3.5 px-4">Perangkat & Keluhan</th>
-                    <th className="py-3.5 px-4">Teknisi</th>
-                    <th className="py-3.5 px-4">Status Pengerjaan</th>
-                    <th className="py-3.5 px-4">Tagihan & Bayar</th>
-                    <th className="py-3.5 px-4 text-center">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-800/60">
-                  {filteredTickets.length === 0 ? (
+          {/* Technician Filter (mobile, shown below search bar) */}
+          <div className="sm:hidden">
+            <select
+              value={technicianFilter}
+              onChange={(e) => setTechnicianFilter(e.target.value)}
+              className="w-full px-3 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-neutral-200 focus:outline-none focus:border-amber-500"
+            >
+              <option value="all">Semua Teknisi</option>
+              {technicians.map((t) => (
+                <option key={t.id} value={t.name}>{t.name}</option>
+              ))}
+            </select>
+          </div>
+
+          {filteredTickets.length === 0 ? (
+            <div className="py-16 text-center text-neutral-500 text-sm bg-neutral-900 rounded-2xl border border-neutral-800">
+              Tidak ada tiket yang sesuai filter.
+            </div>
+          ) : ticketViewLayout === 'cards' ? (
+
+            /* ===== CARD VIEW ===== */
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {filteredTickets.map((ticket) => {
+                const statusConfig: Record<string, { bg: string; text: string; border: string; label: string }> = {
+                  pending:         { bg: 'bg-amber-500/10',   text: 'text-amber-400',   border: 'border-amber-500/30',   label: 'Antrean' },
+                  diagnosing:      { bg: 'bg-blue-500/10',    text: 'text-blue-400',    border: 'border-blue-500/30',    label: 'Diagnosa' },
+                  waiting_approval:{ bg: 'bg-orange-500/10',  text: 'text-orange-400',  border: 'border-orange-500/30',  label: 'Tunggu Persetujuan' },
+                  repairing:       { bg: 'bg-amber-500/10',   text: 'text-amber-500',   border: 'border-amber-500/30',   label: 'Dikerjakan' },
+                  testing:         { bg: 'bg-purple-500/10',  text: 'text-purple-400',  border: 'border-purple-500/30',  label: 'Testing QC' },
+                  ready_for_pickup:{ bg: 'bg-emerald-500/10', text: 'text-emerald-400', border: 'border-emerald-500/30', label: 'Siap Diambil' },
+                  completed:       { bg: 'bg-emerald-500/10', text: 'text-emerald-500', border: 'border-emerald-500/30', label: 'Selesai' },
+                  cancelled:       { bg: 'bg-neutral-800',    text: 'text-neutral-400', border: 'border-neutral-700',    label: 'Dibatalkan' },
+                };
+                const sc = statusConfig[ticket.status] ?? statusConfig['pending'];
+
+                return (
+                  <div
+                    key={ticket.id}
+                    className="flex flex-col gap-3 p-4 rounded-2xl bg-neutral-900 border border-neutral-800 hover:border-amber-500/30 transition-all shadow-sm"
+                  >
+                    {/* Card Header: ID + Status */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-mono font-bold text-amber-500 text-xs">{ticket.id}</div>
+                        <div className="text-[10px] text-neutral-500">{ticket.createdAt}</div>
+                      </div>
+                      <span className={`shrink-0 inline-block px-2.5 py-1 rounded-full text-[10px] font-bold border ${sc.bg} ${sc.text} ${sc.border}`}>
+                        {sc.label}
+                      </span>
+                    </div>
+
+                    {/* Customer Info */}
+                    <div>
+                      <div className="font-bold text-white text-sm truncate">{ticket.customerName}</div>
+                      <div className="flex items-center gap-1 text-xs text-neutral-400">
+                        <Phone className="w-3 h-3 text-amber-500 shrink-0" />
+                        <span>{ticket.customerPhone}</span>
+                      </div>
+                    </div>
+
+                    {/* Device & Issue */}
+                    <div className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800">
+                      <div className="font-semibold text-neutral-200 text-xs truncate">{ticket.deviceBrand} {ticket.deviceModel}</div>
+                      <p className="text-[11px] text-neutral-500 line-clamp-2 mt-0.5">{ticket.issueDescription}</p>
+                    </div>
+
+                    {/* Technician + Billing */}
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="flex items-center gap-1 text-neutral-400 truncate">
+                        <UserCheck className="w-3 h-3 text-amber-500 shrink-0" />
+                        <span className="truncate">{ticket.assignedTechnician || 'Belum di-assign'}</span>
+                      </span>
+                      <div className="text-right shrink-0 ml-2">
+                        <div className="font-mono font-bold text-white text-xs">Rp {(ticket.totalFee || 0).toLocaleString('id-ID')}</div>
+                        <div className={`text-[10px] font-bold ${ticket.paymentStatus === 'paid' ? 'text-emerald-400' : 'text-orange-400'}`}>
+                          {ticket.paymentStatus === 'paid' ? '● LUNAS' : '○ BELUM BAYAR'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Action Buttons Row */}
+                    <div className="grid grid-cols-2 gap-2 pt-1 border-t border-neutral-800">
+                      <button
+                        onClick={() => handleOpenEdit(ticket)}
+                        className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs transition-colors"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        Update Status
+                      </button>
+                      <button
+                        onClick={() => window.open(`/invoice/${encodeURIComponent(ticket.id)}`, '_blank')}
+                        className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 font-bold text-xs transition-colors border border-neutral-700"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        Cetak Nota
+                      </button>
+                      <button
+                        onClick={() => sendWhatsAppUpdate(ticket)}
+                        className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-400 font-bold text-xs transition-colors border border-emerald-500/30"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        WhatsApp
+                      </button>
+                      <div className="flex gap-1.5">
+                        <button
+                          onClick={() => setViewingDetailTicket(ticket)}
+                          title="Lihat Detail"
+                          className="flex-1 flex items-center justify-center gap-1 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-bold text-xs transition-colors"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          Detail
+                        </button>
+                        {ticket.isDeleted ? (
+                          <button
+                            onClick={() => handleRestoreTicket(ticket)}
+                            title="Pulihkan"
+                            className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border border-emerald-500/30 transition-colors"
+                          >
+                            <RefreshCcw className="w-3.5 h-3.5" />
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => handleSoftDeleteTicket(ticket)}
+                            title="Hapus"
+                            className="p-2.5 rounded-xl bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/30 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+          ) : (
+
+            /* ===== TABLE VIEW ===== */
+            <div className="rounded-2xl bg-neutral-900 border border-neutral-800 shadow-xl overflow-hidden">
+              <div className="overflow-x-auto no-scrollbar touch-pan-x min-w-full">
+                <table className="w-full min-w-[840px] text-left text-xs">
+                  <thead className="bg-neutral-950/80 border-b border-neutral-800 text-neutral-400 uppercase font-semibold">
                     <tr>
-                      <td colSpan={7} className="py-12 text-center text-neutral-500">
-                        Tidak ada data servis yang sesuai dengan filter pencarian.
-                      </td>
+                      <th className="py-3.5 px-4">ID & Tanggal</th>
+                      <th className="py-3.5 px-4">Customer</th>
+                      <th className="py-3.5 px-4">Perangkat & Keluhan</th>
+                      <th className="py-3.5 px-4">Teknisi</th>
+                      <th className="py-3.5 px-4">Status Pengerjaan</th>
+                      <th className="py-3.5 px-4">Tagihan & Bayar</th>
+                      <th className="py-3.5 px-4 text-center">Aksi</th>
                     </tr>
-                  ) : (
-                    filteredTickets.map((ticket) => {
+                  </thead>
+                  <tbody className="divide-y divide-neutral-800/60">
+                    {filteredTickets.map((ticket) => {
                       const statusColor = {
                         pending: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
-                        diagnosing: 'bg-neutral-800 text-amber-500 border-neutral-700',
-                        waiting_approval: 'bg-neutral-800 text-neutral-300 border-neutral-700',
+                        diagnosing: 'bg-blue-500/10 text-blue-400 border-blue-500/30',
+                        waiting_approval: 'bg-orange-500/10 text-orange-400 border-orange-500/30',
                         repairing: 'bg-amber-500/10 text-amber-500 border-amber-500/30',
-                        testing: 'bg-neutral-800 text-neutral-300 border-neutral-700',
-                        ready_for_pickup: 'bg-neutral-800 text-neutral-300 border-neutral-700',
-                        completed: 'bg-amber-500/10 text-amber-500 border-amber-500/30',
+                        testing: 'bg-purple-500/10 text-purple-400 border-purple-500/30',
+                        ready_for_pickup: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+                        completed: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30',
                         cancelled: 'bg-neutral-800 text-neutral-400 border-neutral-700',
-                      }[ticket.status];
+                      }[ticket.status] ?? 'bg-neutral-800 text-neutral-400 border-neutral-700';
 
                       return (
                         <tr key={ticket.id} className="hover:bg-neutral-800/40 transition-colors">
-                          
-                          {/* ID & Date */}
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             <div className="font-mono font-bold text-amber-500">{ticket.id}</div>
                             <span className="text-[10px] text-neutral-500">{ticket.createdAt}</span>
                           </td>
-
-                          {/* Customer */}
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             <div className="font-bold text-white">{ticket.customerName}</div>
                             <div className="flex items-center gap-1 text-[11px] text-neutral-400">
@@ -1286,131 +1539,94 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <span>{ticket.customerPhone}</span>
                             </div>
                           </td>
-
-                          {/* Device & Issue */}
                           <td className="py-3.5 px-4 max-w-xs">
-                            <div className="font-semibold text-neutral-200 truncate">
-                              {ticket.deviceBrand} {ticket.deviceModel}
-                            </div>
+                            <div className="font-semibold text-neutral-200 truncate">{ticket.deviceBrand} {ticket.deviceModel}</div>
                             <p className="text-[11px] text-neutral-400 truncate">{ticket.issueDescription}</p>
                           </td>
-
-                          {/* Technician */}
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-neutral-950 border border-neutral-800 text-[11px] text-neutral-300">
                               <UserCheck className="w-3 h-3 text-amber-500" />
                               {ticket.assignedTechnician || 'Belum di-assign'}
                             </span>
                           </td>
-
-                          {/* Status */}
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             <span className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold border capitalize ${statusColor}`}>
                               {ticket.status.replace(/_/g, ' ')}
                             </span>
                           </td>
-
-                          {/* Fee & Payment */}
                           <td className="py-3.5 px-4 whitespace-nowrap">
-                            <div className="font-mono font-bold text-neutral-200">
-                              Rp {(ticket.totalFee || 0).toLocaleString('id-ID')}
-                            </div>
-                            <span className={`inline-block text-[10px] font-bold ${
-                              ticket.paymentStatus === 'paid' ? 'text-amber-500' : 'text-amber-400'
-                            }`}>
+                            <div className="font-mono font-bold text-neutral-200">Rp {(ticket.totalFee || 0).toLocaleString('id-ID')}</div>
+                            <span className={`inline-block text-[10px] font-bold ${ticket.paymentStatus === 'paid' ? 'text-emerald-400' : 'text-orange-400'}`}>
                               {ticket.paymentStatus === 'paid' ? '● LUNAS' : '○ BELUM BAYAR'}
                             </span>
                           </td>
-
-                          {/* Actions */}
                           <td className="py-3.5 px-4 whitespace-nowrap text-center">
                             <div className="flex items-center justify-center gap-1.5">
-                              
-                              {/* Quick Edit */}
-                              <button
-                                onClick={() => handleOpenEdit(ticket)}
-                                title="Update Status & Biaya"
-                                className="p-1.5 rounded-lg bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 border border-amber-500/30 transition-colors"
-                              >
+                              <button onClick={() => handleOpenEdit(ticket)} title="Update Status & Biaya" className="p-1.5 rounded-lg bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 border border-amber-500/30 transition-colors">
                                 <Edit3 className="w-3.5 h-3.5" />
                               </button>
-
-                              {/* Convert to Portfolio */}
-                              <button
-                                onClick={() => convertTicketToPortfolio(ticket)}
-                                title="Jadikan Konten Portofolio / Showcase Instagram"
-                                className="p-1.5 rounded-lg bg-pink-500/10 text-pink-400 hover:bg-pink-500/20 border border-pink-500/30 transition-colors"
-                              >
+                              <button onClick={() => convertTicketToPortfolio(ticket)} title="Jadikan Portofolio" className="p-1.5 rounded-lg bg-pink-500/10 text-pink-400 hover:bg-pink-500/20 border border-pink-500/30 transition-colors">
                                 <Instagram className="w-3.5 h-3.5" />
                               </button>
-
-                              {/* WhatsApp Notify */}
-                              <button
-                                onClick={() => sendWhatsAppUpdate(ticket)}
-                                title="Kirim Update WA ke Customer"
-                                className="p-1.5 rounded-lg bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 border border-amber-500/30 transition-colors"
-                              >
+                              <button onClick={() => sendWhatsAppUpdate(ticket)} title="Kirim Update WA" className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/30 transition-colors">
                                 <MessageCircle className="w-3.5 h-3.5" />
                               </button>
-
-                              {/* Cetak Nota */}
-                              <button
-                                onClick={() => window.open(`/invoice/${encodeURIComponent(ticket.id)}`, '_blank')}
-                                title="Cetak Nota Servis Resmi"
-                                className="p-1.5 rounded-lg bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 border border-amber-500/30 transition-colors cursor-pointer"
-                              >
+                              <button onClick={() => window.open(`/invoice/${encodeURIComponent(ticket.id)}`, '_blank')} title="Cetak Nota" className="p-1.5 rounded-lg bg-neutral-800 text-neutral-300 hover:bg-neutral-700 transition-colors">
                                 <Printer className="w-3.5 h-3.5" />
                               </button>
-
-                              {/* View Detail in Dashboard */}
-                              <button
-                                onClick={() => setViewingDetailTicket(ticket)}
-                                title="Buka Detail Lengkap Tiket di Dashboard"
-                                className="p-1.5 rounded-lg bg-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-700 transition-colors cursor-pointer"
-                              >
+                              <button onClick={() => setViewingDetailTicket(ticket)} title="Detail" className="p-1.5 rounded-lg bg-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-700 transition-colors">
                                 <Eye className="w-3.5 h-3.5" />
                               </button>
-
-                              {/* Soft Delete / Restore / Hard Delete */}
                               {ticket.isDeleted ? (
                                 <>
-                                  <button
-                                    onClick={() => handleRestoreTicket(ticket)}
-                                    title="Pulihkan Tiket"
-                                    className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border border-emerald-500/30 transition-colors"
-                                  >
+                                  <button onClick={() => handleRestoreTicket(ticket)} title="Pulihkan" className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border border-emerald-500/30 transition-colors">
                                     <RefreshCcw className="w-3.5 h-3.5" />
                                   </button>
-                                  <button
-                                    onClick={() => handleHardDeleteTicket(ticket)}
-                                    title="Hapus Permanen"
-                                    className="p-1.5 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500/20 border border-red-500/30 transition-colors"
-                                  >
+                                  <button onClick={() => handleHardDeleteTicket(ticket)} title="Hapus Permanen" className="p-1.5 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500/20 border border-red-500/30 transition-colors">
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
                                 </>
                               ) : (
-                                <button
-                                  onClick={() => handleSoftDeleteTicket(ticket)}
-                                  title="Pindah ke Sampah"
-                                  className="p-1.5 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/30 transition-colors cursor-pointer"
-                                >
+                                <button onClick={() => handleSoftDeleteTicket(ticket)} title="Pindah ke Sampah" className="p-1.5 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/30 transition-colors">
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                               )}
                             </div>
                           </td>
-
                         </tr>
                       );
-                    })
-                  )}
-                </tbody>
-              </table>
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+
+          )}
 
         </div>
+      )}
+
+      {/* Tab: Analitik & Visualisasi Grafik Performa Bisnis */}
+      {activeTab === 'analytics' && (
+        <div className="space-y-6">
+          <AnalyticsCharts tickets={tickets} />
+        </div>
+      )}
+
+      {/* Tab: Sistem Pembagian Jasa & Hak Teknisi */}
+      {activeTab === 'commissions' && (
+        <div className="space-y-6">
+          <TechnicianCommissionTab
+            tickets={tickets}
+            staffUsers={staffList}
+            companyInfo={safeCompany}
+          />
+        </div>
+      )}
+
+      {/* Tab: Riwayat Transaksi & Pembukuan Kas (Super Admin / Owner Only) */}
+      {activeTab === 'payments' && !isTechnician && (
+        <PaymentHistoryTab tickets={tickets} />
       )}
 
       {/* Tab: Services Catalog Management (CRUD) */}
@@ -1649,6 +1865,40 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <span>{syncSuccessMessage}</span>
                       </div>
                     )}
+                  </div>
+
+                  {/* Media Format Selector: Foto vs Video */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-neutral-950 border border-neutral-800">
+                    <div>
+                      <span className="text-white font-bold block text-xs">Format Media Konten:</span>
+                      <span className="text-[10px] text-neutral-400">Pilih apakah konten berupa galeri foto servis atau video Reels</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 bg-neutral-900 p-1 rounded-lg border border-neutral-800">
+                      <button
+                        type="button"
+                        onClick={() => setPortMediaType('image')}
+                        className={`px-3 py-1.5 rounded-md font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer ${
+                          portMediaType === 'image'
+                            ? 'bg-amber-500 text-neutral-950 shadow-xs'
+                            : 'text-neutral-400 hover:text-white'
+                        }`}
+                      >
+                        <ImageIcon className="w-3.5 h-3.5" />
+                        <span>📷 Foto Galeri</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPortMediaType('video')}
+                        className={`px-3 py-1.5 rounded-md font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer ${
+                          portMediaType === 'video'
+                            ? 'bg-pink-500 text-white shadow-xs'
+                            : 'text-neutral-400 hover:text-white'
+                        }`}
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <span>🎥 Video Reels</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2183,7 +2433,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <WalkInTicketModal
         isOpen={isWalkInModalOpen}
         onClose={() => setIsWalkInModalOpen(false)}
-        technicians={technicians}
+        technicians={availableTechnicians as any}
         companyInfo={safeCompany}
         onSuccess={(_newTicket) => {
           onRefreshData();
@@ -2199,7 +2449,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-neutral-800 bg-neutral-950 shrink-0">
               <div>
                 <h3 className="font-heading font-bold text-white text-sm sm:text-base">
-                  Update Pengerjaan Tiket: {editingTicket.id}
+                  Update Tiket: <span className="text-amber-500 font-mono">{editingTicket.id}</span>
                 </h3>
                 <p className="text-[10px] sm:text-[11px] text-neutral-400">
                   {editingTicket.customerName} • {editingTicket.deviceBrand} {editingTicket.deviceModel}
@@ -2213,295 +2463,385 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </button>
             </div>
 
-            {/* Modal Body */}
+            {/* Tab Switcher */}
+            <div className="flex border-b border-neutral-800 bg-neutral-950 shrink-0">
+              {([
+                { key: 'status', label: 'Status & Log', icon: Edit3 },
+                { key: 'billing', label: 'Biaya & Bayar', icon: DollarSign },
+                { key: 'photos', label: 'Foto Fisik', icon: Camera },
+              ] as { key: 'status' | 'billing' | 'photos'; label: string; icon: React.ElementType }[]).map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setEditModalTab(tab.key)}
+                  className={`flex-1 flex items-center justify-center gap-1.5 py-3 text-xs font-bold border-b-2 transition-colors ${
+                    editModalTab === tab.key
+                      ? 'border-amber-500 text-amber-500 bg-amber-500/5'
+                      : 'border-transparent text-neutral-500 hover:text-neutral-300'
+                  }`}
+                >
+                  <tab.icon className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">{tab.label}</span>
+                  <span className="sm:hidden">{tab.label.split(' ')[0]}</span>
+                </button>
+              ))}
+            </div>
+
+            {/* Modal Body — Tab Content */}
             <div className="p-5 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 touch-pan-y text-xs">
-              
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Status Selection */}
-                <div className="space-y-1">
-                  <label className="block text-neutral-300 font-medium">Status Pengerjaan</label>
-                  <select
-                    value={editStatus}
-                    onChange={(e) => setEditStatus(e.target.value as TicketStatus)}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
-                  >
-                    <option value="pending">Pending (Menunggu Antrian)</option>
-                    <option value="diagnosing">Diagnosa / Pengecekan Awal</option>
-                    <option value="waiting_approval">Menunggu Persetujuan Biaya</option>
-                    <option value="repairing">Sedang Dikerjakan (Eksekusi)</option>
-                    <option value="testing">Running Test / Quality Control</option>
-                    <option value="ready_for_pickup">Siap Diambil / Diantar</option>
-                    <option value="completed">Selesai & Lunas</option>
-                    <option value="cancelled">Dibatalkan</option>
-                  </select>
+
+              {/* ── TAB 1: STATUS & LOG ── */}
+              {editModalTab === 'status' && (
+                <div className="space-y-4">
+                  {/* Interactive Status Selector Pills Grid */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-neutral-300 font-medium">
+                        Status Pengerjaan <span className="text-amber-500 font-normal">(Pilih 1-Klik)</span>
+                      </label>
+                      <span className="text-[10px] text-neutral-400 capitalize">
+                        Aktif: <strong className="text-amber-400">{editStatus.replace(/_/g, ' ')}</strong>
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {([
+                        { num: '1', value: 'pending', label: 'Antrean', desc: 'Unit baru masuk', activeColor: 'border-amber-500 bg-amber-500/15 text-amber-400', dot: 'bg-amber-400' },
+                        { num: '2', value: 'diagnosing', label: 'Diagnosa', desc: 'Analisa kerusakan', activeColor: 'border-blue-500 bg-blue-500/15 text-blue-400', dot: 'bg-blue-400' },
+                        { num: '3', value: 'waiting_approval', label: 'Konfirmasi Biaya', desc: 'Tunggu persetujuan', activeColor: 'border-orange-500 bg-orange-500/15 text-orange-400', dot: 'bg-orange-400' },
+                        { num: '4', value: 'repairing', label: 'Dikerjakan', desc: 'Eksekusi perbaikan', activeColor: 'border-yellow-500 bg-yellow-500/15 text-yellow-400', dot: 'bg-yellow-400' },
+                        { num: '5', value: 'testing', label: 'Quality Test', desc: 'Running test QC', activeColor: 'border-purple-500 bg-purple-500/15 text-purple-400', dot: 'bg-purple-400' },
+                        { num: '6', value: 'ready_for_pickup', label: 'Siap Diambil', desc: 'Unit siap diambil/antar', activeColor: 'border-emerald-500 bg-emerald-500/15 text-emerald-400', dot: 'bg-emerald-400' },
+                        { num: '7', value: 'completed', label: 'Selesai & Lunas', desc: 'Tuntas diserahkan', activeColor: 'border-emerald-500 bg-emerald-600/20 text-emerald-300', dot: 'bg-emerald-300' },
+                        { num: '8', value: 'cancelled', label: 'Dibatalkan', desc: 'Batal servis', activeColor: 'border-red-500 bg-red-500/15 text-red-400', dot: 'bg-red-400' },
+                      ] as { num: string; value: TicketStatus; label: string; desc: string; activeColor: string; dot: string }[]).map((st) => {
+                        const isSelected = editStatus === st.value;
+                        return (
+                          <button
+                            key={st.value}
+                            type="button"
+                            onClick={() => setEditStatus(st.value)}
+                            className={`p-2 sm:p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between relative ${
+                              isSelected
+                                ? `${st.activeColor} ring-1 ring-amber-500/30 shadow-sm scale-[1.01]`
+                                : 'bg-neutral-950 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between w-full">
+                              <span className="flex items-center gap-1.5 font-bold text-xs">
+                                <span className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-mono font-bold ${
+                                  isSelected ? 'bg-current text-neutral-950' : 'bg-neutral-800 text-neutral-400'
+                                }`}>
+                                  {st.num}
+                                </span>
+                                <span>{st.label}</span>
+                              </span>
+                              <span className={`w-2 h-2 rounded-full ${isSelected ? st.dot : 'bg-neutral-800'}`} />
+                            </div>
+                            <span className="text-[10px] opacity-70 mt-1 pl-5.5 leading-tight">{st.desc}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Technician Selector synced with real staff */}
+                  <div className="space-y-1 pt-1">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-neutral-300 font-medium">Teknisi Penanggung Jawab</label>
+                      {currentStaffUser && editTechnician !== currentStaffUser.name && (
+                        <button
+                          type="button"
+                          onClick={() => setEditTechnician(currentStaffUser.name)}
+                          className="text-[11px] text-amber-500 hover:underline cursor-pointer"
+                        >
+                          + Tugaskan ke Saya ({currentStaffUser.name})
+                        </button>
+                      )}
+                    </div>
+                    <select
+                      value={editTechnician}
+                      onChange={(e) => setEditTechnician(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                    >
+                      <option value="">-- Pilih Akun Staf / Teknisi --</option>
+                      {availableTechnicians.map((t) => (
+                        <option key={t.id} value={t.name}>{t.name} ({t.role})</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Diagnosis */}
+                  <div className="space-y-1">
+                    <label className="block text-neutral-300 font-medium">Hasil Diagnosa & Analisa Teknisi</label>
+                    <textarea
+                      rows={3}
+                      value={editDiagnosis}
+                      onChange={(e) => setEditDiagnosis(e.target.value)}
+                      placeholder="Contoh: Terjadi short pada jalur power 3V/5V motherboard karena korosi..."
+                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 resize-none"
+                    />
+                  </div>
+
+                  {/* Replaced Components */}
+                  <div className="space-y-1">
+                    <label className="block text-neutral-300 font-medium">Komponen / Sparepart Diganti <span className="text-neutral-500">(pisahkan koma)</span></label>
+                    <input
+                      type="text"
+                      value={editReplacedComponents}
+                      onChange={(e) => setEditReplacedComponents(e.target.value)}
+                      placeholder="Contoh: IC PWM Controller, 2x MOSFET Nikos, Thermal Paste Arctic MX-4"
+                      className="w-full px-3 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+
+                  {/* Add Progress Log Step */}
+                  <div className="pt-2 border-t border-neutral-800 space-y-2">
+                    <label className="block text-amber-500 font-bold">
+                      + Catatan Log Progres Baru <span className="text-neutral-500 font-normal">(tampil di tracker pelanggan)</span>
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <input
+                        type="text"
+                        placeholder="Nama Teknisi"
+                        value={newProgressTech}
+                        onChange={(e) => setNewProgressTech(e.target.value)}
+                        className="px-3 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Deskripsi langkah (misal: IC diganti & solder ulang)..."
+                        value={newProgressNote}
+                        onChange={(e) => setNewProgressNote(e.target.value)}
+                        className="sm:col-span-2 px-3 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+                  </div>
                 </div>
+              )}
 
-                {/* Assigned Technician */}
-                <div className="space-y-1">
-                  <label className="block text-neutral-300 font-medium">Teknisi Penanggung Jawab</label>
-                  <select
-                    value={editTechnician}
-                    onChange={(e) => setEditTechnician(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
-                  >
-                    <option value="">Pilih Teknisi</option>
-                    {technicians.map((t) => (
-                      <option key={t.id} value={t.name}>{t.name} ({t.role})</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              {/* ── TAB 2: BIAYA & BAYAR ── */}
+              {editModalTab === 'billing' && (
+                <div className="space-y-4">
+                  {/* Cost inputs */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-neutral-950 border border-neutral-800">
+                    <div className="space-y-1">
+                      <label className="block text-neutral-400 font-medium">Biaya Sparepart</label>
+                      <RupiahInput value={editSparepartCost} onChange={setEditSparepartCost} />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-neutral-400 font-medium">Biaya Jasa Servis</label>
+                      <RupiahInput value={editServiceFee} onChange={setEditServiceFee} />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-neutral-400 font-medium">Total Tagihan</label>
+                      <div className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-amber-500 font-mono font-bold text-xs flex items-center relative">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                          <span className="text-neutral-500 font-semibold text-xs">Rp</span>
+                        </div>
+                        {(Number(editSparepartCost) + Number(editServiceFee)).toLocaleString('id-ID')}
+                      </div>
+                    </div>
+                  </div>
 
-              {/* Diagnosis Field */}
-              <div className="space-y-1">
-                <label className="block text-neutral-300 font-medium">Hasil Diagnosa & Analisa Teknisi</label>
-                <textarea
-                  rows={2}
-                  value={editDiagnosis}
-                  onChange={(e) => setEditDiagnosis(e.target.value)}
-                  placeholder="Contoh: Terjadi short pada jalur power 3V/5V motherboard karena korosi..."
-                  className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
-                />
-              </div>
+                  {/* Payment & Warranty */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <label className="block text-neutral-300 font-medium">Status Pembayaran</label>
+                      <select
+                        value={editPaymentStatus}
+                        onChange={(e) => setEditPaymentStatus(e.target.value as PaymentStatus)}
+                        className="w-full px-3 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                      >
+                        <option value="unpaid">Belum Dibayar (Unpaid)</option>
+                        <option value="down_payment">Uang Muka / DP</option>
+                        <option value="paid">LUNAS (Paid)</option>
+                        <option value="refunded">Refund</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-neutral-300 font-medium">Masa Garansi</label>
+                      <input
+                        type="text"
+                        value={editWarranty}
+                        onChange={(e) => setEditWarranty(e.target.value)}
+                        placeholder="Contoh: 30 Hari Garansi LUTECH"
+                        className="w-full px-3 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+                  </div>
 
-              {/* Replaced Components Field */}
-              <div className="space-y-1">
-                <label className="block text-neutral-300 font-medium">Komponen / Sparepart yang Diganti (Pisahkan dengan koma)</label>
-                <input
-                  type="text"
-                  value={editReplacedComponents}
-                  onChange={(e) => setEditReplacedComponents(e.target.value)}
-                  placeholder="Contoh: IC PWM Controller, 2x MOSFET Nikos, Thermal Paste Arctic MX-4"
-                  className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
-                />
-              </div>
+                  {/* Quick payment summary card */}
+                  <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 flex items-center justify-between">
+                    <div>
+                      <div className="text-[11px] text-neutral-400">Total Tagihan Customer</div>
+                      <div className="text-xl font-mono font-black text-amber-500">
+                        Rp {(Number(editSparepartCost) + Number(editServiceFee)).toLocaleString('id-ID')}
+                      </div>
+                    </div>
+                    <div className={`px-3 py-1.5 rounded-full text-xs font-bold border ${
+                      editPaymentStatus === 'paid'
+                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                        : editPaymentStatus === 'down_payment'
+                        ? 'bg-blue-500/10 text-blue-400 border-blue-500/30'
+                        : 'bg-orange-500/10 text-orange-400 border-orange-500/30'
+                    }`}>
+                      {editPaymentStatus === 'paid' ? '● LUNAS' : editPaymentStatus === 'down_payment' ? '◐ DP' : '○ BELUM BAYAR'}
+                    </div>
+                  </div>
 
-              {/* Photos & Documentation Section (Before, Progress, After) */}
-              <div className="p-3.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-neutral-200 flex items-center gap-1.5 text-xs">
-                    <Camera className="w-3.5 h-3.5 text-amber-500" />
-                    <span>Dokumentasi Foto Pengerjaan Teknisi (Awal, Progres, Hasil):</span>
-                  </span>
-                  {isProcessingPhoto && (
-                    <span className="text-[10px] text-amber-400 animate-pulse flex items-center gap-1">
-                      <RefreshCw className="w-3 h-3 animate-spin" />
-                      <span>Mengompres foto...</span>
-                    </span>
+                  {/* Customer Payment Proof Preview (if uploaded by customer) */}
+                  {editingTicket.paymentProof && (
+                    <div className="p-3.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-neutral-200 flex items-center gap-1.5 text-xs">
+                          <CreditCard className="w-3.5 h-3.5 text-amber-500" />
+                          Bukti Transfer dari Pelanggan:
+                        </span>
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+                          editingTicket.paymentStatus === 'paid'
+                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                            : 'bg-amber-500/10 text-amber-400 border-amber-500/30 animate-pulse'
+                        }`}>
+                          {editingTicket.paymentStatus === 'paid' ? '✓ Sudah Lunas' : 'Menunggu Verifikasi'}
+                        </span>
+                      </div>
+
+                      <div className="relative aspect-video max-h-48 w-full rounded-lg overflow-hidden border border-neutral-700 bg-neutral-900 group">
+                        <img
+                          src={editingTicket.paymentProof}
+                          alt="Bukti Transfer Pelanggan"
+                          className="w-full h-full object-contain"
+                        />
+                        <div className="absolute bottom-2 right-2 flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadProof(editingTicket.paymentProof, editingTicket.id)}
+                            className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 text-[10px] font-bold shadow-md transition-colors flex items-center gap-1 cursor-pointer"
+                            title="Download Bukti Transfer ke Perangkat"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>Download Bukti</span>
+                          </button>
+                          <a
+                            href={editingTicket.paymentProof}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-2.5 py-1 rounded-lg bg-black/80 hover:bg-black text-white text-[10px] font-medium shadow-md transition-colors"
+                          >
+                            Buka Penuh ↗
+                          </a>
+                        </div>
+                      </div>
+
+                      {editPaymentStatus !== 'paid' && (
+                        <button
+                          type="button"
+                          onClick={() => setEditPaymentStatus('paid')}
+                          className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-md shadow-emerald-900/30"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          Verifikasi & Tandai LUNAS Sekarang
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
+              )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {/* Before Image */}
-                  <div className="p-2.5 rounded-xl bg-neutral-900 border border-neutral-800 space-y-2">
-                    <span className="text-[10px] font-bold text-amber-500 uppercase block">1. Kondisi Awal Masuk</span>
-                    {editBeforeImage ? (
-                      <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700 group">
-                        <img src={editBeforeImage} alt="Kondisi Awal" className="w-full h-full object-cover" />
-                        <button
-                          type="button"
-                          onClick={() => setEditBeforeImage('')}
-                          className="absolute top-1 right-1 p-1 rounded-md bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ) : (
-                      <label className="flex flex-col items-center justify-center p-3 rounded-lg border border-dashed border-neutral-700 hover:border-amber-500 bg-neutral-950 cursor-pointer text-center transition-colors">
-                        <Camera className="w-4 h-4 text-neutral-400 mb-1" />
-                        <span className="text-[10px] text-neutral-400 font-medium">Upload Foto Awal</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (file) compressImageFile(file, (base64) => setEditBeforeImage(base64));
-                          }}
-                        />
-                      </label>
+              {/* ── TAB 3: FOTO DOKUMENTASI ── */}
+              {editModalTab === 'photos' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-neutral-200 flex items-center gap-1.5 text-xs">
+                      <Camera className="w-3.5 h-3.5 text-amber-500" />
+                      Dokumentasi Foto (Awal → Progres → Hasil)
+                    </span>
+                    {isProcessingPhoto && (
+                      <span className="text-[10px] text-amber-400 animate-pulse flex items-center gap-1">
+                        <RefreshCw className="w-3 h-3 animate-spin" />
+                        Mengompres foto...
+                      </span>
                     )}
-                    <input
-                      type="text"
-                      placeholder="URL foto awal..."
-                      value={editBeforeImage}
-                      onChange={(e) => setEditBeforeImage(e.target.value)}
-                      className="w-full px-2 py-1 rounded bg-neutral-950 border border-neutral-800 text-[10px] text-neutral-300"
-                    />
                   </div>
 
-                  {/* Progress Image */}
-                  <div className="p-2.5 rounded-xl bg-neutral-900 border border-neutral-800 space-y-2">
-                    <span className="text-[10px] font-bold text-amber-400 uppercase block">2. Progres & Komponen</span>
-                    {editProgressImage ? (
-                      <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700 group">
-                        <img src={editProgressImage} alt="Progres Pengerjaan" className="w-full h-full object-cover" />
-                        <button
-                          type="button"
-                          onClick={() => setEditProgressImage('')}
-                          className="absolute top-1 right-1 p-1 rounded-md bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ) : (
-                      <label className="flex flex-col items-center justify-center p-3 rounded-lg border border-dashed border-neutral-700 hover:border-amber-500 bg-neutral-950 cursor-pointer text-center transition-colors">
-                        <Camera className="w-4 h-4 text-neutral-400 mb-1" />
-                        <span className="text-[10px] text-neutral-400 font-medium">Upload Foto Progres</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (file) compressImageFile(file, (base64) => setEditProgressImage(base64));
-                          }}
-                        />
-                      </label>
-                    )}
-                    <input
-                      type="text"
-                      placeholder="URL foto progres..."
-                      value={editProgressImage}
-                      onChange={(e) => setEditProgressImage(e.target.value)}
-                      className="w-full px-2 py-1 rounded bg-neutral-950 border border-neutral-800 text-[10px] text-neutral-300"
-                    />
-                  </div>
-
-                  {/* After Image */}
-                  <div className="p-2.5 rounded-xl bg-neutral-900 border border-neutral-800 space-y-2">
-                    <span className="text-[10px] font-bold text-emerald-400 uppercase block">3. Hasil Akhir / Normal</span>
-                    {editAfterImage ? (
-                      <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700 group">
-                        <img src={editAfterImage} alt="Hasil Akhir" className="w-full h-full object-cover" />
-                        <button
-                          type="button"
-                          onClick={() => setEditAfterImage('')}
-                          className="absolute top-1 right-1 p-1 rounded-md bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ) : (
-                      <label className="flex flex-col items-center justify-center p-3 rounded-lg border border-dashed border-neutral-700 hover:border-amber-500 bg-neutral-950 cursor-pointer text-center transition-colors">
-                        <Camera className="w-4 h-4 text-neutral-400 mb-1" />
-                        <span className="text-[10px] text-neutral-400 font-medium">Upload Foto Akhir</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (file) compressImageFile(file, (base64) => setEditAfterImage(base64));
-                          }}
-                        />
-                      </label>
-                    )}
-                    <input
-                      type="text"
-                      placeholder="URL foto akhir..."
-                      value={editAfterImage}
-                      onChange={(e) => setEditAfterImage(e.target.value)}
-                      className="w-full px-2 py-1 rounded bg-neutral-950 border border-neutral-800 text-[10px] text-neutral-300"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Financial Costs */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-neutral-950 border border-neutral-800">
-                <div className="space-y-1">
-                  <label className="block text-neutral-400 font-medium">Biaya Sparepart</label>
-                  <RupiahInput
-                    value={editSparepartCost}
-                    onChange={setEditSparepartCost}
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="block text-neutral-400 font-medium">Biaya Jasa Servis</label>
-                  <RupiahInput
-                    value={editServiceFee}
-                    onChange={setEditServiceFee}
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="block text-neutral-400 font-medium">Total Tagihan</label>
-                  <div className="w-full pl-9 pr-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-amber-500 font-mono font-bold text-xs flex items-center relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <span className="text-neutral-500 font-semibold text-xs sm:text-sm">Rp</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {/* Before */}
+                    <div className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-2">
+                      <span className="text-[10px] font-bold text-amber-500 uppercase block">1. Kondisi Awal</span>
+                      {editBeforeImage ? (
+                        <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700">
+                          <img src={editBeforeImage} alt="Kondisi Awal" className="w-full h-full object-cover" />
+                          <button type="button" onClick={() => setEditBeforeImage('')} className="absolute top-1 right-1 p-1 rounded-md bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white">
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <label className="flex flex-col items-center justify-center p-4 rounded-lg border border-dashed border-neutral-700 hover:border-amber-500 bg-neutral-900 cursor-pointer text-center transition-colors">
+                          <Camera className="w-5 h-5 text-neutral-400 mb-1" />
+                          <span className="text-[10px] text-neutral-400 font-medium">Upload Foto Awal</span>
+                          <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) compressImageFile(f, setEditBeforeImage); }} />
+                        </label>
+                      )}
+                      <input type="text" placeholder="Atau paste URL foto..." value={editBeforeImage} onChange={(e) => setEditBeforeImage(e.target.value)} className="w-full px-2 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-[10px] text-neutral-300 focus:outline-none focus:border-amber-500" />
                     </div>
-                    {(Number(editSparepartCost) + Number(editServiceFee)).toLocaleString('id-ID')}
+
+                    {/* Progress */}
+                    <div className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-2">
+                      <span className="text-[10px] font-bold text-blue-400 uppercase block">2. Progres Pengerjaan</span>
+                      {editProgressImage ? (
+                        <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700">
+                          <img src={editProgressImage} alt="Progres" className="w-full h-full object-cover" />
+                          <button type="button" onClick={() => setEditProgressImage('')} className="absolute top-1 right-1 p-1 rounded-md bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white">
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <label className="flex flex-col items-center justify-center p-4 rounded-lg border border-dashed border-neutral-700 hover:border-amber-500 bg-neutral-900 cursor-pointer text-center transition-colors">
+                          <Camera className="w-5 h-5 text-neutral-400 mb-1" />
+                          <span className="text-[10px] text-neutral-400 font-medium">Upload Foto Progres</span>
+                          <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) compressImageFile(f, setEditProgressImage); }} />
+                        </label>
+                      )}
+                      <input type="text" placeholder="Atau paste URL foto..." value={editProgressImage} onChange={(e) => setEditProgressImage(e.target.value)} className="w-full px-2 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-[10px] text-neutral-300 focus:outline-none focus:border-amber-500" />
+                    </div>
+
+                    {/* After */}
+                    <div className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-2">
+                      <span className="text-[10px] font-bold text-emerald-400 uppercase block">3. Hasil Akhir</span>
+                      {editAfterImage ? (
+                        <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700">
+                          <img src={editAfterImage} alt="Hasil Akhir" className="w-full h-full object-cover" />
+                          <button type="button" onClick={() => setEditAfterImage('')} className="absolute top-1 right-1 p-1 rounded-md bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white">
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <label className="flex flex-col items-center justify-center p-4 rounded-lg border border-dashed border-neutral-700 hover:border-amber-500 bg-neutral-900 cursor-pointer text-center transition-colors">
+                          <Camera className="w-5 h-5 text-neutral-400 mb-1" />
+                          <span className="text-[10px] text-neutral-400 font-medium">Upload Foto Akhir</span>
+                          <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) compressImageFile(f, setEditAfterImage); }} />
+                        </label>
+                      )}
+                      <input type="text" placeholder="Atau paste URL foto..." value={editAfterImage} onChange={(e) => setEditAfterImage(e.target.value)} className="w-full px-2 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-[10px] text-neutral-300 focus:outline-none focus:border-amber-500" />
+                    </div>
                   </div>
                 </div>
-              </div>
-
-              {/* Payment & Warranty */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="block text-neutral-300 font-medium">Status Pembayaran</label>
-                  <select
-                    value={editPaymentStatus}
-                    onChange={(e) => setEditPaymentStatus(e.target.value as PaymentStatus)}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
-                  >
-                    <option value="unpaid">Belum Dibayar (Unpaid)</option>
-                    <option value="down_payment">Uang Muka / DP</option>
-                    <option value="paid">LUNAS (Paid)</option>
-                    <option value="refunded">Refund</option>
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="block text-neutral-300 font-medium">Masa Garansi</label>
-                  <input
-                    type="text"
-                    value={editWarranty}
-                    onChange={(e) => setEditWarranty(e.target.value)}
-                    placeholder="Contoh: 30 Hari Garansi LUTECH"
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-              </div>
-
-              {/* Add Progress Log Step */}
-              <div className="pt-2 border-t border-neutral-800 space-y-2">
-                <label className="block text-amber-500 font-bold">
-                  Tambah Catatan Log Progres Baru (Akan tampil di tracker pelanggan):
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <input
-                    type="text"
-                    placeholder="Nama Teknisi"
-                    value={newProgressTech}
-                    onChange={(e) => setNewProgressTech(e.target.value)}
-                    className="px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Deskripsi langkah pengerjaan (misal: Komponen IC diganti & solder ulang)..."
-                    value={newProgressNote}
-                    onChange={(e) => setNewProgressNote(e.target.value)}
-                    className="sm:col-span-2 px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white"
-                  />
-                </div>
-              </div>
+              )}
 
             </div>
 
             {/* Modal Footer */}
-            <div className="flex items-center justify-between px-6 py-4 border-t border-neutral-800 bg-neutral-950">
+            <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-t border-neutral-800 bg-neutral-950 shrink-0 gap-2">
               <button
                 type="button"
                 onClick={() => setEditingTicket(null)}
-                className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-semibold text-xs"
+                className="px-4 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-semibold text-xs"
               >
                 Batal
               </button>
 
               <div className="flex items-center gap-2">
-                {/* 1-Click Convert to Portfolio Button */}
                 <button
                   type="button"
                   onClick={() => {
@@ -2519,29 +2859,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       });
                     }
                   }}
-                  title="Simpan & Buka Form Portofolio Terisi Otomatis"
-                  className="px-3.5 py-2 rounded-xl bg-pink-500/10 hover:bg-pink-500/20 text-pink-400 border border-pink-500/30 font-bold text-xs flex items-center gap-1.5 transition-colors"
+                  className="px-3 py-2.5 rounded-xl bg-pink-500/10 hover:bg-pink-500/20 text-pink-400 border border-pink-500/30 font-bold text-xs flex items-center gap-1.5 transition-colors"
                 >
                   <Instagram className="w-3.5 h-3.5" />
-                  <span>Jadikan Portofolio</span>
+                  <span className="hidden sm:inline">Portofolio</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => sendWhatsAppUpdate(editingTicket)}
-                  className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-1.5 shadow-md"
+                  className="px-3 py-2.5 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 font-bold text-xs flex items-center gap-1.5 transition-colors"
                 >
                   <MessageCircle className="w-3.5 h-3.5" />
-                  <span>Kirim WA</span>
+                  <span className="hidden sm:inline">Kirim WA</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleSaveTicket}
-                  className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-amber-900/20"
+                  className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-amber-900/20"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  <span>Simpan Perubahan</span>
+                  Simpan
                 </button>
               </div>
             </div>
@@ -2549,6 +2888,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         </div>
       )}
+
 
       {/* In-Dashboard Ticket Detail Modal (Keeps Admin in Dashboard) */}
       {viewingDetailTicket && (
@@ -2747,12 +3087,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   {viewingDetailTicket.paymentProof && (
                     <div className="pt-2 border-t border-amber-500/20">
                       <span className="text-neutral-500 block mb-1">Bukti Pembayaran:</span>
-                      <a href={viewingDetailTicket.paymentProof} target="_blank" rel="noreferrer" className="block relative aspect-video rounded-lg overflow-hidden border border-neutral-800 group cursor-pointer hover:border-amber-500 transition-colors">
-                        <img src={viewingDetailTicket.paymentProof} alt="Bukti Pembayaran" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                          <span className="text-white text-xs font-semibold px-3 py-1.5 rounded-lg bg-black/60 backdrop-blur-sm">Lihat Full Size</span>
+                      <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-800 group">
+                        <img src={viewingDetailTicket.paymentProof} alt="Bukti Pembayaran" className="w-full h-full object-cover" />
+                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 p-2">
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadProof(viewingDetailTicket.paymentProof, viewingDetailTicket.id)}
+                            className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 text-xs font-bold shadow-md transition-colors flex items-center gap-1.5 cursor-pointer"
+                            title="Download Bukti Pembayaran ke Komputer / HP"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>Download Gambar</span>
+                          </button>
+                          <a
+                            href={viewingDetailTicket.paymentProof}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-semibold backdrop-blur-sm shadow-md transition-colors"
+                          >
+                            Buka Penuh ↗
+                          </a>
                         </div>
-                      </a>
+                      </div>
                       
                       {viewingDetailTicket.paymentStatus === 'pending_verification' && (
                         <div className="flex items-center gap-2 mt-3">
@@ -2795,11 +3151,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Progress Timeline Logs */}
-              {viewingDetailTicket.progressLog && viewingDetailTicket.progressLogs.length > 0 && (
+              {viewingDetailTicket.progressLog && viewingDetailTicket.progressLog.length > 0 && (
                 <div className="space-y-2">
                   <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Log Riwayat Pengerjaan</span>
                   <div className="space-y-2">
-                    {viewingDetailTicket.progressLogs.map((log) => (
+                    {viewingDetailTicket.progressLog.map((log) => (
                       <div key={log.id} className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 flex items-start justify-between gap-3">
                         <div className="space-y-0.5">
                           <p className="font-bold text-neutral-900 dark:text-white">{log.title}</p>
@@ -2879,6 +3235,111 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
         </div>
       </main>
+
+      {/* Mobile Bottom Navigation Bar (Thumb-friendly for smartphone admin) */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md border-t border-neutral-200 dark:border-neutral-800 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] px-2 py-1.5 flex items-center justify-around">
+        {/* 1. Dashboard */}
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('dashboard');
+            setViewingDetailTicket(null);
+            setEditingTicket(null);
+          }}
+          className={`flex flex-col items-center justify-center flex-1 py-1 transition-colors cursor-pointer ${
+            activeTab === 'dashboard'
+              ? 'text-amber-500 font-bold'
+              : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
+          }`}
+        >
+          <BarChart3 className="w-5 h-5" />
+          <span className="text-[10px] mt-0.5">Dasbor</span>
+        </button>
+
+        {/* 2. Tiket Servis */}
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('tickets');
+            setViewingDetailTicket(null);
+            setEditingTicket(null);
+          }}
+          className={`flex flex-col items-center justify-center flex-1 py-1 relative transition-colors cursor-pointer ${
+            activeTab === 'tickets'
+              ? 'text-amber-500 font-bold'
+              : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
+          }`}
+        >
+          <div className="relative">
+            <Laptop className="w-5 h-5" />
+            {pendingActionCount > 0 && (
+              <span className="absolute -top-1 -right-2 px-1 min-w-[14px] h-[14px] bg-red-500 text-white text-[9px] font-black rounded-full flex items-center justify-center ring-2 ring-white dark:ring-neutral-900 animate-pulse">
+                {pendingActionCount}
+              </span>
+            )}
+          </div>
+          <span className="text-[10px] mt-0.5">Tiket</span>
+        </button>
+
+        {/* 3. Floating Quick Intake (+) */}
+        <div className="flex-1 flex justify-center -mt-5">
+          <button
+            type="button"
+            onClick={() => setIsWalkInModalOpen(true)}
+            className="w-12 h-12 rounded-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-neutral-950 flex items-center justify-center shadow-lg shadow-amber-500/30 ring-4 ring-neutral-100 dark:ring-neutral-950 transition-all cursor-pointer"
+            title="Intake Unit Baru"
+          >
+            <Plus className="w-6 h-6 stroke-[2.5]" />
+          </button>
+        </div>
+
+        {/* 4. Kas / Transaksi */}
+        {!isTechnician ? (
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('payments');
+              setViewingDetailTicket(null);
+              setEditingTicket(null);
+            }}
+            className={`flex flex-col items-center justify-center flex-1 py-1 transition-colors cursor-pointer ${
+              activeTab === 'payments'
+                ? 'text-amber-500 font-bold'
+                : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
+            }`}
+          >
+            <CreditCard className="w-5 h-5" />
+            <span className="text-[10px] mt-0.5">Kas</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('portfolios');
+              setViewingDetailTicket(null);
+              setEditingTicket(null);
+            }}
+            className={`flex flex-col items-center justify-center flex-1 py-1 transition-colors cursor-pointer ${
+              activeTab === 'portfolios'
+                ? 'text-amber-500 font-bold'
+                : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
+            }`}
+          >
+            <Instagram className="w-5 h-5" />
+            <span className="text-[10px] mt-0.5">Reels</span>
+          </button>
+        )}
+
+        {/* 5. Menu Drawer */}
+        <button
+          type="button"
+          onClick={() => setMobileSidebarOpen(true)}
+          className="flex flex-col items-center justify-center flex-1 py-1 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200 transition-colors cursor-pointer"
+        >
+          <Menu className="w-5 h-5" />
+          <span className="text-[10px] mt-0.5">Menu</span>
+        </button>
+      </nav>
 
     </div>
   );

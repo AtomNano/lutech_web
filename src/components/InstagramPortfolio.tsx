@@ -257,10 +257,10 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
                     )}
                   </div>
 
-                  {/* Play Button Indicator for Video */}
+                  {/* Play Button / Camera Indicator */}
                   <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-80 group-hover:opacity-100 transition-opacity">
                     <div className="w-12 h-12 rounded-full bg-amber-500 group-hover:bg-amber-400 text-neutral-950 flex items-center justify-center shadow-lg shadow-amber-500/20 group-hover:scale-110 transition-transform">
-                      {item.mediaType === 'video' ? (
+                      {item.mediaType === 'video' && item.mediaUrl && !item.mediaUrl.startsWith('data:image/') && !item.mediaUrl.match(/\.(jpeg|jpg|png|webp|gif|svg)$/i) ? (
                         <Play className="w-5 h-5 fill-neutral-950 ml-0.5" />
                       ) : (
                         <Camera className="w-5 h-5 text-neutral-950" />
@@ -361,6 +361,19 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
         />
       )}
 
+      {/* Before & After Modal */}
+      {selectedBeforeAfter && (
+        <BeforeAfterModal
+          item={selectedBeforeAfter}
+          onClose={() => setSelectedBeforeAfter(null)}
+          onBookService={() => {
+            setSelectedBeforeAfter(null);
+            const el = document.getElementById('booking');
+            el?.scrollIntoView({ behavior: 'smooth' });
+          }}
+        />
+      )}
+
       {/* Video / Detail Modal */}
       {selectedItem && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 touch-pan-y">
@@ -378,7 +391,11 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
               
               {/* Left Column: Video / Image Player */}
               <div className="lg:col-span-7 bg-black flex items-center justify-center relative min-h-[320px] lg:min-h-[480px]">
-                {selectedItem.mediaType === 'video' && selectedItem.mediaUrl ? (
+                {selectedItem.mediaType === 'video' && 
+                 selectedItem.mediaUrl && 
+                 !selectedItem.mediaUrl.startsWith('data:image/') && 
+                 !selectedItem.mediaUrl.match(/\.(jpeg|jpg|png|webp|gif|svg)$/i) &&
+                 (selectedItem.mediaUrl.match(/\.(mp4|webm|ogg|mov)$/i) || selectedItem.mediaUrl.includes('video') || selectedItem.mediaUrl.includes('blob:')) ? (
                   <video
                     src={selectedItem.mediaUrl}
                     poster={selectedItem.thumbnailUrl || selectedItem.afterImageUrl || DEFAULT_IMAGE_FALLBACK}
@@ -400,7 +417,10 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
                 )}
 
                 {/* Mute Toggle for Video */}
-                {selectedItem.mediaType === 'video' && (
+                {selectedItem.mediaType === 'video' && 
+                 selectedItem.mediaUrl && 
+                 !selectedItem.mediaUrl.startsWith('data:image/') && 
+                 !selectedItem.mediaUrl.match(/\.(jpeg|jpg|png|webp|gif|svg)$/i) && (
                   <button
                     onClick={() => setIsMuted(!isMuted)}
                     className="absolute bottom-4 right-4 p-2 rounded-full bg-black/80 text-white border border-neutral-700 hover:bg-neutral-800"

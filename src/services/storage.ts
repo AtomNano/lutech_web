@@ -427,8 +427,21 @@ export const StorageService = {
     return list[idx].likesCount;
   },
 
-  // Technicians
+  // Technicians (Synced with registered Staff Users)
   getTechnicians(): Technician[] {
+    const staff = this.getStaffUsers();
+    if (staff && staff.length > 0) {
+      return staff.map(s => ({
+        id: s.id,
+        name: s.name,
+        role: s.roleLabel || (s.role === 'owner' ? 'Owner & Lead Tech' : s.role === 'lead_tech' ? 'Lead Technician' : 'Teknisi Servis'),
+        phone: s.phone || '0858-0578-6626',
+        specialty: ['Hardware & Motherboard', 'Troubleshooting PC & Laptop'],
+        activeTicketsCount: 0,
+        avatarUrl: s.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop',
+        completedTasksCount: 0
+      }));
+    }
     const techs = getFromStorage<Technician[]>(STORAGE_KEYS.TECHNICIANS, initialTechnicians);
     return techs.map(t => ({
       ...t,

@@ -59,6 +59,44 @@ export function App() {
     StorageService.recordVisitor();
   }, []);
 
+  // Auto detect direct ticket tracking link from URL (?track=..., ?ticket=..., /track/..., /lacak/...)
+  useEffect(() => {
+    const handleUrlRoute = () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        let trackParam = params.get('track') || params.get('ticket') || params.get('id');
+
+        if (!trackParam) {
+          const pathMatch = window.location.pathname.match(/^\/(?:track|lacak|tiket|ticket)\/([^/?#]+)/i);
+          if (pathMatch && pathMatch[1]) {
+            trackParam = decodeURIComponent(pathMatch[1]);
+          }
+        }
+
+        if (!trackParam && window.location.hash) {
+          const hashMatch = window.location.hash.match(/(?:track|ticket|tiket)[=/]([^&/?#]+)/i);
+          if (hashMatch && hashMatch[1]) {
+            trackParam = decodeURIComponent(hashMatch[1]);
+          }
+        }
+
+        if (trackParam) {
+          const cleanId = trackParam.replace(/[*_~`]/g, '').trim().toUpperCase();
+          if (cleanId) {
+            setSearchTicketId(cleanId);
+            setCurrentView('tracking');
+          }
+        }
+      } catch (e) {
+        console.error('Error parsing track URL:', e);
+      }
+    };
+
+    handleUrlRoute();
+    window.addEventListener('popstate', handleUrlRoute);
+    return () => window.removeEventListener('popstate', handleUrlRoute);
+  }, []);
+
   const handleAdminLoginSuccess = (user: StaffUser) => {
     setCurrentStaffUser(user);
     setIsAdminAuthenticated(true);
@@ -78,7 +116,17 @@ export function App() {
   // Quick navigation helpers
   const handleNavigateToTrack = (ticketId?: string) => {
     if (ticketId) {
-      setSearchTicketId(ticketId.trim());
+      const clean = ticketId.replace(/[*_~`]/g, '').trim().toUpperCase();
+      setSearchTicketId(clean);
+      try {
+        window.history.pushState({}, '', `/?track=${encodeURIComponent(clean)}`);
+      } catch (_) {}
+    } else {
+      try {
+        if (window.location.search.includes('track=')) {
+          window.history.pushState({}, '', '/');
+        }
+      } catch (_) {}
     }
     setCurrentView('tracking');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -88,6 +136,11 @@ export function App() {
     if (category) {
       setPrefilledServiceCategory(category);
     }
+    try {
+      if (window.location.search.includes('track=')) {
+        window.history.pushState({}, '', '/');
+      }
+    } catch (_) {}
     setCurrentView('booking');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };

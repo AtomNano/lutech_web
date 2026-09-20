@@ -10,19 +10,22 @@ import {
   LogOut, 
   ExternalLink, 
   X, 
-  ShieldCheck 
+  ShieldCheck,
+  BarChart3,
+  Award
 } from 'lucide-react';
 import { StaffUser } from '../../types';
 import { LutechLogo } from '../LutechLogo';
 import { ThemeToggle } from '../ThemeToggle';
 
-export type AdminTab = 'dashboard' | 'tickets' | 'payments' | 'services' | 'portfolios' | 'faq' | 'settings';
+export type AdminTab = 'dashboard' | 'tickets' | 'payments' | 'commissions' | 'analytics' | 'services' | 'portfolios' | 'faq' | 'settings';
 
 interface AdminSidebarProps {
   activeTab: AdminTab;
   onSelectTab: (tab: AdminTab) => void;
   currentStaffUser: StaffUser | null;
   ticketsCount: number;
+  pendingActionCount?: number;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onExitToWebsite: () => void;
@@ -34,23 +37,48 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   onSelectTab,
   currentStaffUser,
   ticketsCount,
+  pendingActionCount = 0,
   mobileOpen,
   onCloseMobile,
   onExitToWebsite,
   onLogout,
 }) => {
-  const navLinks: { id: AdminTab; label: string; icon: React.ElementType; badge?: string }[] = [
+  const isTechnicianOnly = currentStaffUser?.role === 'technician';
+
+  // Base navigation links
+  const allNavLinks: { id: AdminTab; label: string; icon: React.ElementType; badge?: string; badgeColor?: string; adminOnly?: boolean }[] = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'tickets', label: 'Tickets', icon: Laptop, badge: ticketsCount > 0 ? `${ticketsCount}` : undefined },
-    { id: 'services', label: 'Services', icon: Wrench },
-    { id: 'portfolios', label: 'Portfolios', icon: Instagram },
-    { id: 'faq', label: 'FAQ', icon: HelpCircle },
-    { id: 'settings', label: 'Settings', icon: Settings },
+    { 
+      id: 'tickets', 
+      label: 'Tiket Servis', 
+      icon: Laptop, 
+      badge: pendingActionCount > 0 ? `! ${pendingActionCount} Aksi` : (ticketsCount > 0 ? `${ticketsCount}` : undefined),
+      badgeColor: pendingActionCount > 0 ? 'bg-amber-500 text-neutral-950 font-extrabold animate-pulse' : undefined
+    },
+    { id: 'analytics', label: 'Grafik & Analitik', icon: BarChart3 },
+    { id: 'commissions', label: 'Komisi Teknisi', icon: Award },
+    { id: 'payments', label: 'Pembukuan Kas', icon: CreditCard, adminOnly: true },
+    { id: 'services', label: 'Katalog Layanan', icon: Wrench, adminOnly: true },
+    { id: 'portfolios', label: 'Portofolio Reels', icon: Instagram },
+    { id: 'faq', label: 'Kelola FAQ', icon: HelpCircle, adminOnly: true },
+    { id: 'settings', label: 'Pengaturan Toko', icon: Settings, adminOnly: true },
   ];
+
+  // Filter links based on role: technicians only see operational tabs
+  const navLinks = isTechnicianOnly 
+    ? allNavLinks.filter(item => !item.adminOnly)
+    : allNavLinks;
 
   const handleTabClick = (id: AdminTab) => {
     onSelectTab(id);
     onCloseMobile();
+  };
+
+  const activeUser = currentStaffUser || {
+    name: 'Admin LUTECH',
+    role: 'owner',
+    roleLabel: 'Owner & Administrator',
+    avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
   };
 
   return (
@@ -84,7 +112,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
               </h2>
               <span className="text-[10px] font-bold text-amber-600 dark:text-amber-500 tracking-wider flex items-center gap-1">
                 <ShieldCheck className="w-3 h-3" />
-                ADMIN PORTAL
+                {isTechnicianOnly ? 'PANEL TEKNISI' : 'ADMIN PORTAL'}
               </span>
             </div>
           </div>
@@ -97,36 +125,37 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           </button>
         </div>
 
-        {/* Authenticated Staff User Profile Card */}
-        {currentStaffUser && (
-          <div className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950/40 shrink-0">
-            <div className="flex items-center gap-3">
+        {/* Active Staff User Profile Card (Always visible with live online badge) */}
+        <div className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950/40 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="relative shrink-0">
               <img
-                src={currentStaffUser.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'}
-                alt={currentStaffUser.name}
-                className="w-9 h-9 rounded-xl object-cover border border-amber-500/40 shrink-0"
+                src={activeUser.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'}
+                alt={activeUser.name}
+                className="w-9 h-9 rounded-xl object-cover border border-amber-500/40"
               />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                  <p className="text-xs font-bold text-neutral-900 dark:text-white truncate">
-                    {currentStaffUser.name}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-300/40 truncate">
-                    {currentStaffUser.roleLabel || 'Administrator'}
-                  </span>
-                </div>
+              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-neutral-900 animate-pulse" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <p className="text-xs font-bold text-neutral-900 dark:text-white truncate">
+                  {activeUser.name}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-300/40 truncate">
+                  {activeUser.roleLabel || (activeUser.role === 'owner' ? 'Owner & Admin' : 'Teknisi Servis')}
+                </span>
+                <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-medium">Online</span>
               </div>
             </div>
           </div>
-        )}
+        </div>
 
-        {/* Primary Navigation Links (Dashboard, Tickets, Services, Portfolios, FAQ, Settings) */}
+        {/* Primary Navigation Links */}
         <nav className="p-3 flex-1 overflow-y-auto space-y-1">
           <p className="px-3 pb-2 text-[10px] font-extrabold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
-            Navigasi Manajemen
+            {isTechnicianOnly ? 'Antrean Servis Teknisi' : 'Navigasi Manajemen'}
           </p>
 
           {navLinks.map((item) => {
@@ -149,7 +178,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 </div>
                 {item.badge && (
                   <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 ${
-                    isActive ? 'bg-neutral-950 text-amber-400' : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300'
+                    item.badgeColor 
+                      ? item.badgeColor 
+                      : (isActive ? 'bg-neutral-950 text-amber-400' : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300')
                   }`}>
                     {item.badge}
                   </span>

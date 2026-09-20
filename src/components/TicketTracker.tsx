@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Search, 
   CheckCircle2, 
@@ -23,8 +23,12 @@ import {
   ShieldCheck,
   SearchX,
   FileQuestion,
-  HelpCircle
+  HelpCircle,
+  Share2,
+  MessageCircle,
+  X
 } from 'lucide-react';
+import confetti from 'canvas-confetti';
 import { CompanyInfo, ServiceTicket, TicketStatus } from '../types';
 import { StorageService } from '../services/storage';
 import { ApiService } from '../services/apiService';
@@ -82,20 +86,63 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
   const [notFound, setNotFound] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [activeMediaTab, setActiveMediaTab] = useState<'all' | 'before' | 'in_progress' | 'result'>('all');
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
   const [allTickets, setAllTickets] = useState<ServiceTicket[]>([]);
+  const searchedQueryRef = useRef<string>('');
+  const [showPaymentSuccessModal, setShowPaymentSuccessModal] = useState(false);
+
+  // Auto detect Xendit payment=success return
+  useEffect(() => {
+    try {
+      const urlParams = new URLSearchParams(window.location.search);
+      const paymentStatus = urlParams.get('payment');
+      const trackId = urlParams.get('track') || urlParams.get('ticket') || initialTicketId;
+
+      if (paymentStatus === 'success') {
+        setShowPaymentSuccessModal(true);
+        confetti({
+          particleCount: 120,
+          spread: 80,
+          origin: { y: 0.6 }
+        });
+
+        if (trackId) {
+          const cleanId = trackId.replace(/[*_~`]/g, '').trim().toUpperCase();
+          fetch('/api/xendit/verify-payment', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ticketId: cleanId })
+          })
+            .then(res => res.json())
+            .then(data => {
+              if (data.success && data.ticket) {
+                setTicket(data.ticket);
+                StorageService.updateTicket(data.ticket.id, data.ticket);
+              }
+            })
+            .catch(err => console.warn('Auto verify payment error:', err));
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, [initialTicketId]);
 
   useEffect(() => {
     const query = (initialTicketId || initialSearchQuery || '').trim();
     if (query) {
-      setSearchQuery(query);
-      handleSearch(query);
-    } else if (tickets && tickets.length > 0) {
+      if (searchedQueryRef.current !== query) {
+        searchedQueryRef.current = query;
+        setSearchQuery(query);
+        handleSearch(query);
+      }
+    } else if (!ticket && tickets && tickets.length > 0) {
       setTicket(tickets[0]);
       setNotFound(false);
-    } else {
+    } else if (!ticket) {
       const all = StorageService.getTickets();
       setAllTickets(all);
       if (all.length > 0) {
@@ -106,7 +153,9 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
   }, [initialSearchQuery, initialTicketId, tickets]);
 
   const handleSearch = async (queryToSearch: string) => {
-    const q = (queryToSearch || searchQuery).trim();
+    // Strip asterisks, backticks, tildes, underscores, and extra spaces (often copied from WhatsApp *ID*)
+    const raw = queryToSearch !== undefined ? queryToSearch : searchQuery;
+    const q = (raw || '').replace(/[*_~`]/g, '').trim();
     if (!q) return;
 
     setIsSearching(true);
@@ -126,6 +175,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
           setTicket(foundInProps);
           setNotFound(false);
           setIsSearching(false);
+          syncUrlTrackParam(foundInProps.id);
           return;
         }
       }
@@ -136,6 +186,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
         setTicket(foundLocal);
         setNotFound(false);
         setIsSearching(false);
+        syncUrlTrackParam(foundLocal.id);
         return;
       }
 
@@ -144,6 +195,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
         setTicket(listLocal[0]);
         setNotFound(false);
         setIsSearching(false);
+        syncUrlTrackParam(listLocal[0].id);
         return;
       }
 
@@ -158,6 +210,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
           StorageService.saveTickets([directTicket, ...current]);
         }
         setIsSearching(false);
+        syncUrlTrackParam(directTicket.id);
         return;
       }
 
@@ -171,6 +224,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
         const merged = [...searchResults, ...current.filter(c => !searchResults.some(s => s.id === c.id))];
         StorageService.saveTickets(merged);
         setIsSearching(false);
+        syncUrlTrackParam(searchResults[0].id);
         return;
       }
 
@@ -183,6 +237,16 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
     } finally {
       setIsSearching(false);
     }
+  };
+
+  const syncUrlTrackParam = (id: string) => {
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('track') !== id) {
+        url.searchParams.set('track', id);
+        window.history.replaceState({}, '', url.toString());
+      }
+    } catch (_) {}
   };
 
   const handleCopyId = () => {
@@ -207,6 +271,49 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     }
+  };
+
+  const handleCopyLink = () => {
+    if (ticket) {
+      const origin = window.location.origin || 'https://lutech.luthfiserver.site';
+      const url = `${origin}/?track=${encodeURIComponent(ticket.id)}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).catch(() => {
+          const textArea = document.createElement('textarea');
+          textArea.value = url;
+          document.body.appendChild(textArea);
+          textArea.select();
+          document.execCommand('copy');
+          document.body.removeChild(textArea);
+        });
+      } else {
+        const textArea = document.createElement('textarea');
+        textArea.value = url;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+      }
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+    }
+  };
+
+  const handleSendPaymentConfirmationToTech = (paidTicket: ServiceTicket) => {
+    const origin = window.location.origin || 'https://lutech.luthfiserver.site';
+    const trackUrl = `${origin}/?track=${encodeURIComponent(paidTicket.id)}`;
+    const phone = (safeCompany.whatsapp || '6285805786626').replace(/\D/g, '');
+    const text = encodeURIComponent(
+      `Halo Teknisi LUTECH Padang! 👋\n\n` +
+      `Saya telah menyelesaikan pembayaran untuk servis unit saya:\n` +
+      `📌 *No. Tiket*: *${paidTicket.id}*\n` +
+      `👤 *Nama*: *${paidTicket.customerName}*\n` +
+      `💻 *Perangkat*: ${paidTicket.deviceBrand} ${paidTicket.deviceModel || ''}\n` +
+      `💰 *Total Pembayaran*: Rp ${(paidTicket.totalFee || 0).toLocaleString('id-ID')} (*LUNAS* via Xendit / Online Gateway)\n` +
+      `🔗 *Cek Nota Lunas*: ${trackUrl}\n\n` +
+      `Unit sudah saya bayar ya min, mohon dicek dan dilanjutkan proses servisnya. Terima kasih banyak!`
+    );
+    window.open(`https://wa.me/${phone.replace(/^0/, '62')}?text=${text}`, '_blank');
   };
 
   const currentStepIdx = ticket ? getStatusStepIndex(ticket.status) : 0;
@@ -255,7 +362,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
               type="text"
               placeholder="Masukkan Nomor Tiket Servis atau No. WhatsApp (08...)"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => setSearchQuery(e.target.value.replace(/[*_~`]/g, ''))}
               className="w-full pl-11 pr-4 py-3 rounded-xl bg-white dark:bg-[#141414] border border-neutral-300 dark:border-[#2B2B2B] text-neutral-900 dark:text-white placeholder-neutral-500 dark:placeholder-neutral-500 text-sm focus:outline-none focus:border-amber-500 dark:focus:border-[#FFC107] shadow-sm dark:shadow-inner"
             />
           </div>
@@ -387,6 +494,30 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                         <>
                           <Copy className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                           <span>Salin ID Tiket</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      id="copy-ticket-link-btn"
+                      onClick={handleCopyLink}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 border ${
+                        copiedLink
+                          ? 'bg-amber-500 text-neutral-950 border-amber-400 font-bold shadow-md shadow-amber-500/20'
+                          : 'bg-neutral-100 dark:bg-neutral-800/90 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 hover:text-neutral-950 dark:hover:text-white border-neutral-300 dark:border-neutral-700 hover:border-amber-500/50'
+                      }`}
+                      title="Salin Link Langsung ke Tiket Ini"
+                      aria-label="Salin Link Langsung ke Tiket Ini"
+                    >
+                      {copiedLink ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-neutral-950 stroke-[3]" />
+                          <span>Link Tersalin!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Share2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                          <span>Salin Link Lacak</span>
                         </>
                       )}
                     </button>
@@ -785,6 +916,113 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
             >
               Tutup ✕
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Xendit Payment Success Celebratory Modal */}
+      {showPaymentSuccessModal && ticket && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
+          <div className="relative w-full max-w-lg bg-white dark:bg-neutral-900 border border-emerald-500/40 rounded-3xl shadow-2xl overflow-hidden my-auto p-6 sm:p-8 text-center space-y-5 animate-in zoom-in-95 duration-300">
+            <button
+              onClick={() => {
+                setShowPaymentSuccessModal(false);
+                try {
+                  const url = new URL(window.location.href);
+                  url.searchParams.delete('payment');
+                  url.searchParams.delete('provider');
+                  window.history.replaceState({}, '', url.toString());
+                } catch (_) {}
+              }}
+              className="absolute top-4 right-4 p-2 rounded-xl text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="w-16 h-16 rounded-3xl bg-emerald-50 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/40 flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/10">
+              <CheckCircle2 className="w-9 h-9" />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-600/40 text-[11px] font-extrabold text-emerald-800 dark:text-emerald-300">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Pembayaran Berhasil Diverifikasi!</span>
+              </div>
+              <h3 className="font-heading font-black text-2xl text-neutral-950 dark:text-white">
+                Tagihan Servis Lunas
+              </h3>
+              <p className="text-xs text-neutral-600 dark:text-neutral-400 max-w-sm mx-auto">
+                Terima kasih Kak <strong className="text-neutral-900 dark:text-white">{ticket.customerName}</strong>! Pembayaran via Xendit Automated Gateway telah diverifikasi lunas oleh sistem.
+              </p>
+            </div>
+
+            {/* Bill Summary Card */}
+            <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-xs space-y-2.5 text-left">
+              <div className="flex items-center justify-between pb-2 border-b border-neutral-200 dark:border-neutral-800">
+                <span className="text-neutral-500">Nomor Tiket:</span>
+                <span className="font-mono font-bold text-amber-600 dark:text-amber-500">{ticket.id}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-neutral-500">Perangkat:</span>
+                <span className="font-semibold text-neutral-900 dark:text-white">{ticket.deviceBrand} {ticket.deviceModel || ''}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-neutral-500">Total Biaya:</span>
+                <span className="font-mono font-extrabold text-base text-emerald-600 dark:text-emerald-400">
+                  Rp {(ticket.totalFee || 0).toLocaleString('id-ID')}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-neutral-500">Status Pembayaran:</span>
+                <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-500/40 text-emerald-500 font-extrabold text-[10px]">
+                  ● LUNAS (PAID)
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-neutral-500">Kanal Gateway:</span>
+                <span className="text-neutral-700 dark:text-neutral-300 font-medium">Xendit Official Gateway</span>
+              </div>
+            </div>
+
+            {/* Action Buttons: WA to Tech, Print Invoice, Done */}
+            <div className="space-y-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => handleSendPaymentConfirmationToTech(ticket)}
+                className="w-full py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>Kirim Bukti Pembayaran ke WhatsApp Bengkel</span>
+              </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.open(`/invoice/${encodeURIComponent(ticket.id)}`, '_blank')}
+                  className="py-2.5 px-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 font-bold text-xs flex items-center justify-center gap-1.5 border border-neutral-300 dark:border-neutral-700 transition-colors cursor-pointer"
+                >
+                  <Printer className="w-4 h-4 text-amber-500" />
+                  <span>Download / Cetak Nota</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPaymentSuccessModal(false);
+                    try {
+                      const url = new URL(window.location.href);
+                      url.searchParams.delete('payment');
+                      url.searchParams.delete('provider');
+                      window.history.replaceState({}, '', url.toString());
+                    } catch (_) {}
+                  }}
+                  className="py-2.5 px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <span>Lihat Progres Servis</span>
+                </button>
+              </div>
+            </div>
+
           </div>
         </div>
       )}

@@ -1,0 +1,51 @@
+name: CI & Auto Deploy
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-and-verify:
+    name: Build & TypeScript Integrity Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build Frontend & Backend Bundle
+        run: npm run build
+
+  deploy:
+    name: Auto Deploy to Production Server
+    needs: build-and-verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Live Deployment Webhook
+        run: |
+          echo "Triggering automated deployment on LUTECH Production Server..."
+          RESPONSE=$(curl -s -w "\nHTTP_STATUS:%{http_code}" -X POST "https://lutech.luthfiserver.site/api/webhook/github-deploy" \
+            -H "Content-Type: application/json" \
+            -H "x-deploy-token: ${{ secrets.DEPLOY_WEBHOOK_SECRET || 'lutech-auto-deploy-2026' }}" \
+            -d '{"ref": "refs/heads/main", "sender": "github-actions"}')
+          
+          echo "$RESPONSE"
+          STATUS=$(echo "$RESPONSE" | tr -d '\r' | grep "HTTP_STATUS" | cut -d':' -f2)
+          if [ "$STATUS" -ne 200 ]; then
+            echo "Deployment webhook failed with HTTP $STATUS"
+            exit 1
+          fi
+          echo "Deployment successfully triggered on server!"

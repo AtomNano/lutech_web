@@ -13,7 +13,10 @@ import {
   MessageCircle,
   PlusCircle,
   Key,
-  Package
+  Package,
+  Share2,
+  Check,
+  Copy
 } from 'lucide-react';
 import { ServiceTicket, Technician, CompanyInfo, DeviceType, ServiceCategory } from '../../types';
 import { StorageService } from '../../services/storage';
@@ -23,7 +26,7 @@ import { RupiahInput } from './RupiahInput';
 interface WalkInTicketModalProps {
   isOpen: boolean;
   onClose: () => void;
-  technicians: Technician[];
+  technicians?: { id: string; name: string; role?: string }[];
   companyInfo?: CompanyInfo;
   onSuccess: (newTicket: ServiceTicket) => void;
 }
@@ -31,10 +34,18 @@ interface WalkInTicketModalProps {
 export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
   isOpen,
   onClose,
-  technicians,
+  technicians = [],
   companyInfo,
   onSuccess,
 }) => {
+  // Sync with live registered staff users in the system
+  const staffList = StorageService.getStaffUsers();
+  const techList: { id: string; name: string; role?: string }[] = (technicians && technicians.length > 0)
+    ? technicians
+    : (staffList.length > 0
+        ? staffList.map(s => ({ id: s.id, name: s.name, role: s.roleLabel || s.role }))
+        : [{ id: 'admin', name: 'Admin LUTECH', role: 'Teknisi Utama' }]);
+
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerAddress, setCustomerAddress] = useState('Kota Padang');
@@ -49,12 +60,22 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
   const [serviceCategory, setServiceCategory] = useState<ServiceCategory>('mati_total');
   const [problemDescription, setProblemDescription] = useState('');
   
-  const [assignedTechnician, setAssignedTechnician] = useState<string>(technicians[0]?.name || 'Ilham (Lead Tech)');
+  const [assignedTechnician, setAssignedTechnician] = useState<string>(techList[0]?.name || 'Admin LUTECH');
   const [estimatedCost, setEstimatedCost] = useState<number>(150000);
   const [downPayment, setDownPayment] = useState<number>(0);
   const [technicianNotes, setTechnicianNotes] = useState('');
 
   const [createdTicket, setCreatedTicket] = useState<ServiceTicket | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  // Auto-sync assigned technician whenever modal opens or techList changes
+  React.useEffect(() => {
+    if (isOpen && techList.length > 0) {
+      if (!assignedTechnician || !techList.some(t => t.name === assignedTechnician)) {
+        setAssignedTechnician(techList[0]?.name || 'Admin LUTECH');
+      }
+    }
+  }, [isOpen, techList]);
 
   if (!isOpen) return null;
 
@@ -115,16 +136,20 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
   };
 
   const sendWhatsAppReceipt = (ticket: ServiceTicket) => {
+    const origin = window.location.origin || 'https://lutech.luthfiserver.site';
+    const trackingUrl = `${origin}/?track=${encodeURIComponent(ticket.id)}`;
     const text = encodeURIComponent(
-      `*TANDA TERIMA SERVIS — LUTECH PADANG*\n\nHalo Kak *${ticket.customerName}*,\nUnit Anda telah resmi terdaftar di sistem kami:\n\n` +
+      `*TANDA TERIMA SERVIS — LUTECH PADANG*\n\n` +
+      `Halo Kak *${ticket.customerName}*,\n` +
+      `Unit Anda telah resmi terdaftar di sistem kami:\n\n` +
       `📌 *No. Tiket*: *${ticket.id}*\n` +
-      `💻 *Perangkat*: ${ticket.deviceBrand} ${ticket.deviceModel}\n` +
+      `💻 *Perangkat*: ${ticket.deviceBrand} ${ticket.deviceModel || ''}\n` +
       `🛠️ *Keluhan*: ${ticket.problemDescription}\n` +
-      `👨‍🔧 *Teknisi*: ${ticket.assignedTechnician}\n` +
+      `👨‍🔧 *Teknisi*: ${ticket.assignedTechnician || 'Tim Teknisi LUTECH'}\n` +
       `💰 *Estimasi Biaya*: Rp ${(ticket.totalFee || 0).toLocaleString('id-ID')}\n` +
       `💵 *Uang Muka (DP)*: Rp ${(ticket.paidAmount || 0).toLocaleString('id-ID')}\n\n` +
-      `Pantau live status pengerjaan, foto bukti komponen, dan detail servis Anda secara online di:\n` +
-      `${window.location.origin}\n\n` +
+      `Pantau live status pengerjaan, foto bukti komponen, dan detail servis Anda secara online di link langsung (tanpa perlu salin nomor tiket):\n` +
+      `👉 ${trackingUrl}\n\n` +
       `Alamat Workshop: Jl. Jayapura No. F19, Ulak Karang Sel., Padang Utara (WA: 0858-0578-6626).\n` +
       `Terima kasih telah mempercayakan perbaikan laptop Anda kepada LUTECH Padang!`
     );
@@ -178,10 +203,40 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
                 <button
                   type="button"
                   onClick={() => sendWhatsAppReceipt(createdTicket)}
-                  className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-bold text-xs flex items-center gap-2 shadow-lg transition-colors"
+                  className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-bold text-xs flex items-center gap-2 shadow-lg transition-colors cursor-pointer"
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span>Kirim Resi ke WhatsApp Pelanggan</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const origin = window.location.origin || 'https://lutech.luthfiserver.site';
+                    const url = `${origin}/?track=${encodeURIComponent(createdTicket.id)}`;
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                      navigator.clipboard.writeText(url);
+                    }
+                    setCopiedLink(true);
+                    setTimeout(() => setCopiedLink(false), 2500);
+                  }}
+                  className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 border transition-all cursor-pointer ${
+                    copiedLink
+                      ? 'bg-amber-500 text-neutral-950 border-amber-400 font-extrabold'
+                      : 'bg-neutral-800 hover:bg-neutral-700 text-amber-400 border-neutral-700'
+                  }`}
+                >
+                  {copiedLink ? (
+                    <>
+                      <Check className="w-4 h-4 text-neutral-950" />
+                      <span>Link Lacak Tersalin!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="w-4 h-4 text-amber-400" />
+                      <span>Salin Link Lacak</span>
+                    </>
+                  )}
                 </button>
 
                 <button
@@ -397,8 +452,8 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
                     onChange={(e) => setAssignedTechnician(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
                   >
-                    {technicians.map((t) => (
-                      <option key={t.id} value={t.name}>{t.name} ({t.role})</option>
+                    {techList.map((t) => (
+                      <option key={t.id} value={t.name}>{t.name} {t.role ? `(${t.role})` : ''}</option>
                     ))}
                   </select>
                 </div>

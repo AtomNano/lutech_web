@@ -288,15 +288,21 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               {/* Stats Row */}
               <div className="grid grid-cols-3 gap-2 pt-1 text-center">
                 <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-[#1A1A1A] border border-neutral-200 dark:border-[#2B2B2B]">
-                  <p className="font-heading font-extrabold text-amber-600 dark:text-[#FFC107] text-lg sm:text-xl">1.500+</p>
+                  <p className="font-heading font-extrabold text-amber-600 dark:text-[#FFC107] text-lg sm:text-xl">
+                    {safeCompany.handledUnitsText || '1.500+'}
+                  </p>
                   <p className="text-[10px] text-neutral-600 dark:text-neutral-400 font-medium">Unit Tertangani</p>
                 </div>
                 <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-[#1A1A1A] border border-neutral-200 dark:border-[#2B2B2B]">
-                  <p className="font-heading font-extrabold text-neutral-900 dark:text-white text-lg sm:text-xl">90 Hari</p>
+                  <p className="font-heading font-extrabold text-neutral-900 dark:text-white text-lg sm:text-xl">
+                    {safeCompany.maxWarrantyText || '90 Hari'}
+                  </p>
                   <p className="text-[10px] text-neutral-600 dark:text-neutral-400 font-medium">Maks Garansi</p>
                 </div>
                 <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-[#1A1A1A] border border-neutral-200 dark:border-[#2B2B2B]">
-                  <p className="font-heading font-extrabold text-amber-600 dark:text-amber-500 text-lg sm:text-xl">100%</p>
+                  <p className="font-heading font-extrabold text-amber-600 dark:text-amber-500 text-lg sm:text-xl">
+                    {safeCompany.transparencyText || '100%'}
+                  </p>
                   <p className="text-[10px] text-neutral-600 dark:text-neutral-400 font-medium">Video Transparan</p>
                 </div>
               </div>

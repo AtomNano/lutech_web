@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { StaffRole, StaffUser } from '../../types';
 import { StorageService } from '../../services/storage';
+import { StaffAvatarUpload } from './StaffAvatarUpload';
 
 interface StaffManagementTabProps {
   currentStaffUser: StaffUser | null;
@@ -365,13 +366,10 @@ export const StaffManagementTab: React.FC<StaffManagementTabProps> = ({
               </div>
 
               <div>
-                <label className="block text-neutral-700 dark:text-neutral-300 font-bold mb-1">URL Foto Profil / Avatar</label>
-                <input
-                  type="url"
+                <StaffAvatarUpload
                   value={avatarUrl}
-                  onChange={(e) => setAvatarUrl(e.target.value)}
-                  placeholder="https://images.unsplash.com/..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-white focus:outline-none focus:border-amber-500"
+                  onChange={setAvatarUrl}
+                  staffName={name}
                 />
               </div>
 
