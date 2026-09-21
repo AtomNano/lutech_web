@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import ReCAPTCHA from 'react-google-recaptcha';
 import { 
   ShieldCheck, 
   Lock, 
@@ -29,6 +30,8 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
   const [remainingAttempts, setRemainingAttempts] = useState<number | null>(null);
   
   const [isLoading, setIsLoading] = useState(false);
+  const recaptchaRef = useRef<ReCAPTCHA>(null);
+  const [recaptchaToken, setRecaptchaToken] = useState<string | null>(null);
 
   // Rate limit / lockout state
   const [isLocked, setIsLocked] = useState(false);
@@ -95,6 +98,12 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
       return;
     }
 
+    const siteKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
+    if (siteKey && !recaptchaToken) {
+      setError('Mohon selesaikan verifikasi "Saya bukan robot" (reCAPTCHA).');
+      return;
+    }
+
     setIsLoading(true);
     setError('');
 
@@ -109,6 +118,9 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
         onSuccess(authResult.user);
       } else {
         setError(authResult.error || 'Autentikasi gagal.');
+        if (recaptchaRef.current) recaptchaRef.current.reset();
+        setRecaptchaToken(null);
+
         if (authResult.remainingAttempts !== undefined) {
           setRemainingAttempts(authResult.remainingAttempts);
         }
@@ -122,6 +134,8 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
     } catch (err: any) {
       console.error('AdminLogin error:', err);
       setError(err?.message || 'Gagal menghubungi server database.');
+      if (recaptchaRef.current) recaptchaRef.current.reset();
+      setRecaptchaToken(null);
     } finally {
       setIsLoading(false);
     }
@@ -240,6 +254,22 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
               </button>
             </div>
           </div>
+
+          {/* Google reCAPTCHA v2 */}
+          {import.meta.env.VITE_RECAPTCHA_SITE_KEY && (
+            <div className="flex justify-center overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-2 shadow-sm">
+              <ReCAPTCHA
+                ref={recaptchaRef}
+                sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}
+                onChange={(token) => {
+                  setRecaptchaToken(token);
+                  setError('');
+                }}
+                onExpired={() => setRecaptchaToken(null)}
+                theme="dark"
+              />
+            </div>
+          )}
 
           {/* Error & Warning Message */}
           {error && (
