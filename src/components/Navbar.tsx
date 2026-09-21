@@ -75,8 +75,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   const navItems: NavItem[] = [
     { id: 'home', label: 'Beranda', icon: ShieldCheck },
     { id: 'services', label: 'Layanan & Harga', icon: Wrench },
-    { id: 'portfolio', label: 'Video & Reels', icon: Instagram, badge: 'Instagram' },
-    { id: 'tracker', label: 'Lacak Tiket', icon: Search, badge: activeTicketsCount > 0 ? `${activeTicketsCount} Aktif` : undefined },
+    { id: 'portfolio', label: 'Portofolio Reels', icon: Instagram },
+    { id: 'tracker', label: 'Lacak Servis', icon: Search, badge: activeTicketsCount > 0 ? `${activeTicketsCount} Aktif` : undefined },
   ];
 
   const handleNavClick = (id: string) => {
@@ -101,9 +101,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-black/90 backdrop-blur-2xl border-b border-neutral-200 dark:border-neutral-800/60 shadow-sm dark:shadow-md dark:shadow-black/40 transition-all">
+    <header className="sticky top-0 z-40 bg-white/95 dark:bg-black/90 backdrop-blur-2xl border-b border-neutral-200 dark:border-neutral-800/60 shadow-xs dark:shadow-md dark:shadow-black/40 transition-all">
       <div className="w-full max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-        <div className="flex items-center justify-between h-20">
+        <div className="flex items-center justify-between h-18 sm:h-20">
           
           {/* Brand Logo */}
           <div 
@@ -114,54 +114,39 @@ export const Navbar: React.FC<NavbarProps> = ({
             <LutechLogo size="md" />
           </div>
 
-          {/* Desktop Navigation (Visible on lg and above: 1024px+) */}
+          {/* Desktop Navigation Links (Clean Text Typography, High Hierarchy) */}
           <nav className="hidden lg:flex items-center gap-1 xl:gap-2">
             {navItems.map((item) => {
-              const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
                 <button
                   key={item.id}
                   id={`nav-link-${item.id}`}
                   onClick={() => handleNavClick(item.id)}
-                  className={`relative flex items-center gap-2 px-3 xl:px-3.5 py-2 rounded-xl text-xs xl:text-sm font-medium transition-all duration-200 ${
-                    item.highlight 
-                      ? 'bg-amber-500/10 text-amber-600 dark:text-amber-500 border border-amber-500/30 hover:border-amber-500 hover:bg-amber-500/20 font-semibold'
-                      : isActive 
-                        ? 'bg-amber-50 dark:bg-neutral-800 text-amber-700 dark:text-amber-500 border border-amber-300 dark:border-amber-500/20 shadow-sm font-semibold' 
-                        : 'text-neutral-700 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-900'
+                  className={`relative px-3.5 xl:px-4 py-2 rounded-xl text-sm transition-all duration-200 cursor-pointer select-none ${
+                    isActive 
+                      ? 'text-amber-600 dark:text-[#FFC107] font-bold bg-amber-500/10 dark:bg-[#FFC107]/10' 
+                      : 'text-neutral-600 dark:text-neutral-400 font-medium hover:text-neutral-950 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-900/60'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 shrink-0 ${item.highlight ? 'text-amber-600 dark:text-amber-500' : isActive ? 'text-amber-600 dark:text-amber-500' : 'text-neutral-500'}`} />
                   <span className="whitespace-nowrap">{item.label}</span>
                   {item.badge && (
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-neutral-800 text-amber-800 dark:text-amber-500 border border-amber-300 dark:border-amber-500/40 shrink-0">
+                    <span className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-neutral-800 text-amber-800 dark:text-amber-400 border border-amber-300 dark:border-amber-500/30">
                       {item.badge}
                     </span>
-                  )}
-                  {item.highlight && (
-                    <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse shrink-0" />
                   )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Right Action Buttons (Desktop lg+: 1024px+) */}
-          <div className="hidden lg:flex items-center gap-2 xl:gap-3 shrink-0">
-            {/* Global Theme Toggle Button */}
-            <ThemeToggle />
+          {/* Right Action Controls (Clean, Focused, Single High-Contrast CTA) */}
+          <div className="hidden lg:flex items-center gap-3 shrink-0">
+            {/* Minimalist Theme Toggle (Icon-only) */}
+            <ThemeToggle size="md" />
 
-            <a
-              href={`https://wa.me/${safeCompany.whatsapp}?text=Halo%20LUTECH%20Padang,%20saya%20ingin%20konsultasi%20servis%20PC/Laptop`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800/60 text-neutral-800 dark:text-neutral-300 hover:text-amber-600 dark:hover:text-amber-500 hover:border-amber-500/40 text-xs font-semibold transition-colors whitespace-nowrap"
-            >
-              <PhoneCall className="w-3.5 h-3.5 text-amber-500" />
-              <span className="hidden xl:inline">WA: {safeCompany.phone}</span>
-              <span className="xl:hidden">WhatsApp</span>
-            </a>
+            {/* Subtle Divider */}
+            <div className="h-5 w-px bg-neutral-200 dark:bg-neutral-800 my-auto" />
 
             {/* Auth / Admin State Button */}
             {isAdminAuthenticated ? (
@@ -169,28 +154,31 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   id="nav-admin-dashboard-btn"
                   onClick={() => handleTabChange('admin')}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                  className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                     activeTab === 'admin'
-                      ? 'bg-amber-500 text-black shadow-md shadow-amber-900/30'
-                      : 'bg-amber-500/10 text-amber-500 border border-amber-500/30 hover:bg-amber-500/20'
+                      ? 'bg-[#FFC107] text-black shadow-sm'
+                      : 'bg-neutral-100 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 text-neutral-800 dark:text-neutral-200 hover:border-amber-500/40'
                   }`}
+                  title="Buka Dashboard Admin"
                 >
                   {currentStaffUser?.avatarUrl ? (
                     <img 
                       src={currentStaffUser.avatarUrl} 
                       alt={currentStaffUser.name} 
-                      className="w-5 h-5 rounded-full object-cover border border-amber-500/50" 
+                      className="w-4 h-4 rounded-full object-cover border border-amber-500/50" 
                     />
                   ) : (
-                    <LayoutDashboard className="w-3.5 h-3.5" />
+                    <LayoutDashboard className="w-3.5 h-3.5 text-amber-500" />
                   )}
-                  <span>{currentStaffUser ? currentStaffUser.name.split(' ')[0] : 'Dashboard'}</span>
+                  <span>{currentStaffUser ? currentStaffUser.name.split(' ')[0] : 'Admin'}</span>
                 </button>
+
                 <button
                   id="nav-admin-logout-btn"
                   onClick={onAdminLogout}
-                  title="Keluar / Logout"
-                  className="p-2 rounded-xl bg-neutral-900 border border-neutral-800/60 text-neutral-400 hover:text-red-400 hover:border-red-500/40 transition-colors"
+                  title="Keluar dari Akun Admin"
+                  className="p-2 rounded-xl bg-neutral-100 hover:bg-red-50 dark:bg-neutral-900 dark:hover:bg-red-950/40 border border-neutral-300 dark:border-neutral-800 text-neutral-500 hover:text-red-500 dark:hover:text-red-400 hover:border-red-400 dark:hover:border-red-800 transition-colors cursor-pointer"
+                  aria-label="Logout"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                 </button>
@@ -199,29 +187,19 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 id="nav-login-btn"
                 onClick={handleLoginClick}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800/60 text-neutral-300 hover:text-white hover:border-neutral-700 text-xs font-medium transition-all whitespace-nowrap"
-                title="Masuk Akun / Staf"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-900 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap"
+                title="Masuk Akun Staf / Admin"
               >
-                <User className="w-3.5 h-3.5 text-neutral-400" />
-                <span>Masuk</span>
+                <User className="w-3.5 h-3.5" />
+                <span>Masuk Staf</span>
               </button>
             )}
 
-            {canInstall && (
-              <button
-                onClick={installPwa}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500 text-amber-500 hover:text-black border border-amber-500/40 text-xs font-bold transition-all whitespace-nowrap shadow-xs active:scale-95 cursor-pointer"
-                title="Pasang Aplikasi LUTECH di Perangkat Anda"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Pasang Aplikasi</span>
-              </button>
-            )}
-
+            {/* The ONLY Primary Highlighted CTA Button: Daftar Servis */}
             <button
               id="cta-booking-navbar-btn"
               onClick={onOpenBooking}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-extrabold text-sm shadow-md shadow-amber-900/20 active:scale-95 transition-all whitespace-nowrap"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FFC107] hover:bg-[#ffcd38] text-black font-extrabold text-xs xl:text-sm shadow-sm active:scale-95 transition-all whitespace-nowrap cursor-pointer"
             >
               <PlusCircle className="w-4 h-4 text-black" />
               <span>Daftar Servis</span>
