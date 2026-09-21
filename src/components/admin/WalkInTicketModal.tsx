@@ -18,7 +18,7 @@ import {
   Check,
   Copy
 } from 'lucide-react';
-import { ServiceTicket, Technician, CompanyInfo, DeviceType, ServiceCategory } from '../../types';
+import { ServiceTicket, Technician, CompanyInfo, DeviceType, ServiceCategory, StaffUser } from '../../types';
 import { StorageService } from '../../services/storage';
 import { sendTicketNotificationEmail } from '../../services/mail';
 import { RupiahInput } from './RupiahInput';
@@ -28,6 +28,7 @@ interface WalkInTicketModalProps {
   onClose: () => void;
   technicians?: { id: string; name: string; role?: string }[];
   companyInfo?: CompanyInfo;
+  currentStaffUser?: StaffUser | null;
   onSuccess: (newTicket: ServiceTicket) => void;
 }
 
@@ -36,6 +37,7 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
   onClose,
   technicians = [],
   companyInfo,
+  currentStaffUser = null,
   onSuccess,
 }) => {
   // Sync with live registered staff users in the system
@@ -43,7 +45,7 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
   const techList: { id: string; name: string; role?: string }[] = (technicians && technicians.length > 0)
     ? technicians
     : (staffList.length > 0
-        ? staffList.map(s => ({ id: s.id, name: s.name, role: s.roleLabel || s.role }))
+        ? staffList.map(s => ({ id: s.id, name: s.name, role: s.roleLabel || (s.role === 'owner' ? 'Owner' : 'Teknisi') }))
         : [{ id: 'admin', name: 'Admin LUTECH', role: 'Teknisi Utama' }]);
 
   const [customerName, setCustomerName] = useState('');
@@ -60,7 +62,11 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
   const [serviceCategory, setServiceCategory] = useState<ServiceCategory>('mati_total');
   const [problemDescription, setProblemDescription] = useState('');
   
-  const [assignedTechnician, setAssignedTechnician] = useState<string>(techList[0]?.name || 'Admin LUTECH');
+  const initialTech = currentStaffUser?.role === 'technician'
+    ? currentStaffUser.name
+    : (currentStaffUser?.name || techList[0]?.name || 'Admin LUTECH');
+
+  const [assignedTechnician, setAssignedTechnician] = useState<string>(initialTech);
   const [estimatedCost, setEstimatedCost] = useState<number>(150000);
   const [downPayment, setDownPayment] = useState<number>(0);
   const [technicianNotes, setTechnicianNotes] = useState('');
@@ -70,12 +76,14 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
 
   // Auto-sync assigned technician whenever modal opens or techList changes
   React.useEffect(() => {
-    if (isOpen && techList.length > 0) {
-      if (!assignedTechnician || !techList.some(t => t.name === assignedTechnician)) {
-        setAssignedTechnician(techList[0]?.name || 'Admin LUTECH');
+    if (isOpen) {
+      if (currentStaffUser?.role === 'technician') {
+        setAssignedTechnician(currentStaffUser.name);
+      } else if (!assignedTechnician || !techList.some(t => t.name === assignedTechnician)) {
+        setAssignedTechnician(currentStaffUser?.name || techList[0]?.name || 'Admin LUTECH');
       }
     }
-  }, [isOpen, techList]);
+  }, [isOpen, techList, currentStaffUser]);
 
   if (!isOpen) return null;
 
@@ -126,6 +134,8 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
       paymentStatus: downPayment >= estimatedCost && estimatedCost > 0 ? 'paid' : downPayment > 0 ? 'down_payment' : 'unpaid',
       warranty: '30 Hari Garansi Resmi LUTECH',
       technicianNotes: technicianNotes.trim() || 'Diterima langsung dari pelanggan di workshop.',
+      createdById: currentStaffUser?.id || 'staff-owner-admin',
+      createdByName: currentStaffUser?.name || 'Admin LUTECH',
     };
 
     const created = StorageService.createTicket(newTicketData);
@@ -146,6 +156,7 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
       `💻 *Perangkat*: ${ticket.deviceBrand} ${ticket.deviceModel || ''}\n` +
       `🛠️ *Keluhan*: ${ticket.problemDescription}\n` +
       `👨‍🔧 *Teknisi*: ${ticket.assignedTechnician || 'Tim Teknisi LUTECH'}\n` +
+      `📝 *Petugas Nota*: ${ticket.createdByName || currentStaffUser?.name || 'Admin LUTECH'}\n` +
       `💰 *Estimasi Biaya*: Rp ${(ticket.totalFee || 0).toLocaleString('id-ID')}\n` +
       `💵 *Uang Muka (DP)*: Rp ${(ticket.paidAmount || 0).toLocaleString('id-ID')}\n\n` +
       `Pantau live status pengerjaan, foto bukti komponen, dan detail servis Anda secara online di link langsung (tanpa perlu salin nomor tiket):\n` +

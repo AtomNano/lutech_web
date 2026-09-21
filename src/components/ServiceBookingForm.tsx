@@ -377,7 +377,7 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                     id="booking-name-input"
                     type="text"
                     required
-                    placeholder="Contoh: Muhammad Ilham"
+                    placeholder="Contoh: Budi Santoso"
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-50 dark:bg-[#0D0D0D] border border-neutral-300 dark:border-[#2B2B2B] text-neutral-900 dark:text-white text-sm focus:border-amber-500 focus:outline-none placeholder-neutral-400 dark:placeholder-neutral-500 shadow-sm"

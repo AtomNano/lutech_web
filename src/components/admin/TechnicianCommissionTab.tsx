@@ -54,7 +54,7 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
 
   const totalGrossRevenue = filteredTickets.reduce((acc, t) => acc + (t.totalFee || 0), 0);
 
-  // Group by technician
+  // Group by technician (dynamically bound to registered staff users)
   const techSummary: { [key: string]: { 
     totalLabor: number; 
     totalParts: number; 
@@ -64,8 +64,18 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
     tickets: ServiceTicket[] 
   } } = {};
 
+  // Seed with all registered staff accounts
+  staffUsers.forEach(s => {
+    techSummary[s.name] = { totalLabor: 0, totalParts: 0, totalGross: 0, unitCount: 0, completedCount: 0, tickets: [] };
+  });
+
   tickets.forEach(t => {
-    const tech = t.assignedTechnician || t.technicianName || 'Belum Ditugaskan';
+    let tech = t.assignedTechnician || t.technicianName || 'Belum Ditugaskan';
+    // Map non-existent or dummy technician names to real registered staff
+    if (staffUsers.length > 0 && !staffUsers.some(s => s.name === tech)) {
+      const fallback = staffUsers.find(s => s.role === 'technician') || staffUsers[0];
+      if (fallback) tech = fallback.name;
+    }
     if (!techSummary[tech]) {
       techSummary[tech] = { totalLabor: 0, totalParts: 0, totalGross: 0, unitCount: 0, completedCount: 0, tickets: [] };
     }
@@ -79,10 +89,9 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
     techSummary[tech].tickets.push(t);
   });
 
-  const techNames = Array.from(new Set([
-    ...staffUsers.map(s => s.name),
-    ...Object.keys(techSummary)
-  ])).filter(Boolean);
+  const techNames = staffUsers.length > 0
+    ? staffUsers.map(s => s.name)
+    : Array.from(new Set(Object.keys(techSummary))).filter(Boolean);
 
   const formatRp = (val: number) => `Rp ${Number(val || 0).toLocaleString('id-ID')}`;
 

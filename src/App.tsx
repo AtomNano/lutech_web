@@ -14,6 +14,7 @@ import { AdminLogin } from './components/AdminLogin';
 import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import { FaqSection } from './components/FaqSection';
 import { StorageService } from './services/storage';
+import { FirebaseService } from './services/firebaseService';
 import { sendTicketNotificationEmail } from './services/mail';
 import { useAppData } from './hooks/useAppData';
 import { ServicesSkeleton, PortfolioSkeleton, HomeSectionSkeleton } from './components/Skeletons';
@@ -406,7 +407,7 @@ export function App() {
                   <div className="space-y-2 text-xs text-neutral-600 dark:text-neutral-300">
                     <p className="flex items-center gap-2">
                       <Clock className="w-4 h-4 text-neutral-400" />
-                      <span>{companyInfo.operationalHours}</span>
+                      <span>{companyInfo.operatingHours}</span>
                     </p>
                     <p className="flex items-center gap-2">
                       <PhoneCall className="w-4 h-4 text-amber-600 dark:text-amber-500" />

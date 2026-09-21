@@ -193,7 +193,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
                   setError('');
                 }}
                 disabled={isLocked}
-                placeholder="Contoh: owner atau fikri"
+                placeholder="Contoh: admin atau ridho"
                 className="w-full pl-10 pr-4 py-3 rounded-xl bg-neutral-50 dark:bg-black border border-neutral-300 dark:border-neutral-800 text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-600 focus:outline-none focus:border-amber-500 text-sm transition-colors disabled:opacity-50"
                 autoFocus
               />

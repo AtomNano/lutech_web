@@ -175,7 +175,7 @@ export const initialPortfolioItems: PortfolioItem[] = [
     date: '2026-08-28',
     featured: true,
     tags: ['motherboard', 'matitotal', 'asusrog', 'waterdamage'],
-    technicianName: 'Fikri IT'
+    technicianName: 'Ridho'
   },
   {
     id: 'port-showcase-2',
@@ -195,7 +195,7 @@ export const initialPortfolioItems: PortfolioItem[] = [
     date: '2026-08-25',
     featured: true,
     tags: ['lcd', 'acernitro', 'gantilayar', '144hz'],
-    technicianName: 'Rian Service'
+    technicianName: 'Ridho'
   },
   {
     id: 'port-showcase-3',
@@ -216,7 +216,7 @@ export const initialPortfolioItems: PortfolioItem[] = [
     date: '2026-08-20',
     featured: true,
     tags: ['rakitpc', 'rtx4070', 'whitebuild', 'gamingpadang'],
-    technicianName: 'Ilham Pratama'
+    technicianName: 'Admin LUTECH'
   }
 ];
 

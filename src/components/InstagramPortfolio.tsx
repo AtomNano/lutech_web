@@ -361,19 +361,6 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
         />
       )}
 
-      {/* Before & After Modal */}
-      {selectedBeforeAfter && (
-        <BeforeAfterModal
-          item={selectedBeforeAfter}
-          onClose={() => setSelectedBeforeAfter(null)}
-          onBookService={() => {
-            setSelectedBeforeAfter(null);
-            const el = document.getElementById('booking');
-            el?.scrollIntoView({ behavior: 'smooth' });
-          }}
-        />
-      )}
-
       {/* Video / Detail Modal */}
       {selectedItem && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 touch-pan-y">

@@ -21,7 +21,7 @@ import {
   Sparkles, 
   ShieldCheck, 
   QrCode,
-  Laptop, Instagram, Video, Image,
+  Laptop, Instagram, Video, Image, Play,
   MessageCircle,
   Eye,
   Check,
@@ -658,6 +658,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const savedTicket = StorageService.updateTicket(editingTicket.id, {
       status: editStatus,
       assignedTechnician: editTechnician,
+      technicianName: editTechnician,
+      createdByName: editingTicket.createdByName || currentStaffUser?.name || 'Admin LUTECH',
+      createdById: editingTicket.createdById || currentStaffUser?.id || 'staff-owner-admin',
       diagnosis: editDiagnosis,
       sparepartCost: Number(editSparepartCost),
       serviceFee: Number(editServiceFee),
@@ -2435,6 +2438,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         onClose={() => setIsWalkInModalOpen(false)}
         technicians={availableTechnicians as any}
         companyInfo={safeCompany}
+        currentStaffUser={currentStaffUser}
         onSuccess={(_newTicket) => {
           onRefreshData();
         }}

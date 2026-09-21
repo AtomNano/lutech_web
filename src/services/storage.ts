@@ -434,7 +434,7 @@ export const StorageService = {
       return staff.map(s => ({
         id: s.id,
         name: s.name,
-        role: s.roleLabel || (s.role === 'owner' ? 'Owner & Lead Tech' : s.role === 'lead_tech' ? 'Lead Technician' : 'Teknisi Servis'),
+        role: s.roleLabel || (s.role === 'owner' ? 'Owner & Administrator' : s.role === 'lead_tech' ? 'Lead Technician' : 'Teknisi Servis'),
         phone: s.phone || '0858-0578-6626',
         specialty: ['Hardware & Motherboard', 'Troubleshooting PC & Laptop'],
         activeTicketsCount: 0,

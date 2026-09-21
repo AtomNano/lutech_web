@@ -154,7 +154,8 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
               <p className="font-bold text-neutral-900 uppercase text-[10px]">Perangkat Servis:</p>
               <p className="font-semibold text-neutral-950">{ticket.deviceBrand} ({deviceType})</p>
               <p className="text-neutral-600">Serial No: {ticket.deviceSerial || '-'}</p>
-              <p className="text-neutral-600">Teknisi: {technician}</p>
+              <p className="text-neutral-600">Teknisi: <strong className="text-neutral-900">{technician}</strong></p>
+              <p className="text-neutral-600">Petugas / Kasir: <strong className="text-neutral-900">{ticket.createdByName || 'Admin LUTECH'}</strong></p>
             </div>
           </div>
 
@@ -248,10 +249,10 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
           </div>
 
           {/* Terms & Signatures */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-neutral-200 text-[10px] text-neutral-600">
+          <div className="space-y-4 pt-4 border-t border-neutral-200 text-[10px] text-neutral-600">
             
             {/* Warranty Rules */}
-            <div className="sm:col-span-2 space-y-1">
+            <div className="space-y-1">
               <p className="font-bold text-neutral-900 uppercase">Ketentuan Garansi LUTECH Padang:</p>
               <ul className="list-disc pl-4 space-y-0.5">
                 <li>Garansi berlaku sesuai durasi yang tertera pada nota ini sejak tanggal pengambilan unit.</li>
@@ -260,11 +261,25 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
               </ul>
             </div>
 
-            {/* Signature Box */}
-            <div className="text-center space-y-8 pt-2">
-              <p className="font-semibold text-neutral-900">Teknisi LUTECH Padang,</p>
-              <div className="pt-6 border-b border-neutral-400 w-32 mx-auto" />
-              <p className="font-bold text-neutral-950">({technician})</p>
+            {/* Signature Box: Customer, Cashier, Technician */}
+            <div className="grid grid-cols-3 gap-4 pt-2 text-center">
+              <div className="space-y-8">
+                <p className="font-semibold text-neutral-900">Pelanggan,</p>
+                <div className="pt-6 border-b border-neutral-400 w-28 mx-auto" />
+                <p className="font-bold text-neutral-950">({ticket.customerName || 'Pelanggan'})</p>
+              </div>
+
+              <div className="space-y-8">
+                <p className="font-semibold text-neutral-900">Petugas / Kasir,</p>
+                <div className="pt-6 border-b border-neutral-400 w-28 mx-auto" />
+                <p className="font-bold text-neutral-950">({ticket.createdByName || 'Admin LUTECH'})</p>
+              </div>
+
+              <div className="space-y-8">
+                <p className="font-semibold text-neutral-900">Teknisi Penanggung Jawab,</p>
+                <div className="pt-6 border-b border-neutral-400 w-28 mx-auto" />
+                <p className="font-bold text-neutral-950">({technician})</p>
+              </div>
             </div>
 
           </div>

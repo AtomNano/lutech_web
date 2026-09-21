@@ -29,7 +29,7 @@ export type TicketStatus =
   | 'cancelled';       // Dibatalkan
 
 export type PaymentStatus = 'unpaid' | 'down_payment' | 'paid' | 'refunded' | 'pending_verification';
-export type PaymentMethod = 'qris' | 'bank_transfer' | 'cash';
+export type PaymentMethod = 'qris' | 'bank_transfer' | 'cash' | 'online';
 export type DeliveryType = 'dropoff' | 'pickup' | 'onsite';
 
 export interface RepairItem {
@@ -57,6 +57,7 @@ export interface ProgressLogEntry {
   title: string;
   description: string;
   technicianName?: string;
+  technician?: string;
   photoUrl?: string;
 }
 
@@ -92,6 +93,7 @@ export interface ServiceTicket {
   sparepartCost?: number;
   serviceFee?: number;
   discount?: number;
+  estimatedCost?: number;
   totalFee: number;
   paidAmount?: number;
   warranty?: string;
@@ -118,6 +120,8 @@ export interface ServiceTicket {
   technicianNotes?: string;
   customerFeedbackRating?: number;
   customerFeedbackComment?: string;
+  createdById?: string;
+  createdByName?: string;
   isDeleted?: boolean;
   deletedAt?: string;
 }

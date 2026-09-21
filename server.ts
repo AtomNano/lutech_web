@@ -423,8 +423,9 @@ async function startServer() {
     .totals { display: flex; justify-content: flex-end; margin-bottom: 24px; }
     .totals-box { width: 280px; }
     .total-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 12px; color: #4b5563; }
-    .total-row.grand { border-top: 2px solid #111827; margin-top: 6px; padding-top: 8px; font-size: 15px; font-weight: 800; color: #111827; }
-    .footer { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; border-top: 1px solid #e5e7eb; padding-top: 20px; }
+    .footer { border-top: 1px solid #e5e7eb; padding-top: 16px; }
+    .warranty-section { margin-bottom: 20px; }
+    .signatures-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; text-align: center; }
     .warranty-title { font-size: 11px; font-weight: 800; text-transform: uppercase; color: #111827; margin-bottom: 6px; }
     .warranty-list { font-size: 11px; color: #4b5563; padding-left: 16px; line-height: 1.5; }
     .sign-box { text-align: center; }
@@ -481,7 +482,8 @@ async function startServer() {
         <div class="card-label">Perangkat Servis</div>
         <div class="card-title">${ticket.deviceBrand || '-'} ${(ticket.deviceModel || '')}</div>
         <div class="card-desc">Tipe: ${(ticket.deviceType || 'laptop').toUpperCase()} | SN: ${ticket.deviceSerial || '-'}</div>
-        <div class="card-desc">Teknisi: ${ticket.technicianName || ticket.assignedTechnician || 'Tim Teknisi LUTECH'}</div>
+        <div class="card-desc">Teknisi: <strong>${ticket.technicianName || ticket.assignedTechnician || 'Tim Teknisi LUTECH'}</strong></div>
+        <div class="card-desc">Petugas / Kasir: <strong>${ticket.createdByName || 'Admin LUTECH'}</strong></div>
       </div>
     </div>
 
@@ -557,7 +559,7 @@ async function startServer() {
     </div>
 
     <div class="footer">
-      <div>
+      <div class="warranty-section">
         <div class="warranty-title">Ketentuan Garansi LUTECH Padang:</div>
         <ol class="warranty-list">
           <li>Garansi berlaku sesuai durasi yang tertera sejak tanggal pengambilan unit.</li>
@@ -565,10 +567,22 @@ async function startServer() {
           <li>Harap simpan nota ini atau nomor tiket digital saat melakukan klaim garansi.</li>
         </ol>
       </div>
-      <div class="sign-box">
-        <div class="sign-role">Teknisi LUTECH Padang,</div>
-        <div class="sign-space"></div>
-        <div class="sign-name">${ticket.technicianName || ticket.assignedTechnician || 'Admin LUTECH'}</div>
+      <div class="signatures-grid">
+        <div class="sign-box">
+          <div class="sign-role">Pelanggan,</div>
+          <div class="sign-space"></div>
+          <div class="sign-name">${ticket.customerName || 'Pelanggan'}</div>
+        </div>
+        <div class="sign-box">
+          <div class="sign-role">Petugas / Kasir,</div>
+          <div class="sign-space"></div>
+          <div class="sign-name">${ticket.createdByName || 'Admin LUTECH'}</div>
+        </div>
+        <div class="sign-box">
+          <div class="sign-role">Teknisi Penanggung Jawab,</div>
+          <div class="sign-space"></div>
+          <div class="sign-name">${ticket.technicianName || ticket.assignedTechnician || 'Admin LUTECH'}</div>
+        </div>
       </div>
     </div>
   </div>
@@ -751,7 +765,27 @@ async function startServer() {
   app.get('/api/technicians', async (req, res) => {
     try {
       const [rows]: any = await pool.query('SELECT data FROM lutech_technicians');
-      const items = rows.map((r: any) => typeof r.data === 'string' ? JSON.parse(r.data) : r.data);
+      let items = rows.map((r: any) => typeof r.data === 'string' ? JSON.parse(r.data) : r.data);
+      
+      // Filter out any legacy dummy technician names
+      items = items.filter((t: any) => {
+        const lower = (t.name || '').toLowerCase();
+        return !lower.includes('ilham') && !lower.includes('fikri') && !lower.includes('rian');
+      });
+
+      // If empty, fallback dynamically to active staff registered in lutech_staff
+      if (items.length === 0) {
+        const [staffRows]: any = await pool.query('SELECT id, name, role, phone FROM lutech_staff');
+        items = staffRows.map((s: any) => ({
+          id: s.id,
+          name: s.name,
+          role: s.role === 'owner' ? 'Owner & Administrator' : 'Teknisi Servis',
+          phone: s.phone || '0858-0578-6626',
+          specialty: ['Hardware & Motherboard', 'Troubleshooting Laptop & PC'],
+          activeTicketsCount: 0
+        }));
+      }
+
       res.json(items);
     } catch (error: any) {
       console.error('Error fetching technicians:', error);
