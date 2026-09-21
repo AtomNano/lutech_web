@@ -32,6 +32,7 @@ const STORAGE_KEYS = {
   VISITS: 'lutek_visits_v2',
   STAFF_USERS: 'lutek_staff_users_v2',
   AUTH_SESSION: 'lutek_auth_session_v1',
+  AUTH_TOKEN: 'lutek_auth_jwt_v1',
   LOGIN_ATTEMPTS: 'lutek_login_attempts_v1',
 };
 
@@ -730,8 +731,21 @@ export const StorageService = {
     saveToStorage(STORAGE_KEYS.AUTH_SESSION, user);
   },
 
+  getAuthToken(): string | null {
+    return localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
+  },
+
+  saveAuthToken(token: string): void {
+    localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, token);
+  },
+
+  clearAuthToken(): void {
+    localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
+  },
+
   clearAuthSession(): void {
     localStorage.removeItem(STORAGE_KEYS.AUTH_SESSION);
+    localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
   },
 
   resetToDefault(): void {
@@ -743,6 +757,7 @@ export const StorageService = {
     localStorage.removeItem(STORAGE_KEYS.VISITS);
     localStorage.removeItem(STORAGE_KEYS.STAFF_USERS);
     localStorage.removeItem(STORAGE_KEYS.AUTH_SESSION);
+    localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
     localStorage.removeItem(STORAGE_KEYS.LOGIN_ATTEMPTS);
   }
 };

@@ -108,8 +108,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
     setError('');
 
     try {
-      const localStaffList = StorageService.getStaffUsers();
-      const authResult = await FirebaseService.authenticateStaff(identifier, password, localStaffList);
+      const authResult = await FirebaseService.authenticateStaff(identifier, password, recaptchaToken || undefined);
 
       if (authResult.success && authResult.user) {
         StorageService.resetLoginAttempts();

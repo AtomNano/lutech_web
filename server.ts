@@ -5,9 +5,99 @@ import nodemailer from 'nodemailer';
 import { exec } from 'child_process';
 import crypto from 'crypto';
 import { GoogleGenAI } from '@google/genai';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 import { pool, testDbConnection } from './db';
 
 dotenv.config();
+
+const JWT_SECRET = process.env.JWT_SECRET || 'lutech-padang-jwt-secret-key-prod-2026';
+
+// Password Security Helpers (Bcrypt + Backward Compatibility)
+async function hashPassword(plain: string): Promise<string> {
+  return await bcrypt.hash(plain, 10);
+}
+
+async function verifyPassword(plain: string, hashedOrPlain: string): Promise<boolean> {
+  if (!hashedOrPlain) return false;
+  // Check if hash matches bcrypt signature ($2a$, $2b$, or $2y$)
+  if (hashedOrPlain.startsWith('$2a$') || hashedOrPlain.startsWith('$2b$') || hashedOrPlain.startsWith('$2y$')) {
+    return await bcrypt.compare(plain, hashedOrPlain);
+  }
+  // Fallback for existing legacy plain-text passwords
+  return plain === hashedOrPlain;
+}
+
+// Google reCAPTCHA v2 Server-Side Verification Helper
+async function verifyRecaptcha(token?: string): Promise<boolean> {
+  const secret = process.env.RECAPTCHA_SECRET_KEY;
+  if (!secret) return true; // If not configured in environment, allow
+  if (!token) return false; // If secret is active but no token sent, reject
+  try {
+    const res = await fetch('https://www.google.com/recaptcha/api/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `secret=${encodeURIComponent(secret)}&response=${encodeURIComponent(token)}`
+    });
+    const data: any = await res.json();
+    return Boolean(data && data.success);
+  } catch (err: any) {
+    console.error('[reCAPTCHA Verification Error]', err?.message);
+    return false;
+  }
+}
+
+// HTML Sanitizer to prevent Stored XSS
+function escapeHtml(str: any): string {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// JWT Authentication Types & Middlewares
+interface AuthTokenPayload {
+  id: string;
+  username: string;
+  role: string;
+}
+
+function verifyToken(req: express.Request): AuthTokenPayload | null {
+  const authHeader = req.headers['authorization'];
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  const token = authHeader.substring(7).trim();
+  try {
+    return jwt.verify(token, JWT_SECRET) as AuthTokenPayload;
+  } catch {
+    return null;
+  }
+}
+
+function requireAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const user = verifyToken(req);
+  if (!user) {
+    return res.status(401).json({ success: false, error: 'Akses ditolak: Sesi otentikasi tidak valid atau telah berakhir.' });
+  }
+  (req as any).user = user;
+  next();
+}
+
+function requireAdmin(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const user = verifyToken(req);
+  if (!user) {
+    return res.status(401).json({ success: false, error: 'Akses ditolak: Sesi otentikasi tidak valid.' });
+  }
+  if (user.role !== 'owner' && user.role !== 'lead_tech') {
+    return res.status(403).json({ success: false, error: 'Akses ditolak: Hanya Administrator atau Owner yang diizinkan.' });
+  }
+  (req as any).user = user;
+  next();
+}
 
 // In-memory recent notification logs (up to 50 items)
 interface NotificationRecord {
@@ -71,6 +161,38 @@ function createEmailTransporter() {
 async function startServer() {
   const app = express();
   const PORT = 3000;
+
+  // HTTP Security Headers via Helmet
+  app.use(helmet({
+    contentSecurityPolicy: false, // Disabled default strict CSP so Google Fonts, reCAPTCHA, and Cloudflare CDN assets load seamlessly
+    crossOriginEmbedderPolicy: false
+  }));
+  app.disable('x-powered-by');
+
+  // Rate Limiting Protections
+  const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes window
+    max: 10, // max 10 failed login attempts per IP
+    message: { success: false, error: 'Terlalu banyak percobaan login dari IP ini. Silakan coba lagi setelah 15 menit demi keamanan.' },
+    standardHeaders: true,
+    legacyHeaders: false
+  });
+
+  const bookingLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes window
+    max: 30, // max 30 ticket requests per IP
+    message: { success: false, error: 'Terlalu banyak permintaan pengiriman tiket dalam waktu singkat. Silakan coba lagi nanti.' },
+    standardHeaders: true,
+    legacyHeaders: false
+  });
+
+  const generalApiLimiter = rateLimit({
+    windowMs: 1 * 60 * 1000, // 1 minute window
+    max: 300, // max 300 requests per minute
+    standardHeaders: true,
+    legacyHeaders: false
+  });
+  app.use('/api/', generalApiLimiter);
 
   await testDbConnection();
 
@@ -155,13 +277,19 @@ async function startServer() {
   });
 
   // =========================================================================
-  // 1. AUTHENTICATION (STAFF LOGIN VIA MYSQL)
+  // 1. AUTHENTICATION (STAFF LOGIN VIA MYSQL + BCRYPT + JWT + RECAPTCHA)
   // =========================================================================
-  app.post('/api/auth/staff-login', async (req, res) => {
+  app.post('/api/auth/staff-login', loginLimiter, async (req, res) => {
     try {
-      const { identifier, password } = req.body;
+      const { identifier, password, recaptchaToken } = req.body;
       if (!identifier || !password) {
         return res.status(400).json({ success: false, error: 'Username atau Email dan kata sandi wajib diisi.' });
+      }
+
+      // Verify Google reCAPTCHA v2 Server-Side
+      const isCaptchaValid = await verifyRecaptcha(recaptchaToken);
+      if (!isCaptchaValid) {
+        return res.status(400).json({ success: false, error: 'Verifikasi reCAPTCHA "Saya bukan robot" tidak valid atau belum dicentang.' });
       }
 
       const cleanId = String(identifier).trim().toLowerCase();
@@ -177,15 +305,33 @@ async function startServer() {
       }
 
       const staffUser = rows[0];
-      // STRICT password verification - NO hardcoded bypasses for maximum security
-      const isPasswordMatch = staffUser.password === cleanPass;
+      // STRICT password verification with Bcrypt & plain-text backward compatibility
+      const isPasswordMatch = await verifyPassword(cleanPass, staffUser.password);
 
       if (!isPasswordMatch) {
         return res.status(401).json({ success: false, error: 'Kata sandi salah.' });
       }
 
+      // Auto-upgrade legacy plain-text password to secure Bcrypt hash in MySQL
+      if (!staffUser.password.startsWith('$2a$') && !staffUser.password.startsWith('$2b$')) {
+        try {
+          const hashedPassword = await hashPassword(cleanPass);
+          await pool.query('UPDATE lutech_staff SET password = ? WHERE id = ?', [hashedPassword, staffUser.id]);
+          console.log(`[Security] Upgraded legacy plain-text password for staff '${staffUser.username}' to Bcrypt.`);
+        } catch (upgradeErr: any) {
+          console.warn('[Security] Could not auto-upgrade password:', upgradeErr?.message);
+        }
+      }
+
       // Record last login
       await pool.query('UPDATE lutech_staff SET last_login = NOW() WHERE id = ?', [staffUser.id]);
+
+      // Sign JWT Token (7 Days Expiry)
+      const token = jwt.sign(
+        { id: staffUser.id, username: staffUser.username, role: staffUser.role },
+        JWT_SECRET,
+        { expiresIn: '7d' }
+      );
 
       const userObj = {
         id: staffUser.id,
@@ -199,14 +345,14 @@ async function startServer() {
         lastLogin: new Date().toISOString(),
       };
 
-      return res.json({ success: true, user: userObj });
+      return res.json({ success: true, token, user: userObj });
     } catch (error: any) {
       console.error('Staff login error:', error);
       return res.status(500).json({ success: false, error: error.message || 'Database error saat login.' });
     }
   });
 
-  // Dedicated endpoint to change password securely
+  // Dedicated endpoint to change password securely with Bcrypt
   app.post('/api/auth/change-password', async (req, res) => {
     try {
       const { identifier, currentPassword, newPassword } = req.body;
@@ -232,14 +378,17 @@ async function startServer() {
       }
 
       const staffUser = rows[0];
-      if (staffUser.password !== cleanOld) {
+      const isOldMatch = await verifyPassword(cleanOld, staffUser.password);
+      if (!isOldMatch) {
         return res.status(401).json({ success: false, error: 'Kata sandi lama yang Anda masukkan salah.' });
       }
 
-      await pool.query('UPDATE lutech_staff SET password = ? WHERE id = ?', [cleanNew, staffUser.id]);
-      console.log(`[Security] Password successfully changed for staff: ${staffUser.username} (${staffUser.id})`);
+      // Hash the new password with bcrypt
+      const hashedNew = await hashPassword(cleanNew);
+      await pool.query('UPDATE lutech_staff SET password = ? WHERE id = ?', [hashedNew, staffUser.id]);
+      console.log(`[Security] Password successfully hashed with Bcrypt and updated for staff: ${staffUser.username}`);
 
-      return res.json({ success: true, message: 'Kata sandi berhasil diperbarui dengan aman.' });
+      return res.json({ success: true, message: 'Kata sandi berhasil diperbarui dengan aman dan terenkripsi.' });
     } catch (error: any) {
       console.error('Change password error:', error);
       return res.status(500).json({ success: false, error: error.message || 'Gagal mengubah kata sandi di server.' });
@@ -263,7 +412,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/company-info', async (req, res) => {
+  app.post('/api/company-info', requireAdmin, async (req, res) => {
     try {
       const info = req.body;
       const infoJson = JSON.stringify(info);
@@ -293,21 +442,24 @@ async function startServer() {
     }
   });
 
-  app.post('/api/staff', async (req, res) => {
+  app.post('/api/staff', requireAdmin, async (req, res) => {
     try {
       const staff = req.body;
       if (!staff.id || !staff.username || !staff.email) {
         return res.status(400).json({ error: 'Missing required staff fields' });
       }
 
-      // If a non-empty password is provided, use it; otherwise pass null so ON DUPLICATE KEY UPDATE keeps the old password
-      const newPassword = (staff.password && String(staff.password).trim() !== '')
-        ? String(staff.password).trim()
-        : null;
+      // If a non-empty password is provided, hash it with Bcrypt; otherwise pass null so ON DUPLICATE KEY UPDATE keeps the old password
+      let newHashedPassword: string | null = null;
+      if (staff.password && String(staff.password).trim() !== '') {
+        newHashedPassword = await hashPassword(String(staff.password).trim());
+      }
+
+      const defaultHashed = await hashPassword('admin123');
 
       await pool.query(
         `INSERT INTO lutech_staff (id, name, username, email, role, role_label, phone, password, avatar_url)
-         VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'admin123'), ?)
+         VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, ?), ?)
          ON DUPLICATE KEY UPDATE
            name = VALUES(name),
            username = VALUES(username),
@@ -325,18 +477,19 @@ async function startServer() {
           staff.role || 'technician',
           staff.roleLabel || 'Teknisi',
           staff.phone || '',
-          newPassword,
+          newHashedPassword,
+          defaultHashed,
           staff.avatarUrl || ''
         ]
       );
-      res.json({ success: true, staff: { ...staff, password: newPassword || undefined } });
+      res.json({ success: true, staff: { ...staff, password: newHashedPassword ? '********' : undefined } });
     } catch (error: any) {
       console.error('Error saving staff:', error);
       res.status(500).json({ error: error.message });
     }
   });
 
-  app.delete('/api/staff/:id', async (req, res) => {
+  app.delete('/api/staff/:id', requireAdmin, async (req, res) => {
     try {
       const { id } = req.params;
       if (id === 'staff-owner-admin') {
@@ -433,7 +586,7 @@ async function startServer() {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Nota Servis ${ticket.id} - LUTECH Padang</title>
+  <title>Nota Servis ${escapeHtml(ticket.id)} - LUTECH Padang</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -509,8 +662,8 @@ async function startServer() {
       </div>
       <div class="invoice-meta">
         <span class="invoice-badge">NOTA SERVIS RESMI</span>
-        <div class="ticket-id">${ticket.id}</div>
-        <div style="font-size:11px; color:#6b7280; margin-top:2px;">Tgl: ${ticket.createdAt || new Date().toISOString().slice(0, 10)}</div>
+        <div class="ticket-id">${escapeHtml(ticket.id)}</div>
+        <div style="font-size:11px; color:#6b7280; margin-top:2px;">Tgl: ${escapeHtml(ticket.createdAt ? ticket.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10))}</div>
         <span class="payment-tag ${isPaid ? 'paid' : 'unpaid'}">
           ${isPaid ? '● LUNAS (PAID)' : '○ BELUM LUNAS'}
         </span>
@@ -520,25 +673,25 @@ async function startServer() {
     <div class="grid">
       <div class="card">
         <div class="card-label">Data Pelanggan</div>
-        <div class="card-title">${ticket.customerName || '-'}</div>
-        <div class="card-desc">No. WhatsApp: ${ticket.customerPhone || '-'}</div>
-        <div class="card-desc">Alamat: ${ticket.customerAddress || 'Kota Padang'}</div>
+        <div class="card-title">${escapeHtml(ticket.customerName || '-')}</div>
+        <div class="card-desc">No. WhatsApp: ${escapeHtml(ticket.customerPhone || '-')}</div>
+        <div class="card-desc">Alamat: ${escapeHtml(ticket.customerAddress || 'Kota Padang')}</div>
       </div>
       <div class="card">
         <div class="card-label">Perangkat Servis</div>
-        <div class="card-title">${ticket.deviceBrand || '-'} ${(ticket.deviceModel || '')}</div>
-        <div class="card-desc">Tipe: ${(ticket.deviceType || 'laptop').toUpperCase()} | SN: ${ticket.deviceSerial || '-'}</div>
-        <div class="card-desc">Teknisi: <strong>${ticket.technicianName || ticket.assignedTechnician || 'Tim Teknisi LUTECH'}</strong></div>
-        <div class="card-desc">Petugas / Kasir: <strong>${ticket.createdByName || 'Admin LUTECH'}</strong></div>
+        <div class="card-title">${escapeHtml(ticket.deviceBrand || '-')} ${escapeHtml(ticket.deviceModel || '')}</div>
+        <div class="card-desc">Tipe: ${escapeHtml(ticket.deviceType || 'laptop').toUpperCase()} | SN: ${escapeHtml(ticket.deviceSerial || '-')}</div>
+        <div class="card-desc">Teknisi: <strong>${escapeHtml(ticket.technicianName || ticket.assignedTechnician || 'Tim Teknisi LUTECH')}</strong></div>
+        <div class="card-desc">Petugas / Kasir: <strong>${escapeHtml(ticket.createdByName || 'Admin LUTECH')}</strong></div>
       </div>
     </div>
 
     <div class="problem-box">
       <div class="problem-label">Keluhan Masuk:</div>
-      <div class="problem-text">${ticket.problemDescription || ticket.issueDescription || '-'}</div>
+      <div class="problem-text">${escapeHtml(ticket.problemDescription || ticket.issueDescription || '-')}</div>
       ${ticket.diagnosedProblem || ticket.diagnosis ? `
       <div class="problem-label" style="margin-top:8px;">Hasil Diagnosa & Solusi:</div>
-      <div class="problem-text">${ticket.diagnosedProblem || ticket.diagnosis}</div>` : ''}
+      <div class="problem-text">${escapeHtml(ticket.diagnosedProblem || ticket.diagnosis)}</div>` : ''}
     </div>
 
     <table>
@@ -555,16 +708,16 @@ async function startServer() {
         ${repairItems.length > 0 ? repairItems.map((item: any, idx: number) => `
         <tr>
           <td>${idx + 1}</td>
-          <td><strong>${item.name}</strong></td>
-          <td style="text-transform:capitalize;">${item.category || 'Jasa'}</td>
-          <td style="color:#d97706; font-weight:700;">${item.warranty || '30 Hari'}</td>
+          <td><strong>${escapeHtml(item.name)}</strong></td>
+          <td style="text-transform:capitalize;">${escapeHtml(item.category || 'Jasa')}</td>
+          <td style="color:#d97706; font-weight:700;">${escapeHtml(item.warranty || '30 Hari')}</td>
           <td class="mono text-right">${formatRp(item.cost)}</td>
         </tr>`).join('') : `
         <tr>
           <td>1</td>
           <td><strong>Biaya Jasa Servis & Analisa Hardware</strong></td>
           <td>Jasa</td>
-          <td style="color:#d97706; font-weight:700;">${ticket.warranty || '30 Hari'}</td>
+          <td style="color:#d97706; font-weight:700;">${escapeHtml(ticket.warranty || '30 Hari')}</td>
           <td class="mono text-right">${formatRp(laborFee || totalFee)}</td>
         </tr>
         ${partsFee > 0 ? `
@@ -572,7 +725,7 @@ async function startServer() {
           <td>2</td>
           <td><strong>Penggantian Komponen / Sparepart</strong></td>
           <td>Sparepart</td>
-          <td style="color:#d97706; font-weight:700;">${ticket.warranty || '30 Hari'}</td>
+          <td style="color:#d97706; font-weight:700;">${escapeHtml(ticket.warranty || '30 Hari')}</td>
           <td class="mono text-right">${formatRp(partsFee)}</td>
         </tr>` : ''}`}
       </tbody>
@@ -617,17 +770,17 @@ async function startServer() {
         <div class="sign-box">
           <div class="sign-role">Pelanggan,</div>
           <div class="sign-space"></div>
-          <div class="sign-name">${ticket.customerName || 'Pelanggan'}</div>
+          <div class="sign-name">${escapeHtml(ticket.customerName || 'Pelanggan')}</div>
         </div>
         <div class="sign-box">
           <div class="sign-role">Petugas / Kasir,</div>
           <div class="sign-space"></div>
-          <div class="sign-name">${ticket.createdByName || 'Admin LUTECH'}</div>
+          <div class="sign-name">${escapeHtml(ticket.createdByName || 'Admin LUTECH')}</div>
         </div>
         <div class="sign-box">
           <div class="sign-role">Teknisi Penanggung Jawab,</div>
           <div class="sign-space"></div>
-          <div class="sign-name">${ticket.technicianName || ticket.assignedTechnician || 'Admin LUTECH'}</div>
+          <div class="sign-name">${escapeHtml(ticket.technicianName || ticket.assignedTechnician || 'Admin LUTECH')}</div>
         </div>
       </div>
     </div>
@@ -682,7 +835,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/tickets', async (req, res) => {
+  app.post('/api/tickets', bookingLimiter, async (req, res) => {
     try {
       const ticket = req.body;
       if (!ticket.id) {
@@ -722,7 +875,7 @@ async function startServer() {
     }
   });
 
-  app.put('/api/tickets/:id', async (req, res) => {
+  app.put('/api/tickets/:id', requireAuth, async (req, res) => {
     try {
       const { id } = req.params;
       const updates = req.body;
@@ -777,7 +930,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/tickets/:id', async (req, res) => {
+  app.delete('/api/tickets/:id', requireAuth, async (req, res) => {
     try {
       const { id } = req.params;
       const permanent = req.query.permanent === 'true';
@@ -839,7 +992,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/technicians', async (req, res) => {
+  app.post('/api/technicians', requireAdmin, async (req, res) => {
     try {
       const tech = req.body;
       const techJson = JSON.stringify(tech);
@@ -860,7 +1013,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/technicians/:id', async (req, res) => {
+  app.delete('/api/technicians/:id', requireAdmin, async (req, res) => {
     try {
       const { id } = req.params;
       await pool.query('DELETE FROM lutech_technicians WHERE id = ?', [id]);
@@ -885,7 +1038,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/services', async (req, res) => {
+  app.post('/api/services', requireAdmin, async (req, res) => {
     try {
       const srv = req.body;
       const srvJson = JSON.stringify(srv);
@@ -906,7 +1059,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/services/:id', async (req, res) => {
+  app.delete('/api/services/:id', requireAdmin, async (req, res) => {
     try {
       const { id } = req.params;
       await pool.query('DELETE FROM lutech_services WHERE id = ?', [id]);
@@ -931,7 +1084,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/portfolios', async (req, res) => {
+  app.post('/api/portfolios', requireAuth, async (req, res) => {
     try {
       const item = req.body;
       const itemJson = JSON.stringify(item);
@@ -962,7 +1115,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/portfolios/:id', async (req, res) => {
+  app.delete('/api/portfolios/:id', requireAuth, async (req, res) => {
     try {
       const { id } = req.params;
       await pool.query('DELETE FROM lutech_portfolios WHERE id = ?', [id]);
@@ -987,7 +1140,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/faqs', async (req, res) => {
+  app.post('/api/faqs', requireAdmin, async (req, res) => {
     try {
       const item = req.body;
       const itemJson = JSON.stringify(item);
@@ -1007,7 +1160,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/faqs/:id', async (req, res) => {
+  app.delete('/api/faqs/:id', requireAdmin, async (req, res) => {
     try {
       const { id } = req.params;
       await pool.query('DELETE FROM lutech_faqs WHERE id = ?', [id]);
@@ -1019,7 +1172,7 @@ async function startServer() {
   });
 
   // Recent notification logs endpoint
-  app.get('/api/notifications/recent', (req, res) => {
+  app.get('/api/notifications/recent', requireAuth, (req, res) => {
     res.json({
       success: true,
       logs: notificationLogs,
@@ -1030,7 +1183,7 @@ async function startServer() {
   });
 
   // Test Notification Endpoint
-  app.post('/api/notifications/test', async (req, res) => {
+  app.post('/api/notifications/test', requireAdmin, async (req, res) => {
     try {
       const { channel, recipientEmail, recipientPhone, webhookUrl } = req.body;
       const targetEmail = recipientEmail || process.env.NOTIFICATION_EMAIL || 'luthfi2264a@gmail.com';

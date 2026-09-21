@@ -10,22 +10,46 @@ import {
 
 const API_BASE = '/api';
 
+function getAuthHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...extra
+  };
+  try {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('lutek_auth_jwt_v1') : null;
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return headers;
+}
+
 export const ApiService = {
   // Staff Auth
   async authenticateStaff(
     identifier: string, 
     passwordInput: string,
-    _localStaffList?: StaffUser[]
+    recaptchaOrLocalStaff?: string | StaffUser[]
   ): Promise<{ success: boolean; user?: StaffUser; error?: string; remainingAttempts?: number }> {
     try {
+      const recaptchaToken = typeof recaptchaOrLocalStaff === 'string' ? recaptchaOrLocalStaff : undefined;
       const res = await fetch(`${API_BASE}/auth/staff-login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier, password: passwordInput })
+        body: JSON.stringify({ identifier, password: passwordInput, recaptchaToken })
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
         return { success: false, error: data.error || 'Autentikasi gagal.' };
+      }
+      if (data.token) {
+        try {
+          localStorage.setItem('lutek_auth_jwt_v1', data.token);
+        } catch {
+          // Ignore storage write errors
+        }
       }
       return { success: true, user: data.user };
     } catch (e: any) {
@@ -35,14 +59,18 @@ export const ApiService = {
   },
 
   async logoutStaff(): Promise<void> {
-    // Session is tracked locally in StorageService
+    try {
+      localStorage.removeItem('lutek_auth_jwt_v1');
+    } catch {
+      // Ignore
+    }
   },
 
   async changePassword(identifier: string, currentPassword: string, newPassword: string): Promise<{ success: boolean; message?: string; error?: string }> {
     try {
       const res = await fetch(`${API_BASE}/auth/change-password`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({ identifier, currentPassword, newPassword })
       });
       const data = await res.json();
@@ -77,7 +105,7 @@ export const ApiService = {
     try {
       await fetch(`${API_BASE}/company-info`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify(info)
       });
     } catch (e) {
@@ -150,7 +178,7 @@ export const ApiService = {
     try {
       await fetch(`${API_BASE}/tickets`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify(ticket)
       });
     } catch (e) {
@@ -162,7 +190,7 @@ export const ApiService = {
     try {
       await fetch(`${API_BASE}/tickets/${encodeURIComponent(id)}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify(updates)
       });
     } catch (e) {
@@ -173,7 +201,8 @@ export const ApiService = {
   async deleteTicket(id: string, permanent = false): Promise<void> {
     try {
       await fetch(`${API_BASE}/tickets/${encodeURIComponent(id)}${permanent ? '?permanent=true' : ''}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: getAuthHeaders()
       });
     } catch (e) {
       console.error('Failed to delete ticket from MySQL:', e);
@@ -211,7 +240,7 @@ export const ApiService = {
     try {
       await fetch(`${API_BASE}/technicians`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify(tech)
       });
     } catch (e) {
@@ -222,7 +251,8 @@ export const ApiService = {
   async deleteTechnician(id: string): Promise<void> {
     try {
       await fetch(`${API_BASE}/technicians/${encodeURIComponent(id)}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: getAuthHeaders()
       });
     } catch (e) {
       console.error('Failed to delete technician from MySQL:', e);
@@ -260,7 +290,7 @@ export const ApiService = {
     try {
       await fetch(`${API_BASE}/services`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify(service)
       });
     } catch (e) {
@@ -271,7 +301,8 @@ export const ApiService = {
   async deleteService(id: string): Promise<void> {
     try {
       await fetch(`${API_BASE}/services/${encodeURIComponent(id)}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: getAuthHeaders()
       });
     } catch (e) {
       console.error('Failed to delete service from MySQL:', e);
@@ -309,7 +340,7 @@ export const ApiService = {
     try {
       await fetch(`${API_BASE}/portfolios`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify(item)
       });
     } catch (e) {
@@ -321,7 +352,7 @@ export const ApiService = {
     try {
       await fetch(`${API_BASE}/portfolios`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({ ...updates, id })
       });
     } catch (e) {
@@ -332,7 +363,8 @@ export const ApiService = {
   async deletePortfolio(id: string): Promise<void> {
     try {
       await fetch(`${API_BASE}/portfolios/${encodeURIComponent(id)}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: getAuthHeaders()
       });
     } catch (e) {
       console.error('Failed to delete portfolio from MySQL:', e);
@@ -370,7 +402,7 @@ export const ApiService = {
     try {
       await fetch(`${API_BASE}/faqs`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify(faq)
       });
     } catch (e) {
@@ -381,7 +413,8 @@ export const ApiService = {
   async deleteFaq(id: string): Promise<void> {
     try {
       await fetch(`${API_BASE}/faqs/${encodeURIComponent(id)}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: getAuthHeaders()
       });
     } catch (e) {
       console.error('Failed to delete faq from MySQL:', e);
@@ -419,7 +452,7 @@ export const ApiService = {
     try {
       await fetch(`${API_BASE}/staff`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify(staff)
       });
     } catch (e) {
@@ -430,7 +463,8 @@ export const ApiService = {
   async deleteStaff(id: string): Promise<void> {
     try {
       await fetch(`${API_BASE}/staff/${encodeURIComponent(id)}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: getAuthHeaders()
       });
     } catch (e) {
       console.error('Failed to delete staff from MySQL:', e);
