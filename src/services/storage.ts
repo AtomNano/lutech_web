@@ -576,7 +576,18 @@ export const StorageService = {
   },
 
   saveStaffUsers(users: StaffUser[]): void {
-    saveToStorage(STORAGE_KEYS.STAFF_USERS, users);
+    const current = getFromStorage<StaffUser[]>(STORAGE_KEYS.STAFF_USERS, []);
+    // Preserve local password if incoming array omits password
+    const merged = users.map(u => {
+      if (!u.password) {
+        const match = current.find(c => c.id === u.id);
+        if (match && match.password) {
+          return { ...u, password: match.password };
+        }
+      }
+      return u;
+    });
+    saveToStorage(STORAGE_KEYS.STAFF_USERS, merged);
   },
 
   addStaffUser(user: Omit<StaffUser, 'id'>): StaffUser {
@@ -595,9 +606,25 @@ export const StorageService = {
     const users = this.getStaffUsers();
     const idx = users.findIndex(u => u.id === id);
     if (idx === -1) return null;
-    const updated = { ...users[idx], ...updates };
+    const existing = users[idx];
+    const newPassword = (updates.password && updates.password.trim() !== '') 
+      ? updates.password.trim() 
+      : existing.password;
+
+    const updated = { 
+      ...existing, 
+      ...updates,
+      password: newPassword
+    };
     users[idx] = updated;
     this.saveStaffUsers(users);
+
+    // Sync active session if the updated user is currently logged in
+    const session = this.getAuthSession();
+    if (session && session.id === id) {
+      this.saveAuthSession({ ...session, ...updated });
+    }
+
     FirebaseService.saveStaff(updated).catch(e => console.error(e));
     return updated;
   },

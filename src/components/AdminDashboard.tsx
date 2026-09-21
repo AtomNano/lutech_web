@@ -2426,6 +2426,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 )}
               </button>
             </form>
+
+            {/* Quick Access to Password & Staff Management */}
+            <div className="p-6 rounded-2xl bg-neutral-900 border border-neutral-800 shadow-xl space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h4 className="font-heading font-bold text-sm text-white flex items-center gap-2">
+                    <KeyRound className="w-4 h-4 text-amber-500" />
+                    <span>Keamanan & Kata Sandi Akun Admin</span>
+                  </h4>
+                  <p className="text-xs text-neutral-400 mt-0.5">
+                    Ubah kata sandi login admin atau kelola kredensial akun staf workshop.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSettingsSubTab('staff')}
+                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shrink-0"
+                >
+                  <Users className="w-4 h-4" />
+                  <span>Buka Manajemen Staf & Sandi</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
         )}

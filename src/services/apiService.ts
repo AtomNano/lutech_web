@@ -38,6 +38,24 @@ export const ApiService = {
     // Session is tracked locally in StorageService
   },
 
+  async changePassword(identifier: string, currentPassword: string, newPassword: string): Promise<{ success: boolean; message?: string; error?: string }> {
+    try {
+      const res = await fetch(`${API_BASE}/auth/change-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier, currentPassword, newPassword })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return { success: false, error: data.error || 'Gagal mengubah kata sandi.' };
+      }
+      return { success: true, message: data.message };
+    } catch (e: any) {
+      console.error('API changePassword error:', e);
+      return { success: false, error: 'Gagal terhubung ke server database backend.' };
+    }
+  },
+
   async initializeDefaults(): Promise<void> {
     // Seeded directly in MySQL on the server
   },

@@ -177,8 +177,8 @@ async function startServer() {
       }
 
       const staffUser = rows[0];
-      const isPasswordMatch = staffUser.password === cleanPass || 
-        (staffUser.id === 'staff-owner-admin' && (cleanPass === 'admin' || cleanPass === 'admin123'));
+      // STRICT password verification - NO hardcoded bypasses for maximum security
+      const isPasswordMatch = staffUser.password === cleanPass;
 
       if (!isPasswordMatch) {
         return res.status(401).json({ success: false, error: 'Kata sandi salah.' });
@@ -203,6 +203,46 @@ async function startServer() {
     } catch (error: any) {
       console.error('Staff login error:', error);
       return res.status(500).json({ success: false, error: error.message || 'Database error saat login.' });
+    }
+  });
+
+  // Dedicated endpoint to change password securely
+  app.post('/api/auth/change-password', async (req, res) => {
+    try {
+      const { identifier, currentPassword, newPassword } = req.body;
+      if (!identifier || !currentPassword || !newPassword) {
+        return res.status(400).json({ success: false, error: 'Semua kolom kata sandi wajib diisi.' });
+      }
+
+      const cleanNew = String(newPassword).trim();
+      if (cleanNew.length < 4) {
+        return res.status(400).json({ success: false, error: 'Kata sandi baru minimal 4 karakter.' });
+      }
+
+      const cleanId = String(identifier).trim().toLowerCase();
+      const cleanOld = String(currentPassword).trim();
+
+      const [rows]: any = await pool.query(
+        'SELECT * FROM lutech_staff WHERE LOWER(username) = ? OR LOWER(email) = ? OR id = ? LIMIT 1',
+        [cleanId, cleanId, cleanId]
+      );
+
+      if (!rows || rows.length === 0) {
+        return res.status(404).json({ success: false, error: 'Akun staf tidak ditemukan.' });
+      }
+
+      const staffUser = rows[0];
+      if (staffUser.password !== cleanOld) {
+        return res.status(401).json({ success: false, error: 'Kata sandi lama yang Anda masukkan salah.' });
+      }
+
+      await pool.query('UPDATE lutech_staff SET password = ? WHERE id = ?', [cleanNew, staffUser.id]);
+      console.log(`[Security] Password successfully changed for staff: ${staffUser.username} (${staffUser.id})`);
+
+      return res.json({ success: true, message: 'Kata sandi berhasil diperbarui dengan aman.' });
+    } catch (error: any) {
+      console.error('Change password error:', error);
+      return res.status(500).json({ success: false, error: error.message || 'Gagal mengubah kata sandi di server.' });
     }
   });
 
@@ -259,9 +299,15 @@ async function startServer() {
       if (!staff.id || !staff.username || !staff.email) {
         return res.status(400).json({ error: 'Missing required staff fields' });
       }
+
+      // If a non-empty password is provided, use it; otherwise pass null so ON DUPLICATE KEY UPDATE keeps the old password
+      const newPassword = (staff.password && String(staff.password).trim() !== '')
+        ? String(staff.password).trim()
+        : null;
+
       await pool.query(
         `INSERT INTO lutech_staff (id, name, username, email, role, role_label, phone, password, avatar_url)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'admin123'), ?)
          ON DUPLICATE KEY UPDATE
            name = VALUES(name),
            username = VALUES(username),
@@ -279,11 +325,11 @@ async function startServer() {
           staff.role || 'technician',
           staff.roleLabel || 'Teknisi',
           staff.phone || '',
-          staff.password || 'admin123',
+          newPassword,
           staff.avatarUrl || ''
         ]
       );
-      res.json({ success: true, staff });
+      res.json({ success: true, staff: { ...staff, password: newPassword || undefined } });
     } catch (error: any) {
       console.error('Error saving staff:', error);
       res.status(500).json({ error: error.message });
