@@ -55,6 +55,64 @@ const STATUS_STEPS: { key: TicketStatus; label: string; desc: string }[] = [
   { key: 'completed', label: '6. Selesai', desc: 'Unit diserahkan' },
 ];
 
+export function normalizeTicket(t: any): ServiceTicket {
+  if (!t) return t;
+  
+  let symptoms = t.symptoms;
+  if (typeof symptoms === 'string') {
+    try {
+      symptoms = JSON.parse(symptoms);
+    } catch {
+      symptoms = symptoms ? symptoms.split(',').map((s: string) => s.trim()).filter(Boolean) : [];
+    }
+  }
+  if (!Array.isArray(symptoms)) {
+    symptoms = [];
+  }
+
+  let repairItems = t.repairItems;
+  if (typeof repairItems === 'string') {
+    try {
+      repairItems = JSON.parse(repairItems);
+    } catch {
+      repairItems = [];
+    }
+  }
+  if (!Array.isArray(repairItems)) {
+    repairItems = [];
+  }
+
+  let media = t.media;
+  if (typeof media === 'string') {
+    try {
+      media = JSON.parse(media);
+    } catch {
+      media = [];
+    }
+  }
+  if (!Array.isArray(media)) {
+    media = [];
+  }
+
+  const laborFee = Number(t.laborFee || t.serviceFee || 0);
+  const partsFee = Number(t.partsFee || t.sparepartCost || 0);
+  const totalFee = Number(t.totalFee || (laborFee + partsFee) || 0);
+  const discount = Number(t.discount || 0);
+  const paidAmount = Number(t.paidAmount !== undefined && t.paidAmount !== null ? t.paidAmount : (t.paymentStatus === 'paid' ? totalFee : 0));
+
+  return {
+    ...t,
+    symptoms,
+    repairItems,
+    media,
+    totalFee,
+    partsFee,
+    laborFee,
+    discount,
+    paidAmount,
+  };
+}
+
 function getStatusStepIndex(status: TicketStatus): number {
   switch (status) {
     case 'pending': return 0;
@@ -119,7 +177,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
             .then(res => res.json())
             .then(data => {
               if (data.success && data.ticket) {
-                setTicket(data.ticket);
+                setTicket(normalizeTicket(data.ticket));
                 StorageService.updateTicket(data.ticket.id, data.ticket);
               }
             })
@@ -134,19 +192,19 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
   useEffect(() => {
     const query = (initialTicketId || initialSearchQuery || '').trim();
     if (query) {
-      if (searchedQueryRef.current !== query) {
+      if (searchedQueryRef.current !== query || !ticket) {
         searchedQueryRef.current = query;
         setSearchQuery(query);
         handleSearch(query);
       }
     } else if (!ticket && tickets && tickets.length > 0) {
-      setTicket(tickets[0]);
+      setTicket(normalizeTicket(tickets[0]));
       setNotFound(false);
     } else if (!ticket) {
       const all = StorageService.getTickets();
       setAllTickets(all);
       if (all.length > 0) {
-        setTicket(all[0]);
+        setTicket(normalizeTicket(all[0]));
         setNotFound(false);
       }
     }
@@ -172,7 +230,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
           (t.customerName && t.customerName.toLowerCase().includes(q.toLowerCase()))
         );
         if (foundInProps) {
-          setTicket(foundInProps);
+          setTicket(normalizeTicket(foundInProps));
           setNotFound(false);
           setIsSearching(false);
           syncUrlTrackParam(foundInProps.id);
@@ -183,7 +241,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
       // 2. Check in StorageService (localStorage cache)
       const foundLocal = StorageService.getTicketById(q);
       if (foundLocal) {
-        setTicket(foundLocal);
+        setTicket(normalizeTicket(foundLocal));
         setNotFound(false);
         setIsSearching(false);
         syncUrlTrackParam(foundLocal.id);
@@ -192,7 +250,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
 
       const listLocal = StorageService.searchTickets(q);
       if (listLocal.length > 0) {
-        setTicket(listLocal[0]);
+        setTicket(normalizeTicket(listLocal[0]));
         setNotFound(false);
         setIsSearching(false);
         syncUrlTrackParam(listLocal[0].id);
@@ -202,12 +260,13 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
       // 3. Query Backend MySQL via ApiService!
       const directTicket = await ApiService.getTicketById(q);
       if (directTicket) {
-        setTicket(directTicket);
+        const normDirect = normalizeTicket(directTicket);
+        setTicket(normDirect);
         setNotFound(false);
         // Cache it
         const current = StorageService.getTickets();
         if (!current.some(t => t.id === directTicket.id)) {
-          StorageService.saveTickets([directTicket, ...current]);
+          StorageService.saveTickets([normDirect, ...current]);
         }
         setIsSearching(false);
         syncUrlTrackParam(directTicket.id);
@@ -217,14 +276,15 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
       // 4. Fallback search via search endpoint
       const searchResults = await ApiService.searchTickets(q);
       if (searchResults && searchResults.length > 0) {
-        setTicket(searchResults[0]);
+        const normSearch = normalizeTicket(searchResults[0]);
+        setTicket(normSearch);
         setNotFound(false);
         // Cache them
         const current = StorageService.getTickets();
-        const merged = [...searchResults, ...current.filter(c => !searchResults.some(s => s.id === c.id))];
+        const merged = [normSearch, ...current.filter(c => c.id !== normSearch.id)];
         StorageService.saveTickets(merged);
         setIsSearching(false);
-        syncUrlTrackParam(searchResults[0].id);
+        syncUrlTrackParam(normSearch.id);
         return;
       }
 
@@ -318,10 +378,11 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
 
   const currentStepIdx = ticket ? getStatusStepIndex(ticket.status) : 0;
 
-  const filteredMedia = ticket?.media?.filter(m => {
+  const ticketMedia = Array.isArray(ticket?.media) ? ticket.media : [];
+  const filteredMedia = ticketMedia.filter(m => {
     if (activeMediaTab === 'all') return true;
     return m.stage === activeMediaTab;
-  }) || [];
+  });
 
   const handlePrintInvoice = () => {
     if (ticket && onOpenInvoiceModal) {
@@ -633,7 +694,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                   <p className="text-neutral-700 dark:text-neutral-300 leading-relaxed">
                     {ticket.problemDescription}
                   </p>
-                  {ticket.symptoms && ticket.symptoms.length > 0 && (
+                  {Array.isArray(ticket.symptoms) && ticket.symptoms.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {ticket.symptoms.map((symp, i) => (
                         <span key={i} className="px-2 py-0.5 rounded bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-[10px] text-neutral-600 dark:text-neutral-400">
@@ -759,13 +820,13 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
 
               {/* Itemized Repair Items */}
               <div className="space-y-2.5 text-xs">
-                {ticket.repairItems && ticket.repairItems.length > 0 ? (
+                {Array.isArray(ticket.repairItems) && ticket.repairItems.length > 0 ? (
                   ticket.repairItems.map((item) => (
                     <div key={item.id} className="p-2.5 rounded-lg bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800/80 space-y-1">
                       <div className="flex items-start justify-between gap-2">
                         <span className="font-semibold text-neutral-800 dark:text-neutral-200">{item.name}</span>
                         <span className="font-mono text-amber-600 dark:text-amber-400 font-bold shrink-0">
-                          Rp {item.cost.toLocaleString('id-ID')}
+                          Rp {(Number(item.cost) || 0).toLocaleString('id-ID')}
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-[10px] text-neutral-600 dark:text-neutral-400">
@@ -785,22 +846,22 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
               <div className="space-y-2 pt-3 border-t border-neutral-200 dark:border-neutral-800 text-xs">
                 <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
                   <span>Total Sparepart:</span>
-                  <span className="font-mono">Rp {(ticket.partsFee || 0).toLocaleString('id-ID')}</span>
+                  <span className="font-mono">Rp {(Number(ticket.partsFee) || 0).toLocaleString('id-ID')}</span>
                 </div>
                 <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
                   <span>Jasa Teknisi:</span>
-                  <span className="font-mono">Rp {(ticket.laborFee || 0).toLocaleString('id-ID')}</span>
+                  <span className="font-mono">Rp {(Number(ticket.laborFee) || 0).toLocaleString('id-ID')}</span>
                 </div>
-                {(ticket.discount || 0) > 0 && (
+                {(Number(ticket.discount) || 0) > 0 && (
                   <div className="flex justify-between text-amber-700 dark:text-amber-500">
                     <span>Diskon Khusus:</span>
-                    <span className="font-mono">- Rp {ticket.discount.toLocaleString('id-ID')}</span>
+                    <span className="font-mono">- Rp {(Number(ticket.discount) || 0).toLocaleString('id-ID')}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-neutral-950 dark:text-white font-bold text-sm pt-2 border-t border-neutral-200 dark:border-neutral-800">
                   <span>Total Biaya:</span>
                   <span className="font-mono text-amber-600 dark:text-amber-500 text-base">
-                    Rp {(ticket.totalFee || 0).toLocaleString('id-ID')}
+                    Rp {(Number(ticket.totalFee) || 0).toLocaleString('id-ID')}
                   </span>
                 </div>
               </div>
@@ -820,7 +881,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                   }`}>
                     {ticket.paymentStatus === 'paid' && 'LUNAS'}
                     {ticket.paymentStatus === 'pending_verification' && 'MENUNGGU VERIFIKASI'}
-                    {ticket.paymentStatus === 'down_payment' && `DP TERBAYAR (Rp ${ticket.paidAmount.toLocaleString('id-ID')})`}
+                    {ticket.paymentStatus === 'down_payment' && `DP TERBAYAR (Rp ${(Number(ticket.paidAmount) || 0).toLocaleString('id-ID')})`}
                     {(ticket.paymentStatus === 'unpaid' || (ticket.paymentStatus as string) === 'pending') && 'BELUM DIBAYAR'}
                   </span>
                 </div>

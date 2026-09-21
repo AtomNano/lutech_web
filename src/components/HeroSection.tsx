@@ -28,8 +28,8 @@ interface HeroSectionProps {
   onSearchTicket?: (query: string) => void;
   onNavigateToTrack?: (query: string) => void;
   onOpenAiConsultant?: () => void;
-  onViewPortfolio?: () => void;
-  onNavigateToPortfolio?: () => void;
+  onViewPortfolio?: (portfolioId?: string) => void;
+  onNavigateToPortfolio?: (portfolioId?: string) => void;
 }
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
@@ -215,8 +215,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
               {/* Instagram Reel Spotlight / Workshop Highlight */}
               <div 
-                onClick={handlePortfolio}
-                className="relative rounded-xl overflow-hidden group cursor-pointer border border-neutral-200 dark:border-[#2B2B2B] aspect-video bg-neutral-100 dark:bg-[#0D0D0D]"
+                role="button"
+                tabIndex={0}
+                onClick={() => handlePortfolio(latestPortfolio?.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handlePortfolio(latestPortfolio?.id);
+                  }
+                }}
+                className="relative rounded-xl overflow-hidden group cursor-pointer border border-neutral-200 dark:border-[#2B2B2B] aspect-video bg-neutral-100 dark:bg-[#0D0D0D] focus:outline-none focus:ring-2 focus:ring-[#FFC107]"
               >
                 <img 
                   src={latestPortfolio?.thumbnailUrl || "https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?q=80&w=800&auto=format&fit=crop"} 
@@ -246,8 +254,22 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               {/* Live Tracking Showcase Pill */}
               {activeTicket ? (
                 <div 
-                  onClick={() => handleSearch(activeTicket.id)}
-                  className="p-3.5 rounded-xl bg-neutral-50 dark:bg-[#1A1A1A] border border-neutral-200 dark:border-[#2B2B2B] hover:border-amber-500/40 cursor-pointer space-y-2 transition-colors"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    if (activeTicket?.id) {
+                      handleSearch(activeTicket.id);
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      if (activeTicket?.id) {
+                        handleSearch(activeTicket.id);
+                      }
+                    }
+                  }}
+                  className="p-3.5 rounded-xl bg-neutral-50 dark:bg-[#1A1A1A] border border-neutral-200 dark:border-[#2B2B2B] hover:border-amber-500/40 cursor-pointer space-y-2 transition-colors focus:outline-none focus:ring-2 focus:ring-[#FFC107]"
                 >
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-neutral-600 dark:text-neutral-400 font-mono font-semibold">Tiket: {activeTicket.id}</span>

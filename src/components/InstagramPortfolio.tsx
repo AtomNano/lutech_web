@@ -35,6 +35,7 @@ interface InstagramPortfolioProps {
   onOpenBooking?: () => void;
   isLoading?: boolean;
   portfolios?: PortfolioItem[];
+  initialSelectedId?: string | null;
 }
 
 const DEFAULT_IMAGE_FALLBACK = 'https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?q=80&w=800&auto=format&fit=crop';
@@ -44,6 +45,7 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
   onOpenBooking = () => {},
   isLoading = false,
   portfolios,
+  initialSelectedId = null,
 }) => {
   const safeCompany = companyInfo || initialCompanyInfo;
   
@@ -65,6 +67,16 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedItem, setSelectedItem] = useState<PortfolioItem | null>(null);
   const [isMuted, setIsMuted] = useState(true);
+
+  // Auto-select initial portfolio item if passed from Hero or external link
+  useEffect(() => {
+    if (initialSelectedId && items && items.length > 0) {
+      const match = items.find(i => i.id === initialSelectedId);
+      if (match) {
+        setSelectedItem(match);
+      }
+    }
+  }, [initialSelectedId, items]);
 
   if (isLoading) {
     return <PortfolioSkeleton />;
@@ -380,6 +392,7 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
               <div className="lg:col-span-7 bg-black flex items-center justify-center relative min-h-[320px] lg:min-h-[480px]">
                 {selectedItem.mediaType === 'video' && 
                  selectedItem.mediaUrl && 
+                 typeof selectedItem.mediaUrl === 'string' &&
                  !selectedItem.mediaUrl.startsWith('data:image/') && 
                  !selectedItem.mediaUrl.match(/\.(jpeg|jpg|png|webp|gif|svg)$/i) &&
                  (selectedItem.mediaUrl.match(/\.(mp4|webm|ogg|mov)$/i) || selectedItem.mediaUrl.includes('video') || selectedItem.mediaUrl.includes('blob:')) ? (
@@ -406,6 +419,7 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
                 {/* Mute Toggle for Video */}
                 {selectedItem.mediaType === 'video' && 
                  selectedItem.mediaUrl && 
+                 typeof selectedItem.mediaUrl === 'string' &&
                  !selectedItem.mediaUrl.startsWith('data:image/') && 
                  !selectedItem.mediaUrl.match(/\.(jpeg|jpg|png|webp|gif|svg)$/i) && (
                   <button

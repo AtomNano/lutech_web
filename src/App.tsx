@@ -13,6 +13,7 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { AdminLogin } from './components/AdminLogin';
 import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import { FaqSection } from './components/FaqSection';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { StorageService } from './services/storage';
 import { FirebaseService } from './services/firebaseService';
 import { sendTicketNotificationEmail } from './services/mail';
@@ -41,6 +42,7 @@ export function App() {
   
   // Tracking query passed from Hero / Navbar
   const [searchTicketId, setSearchTicketId] = useState<string>('');
+  const [selectedPortfolioId, setSelectedPortfolioId] = useState<string | null>(null);
   const [prefilledServiceCategory, setPrefilledServiceCategory] = useState<ServiceCategory | undefined>(undefined);
   const [prefilledAiData, setPrefilledAiData] = useState<{
     deviceType: DeviceType;
@@ -186,6 +188,7 @@ export function App() {
 
       {/* Main Content View Switcher */}
       <main className={`flex-1 ${isDedicatedAdmin ? 'h-full overflow-hidden' : ''}`}>
+        <ErrorBoundary>
         
         {/* VIEW: HOME / LANDING PAGE */}
         {currentView === 'home' && (
@@ -199,7 +202,10 @@ export function App() {
               onNavigateToTrack={handleNavigateToTrack}
               onNavigateToBooking={() => handleNavigateToBooking()}
               onOpenAiConsultant={() => setIsAiModalOpen(true)}
-              onNavigateToPortfolio={() => {
+              onNavigateToPortfolio={(portfolioId) => {
+                if (portfolioId && typeof portfolioId === 'string') {
+                  setSelectedPortfolioId(portfolioId);
+                }
                 setCurrentView('portfolio');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
@@ -489,6 +495,7 @@ export function App() {
             companyInfo={companyInfo}
             isLoading={loading}
             portfolios={portfolios}
+            initialSelectedId={selectedPortfolioId}
             onOpenBooking={() => handleNavigateToBooking()}
           />
         )}
@@ -528,6 +535,7 @@ export function App() {
           )
         )}
 
+        </ErrorBoundary>
       </main>
 
       {/* Global Modals */}
