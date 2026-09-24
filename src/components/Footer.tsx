@@ -19,12 +19,14 @@ interface FooterProps {
   companyInfo?: CompanyInfo;
   onNavigate?: (_tab: string) => void;
   onOpenBooking?: () => void;
+  onOpenWalkIn?: () => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({ 
   companyInfo = initialCompanyInfo, 
   onNavigate = (_tab: string) => {}, 
-  onOpenBooking = () => {} 
+  onOpenBooking = () => {},
+  onOpenWalkIn = () => {}
 }) => {
   const safeCompany = companyInfo || initialCompanyInfo;
   return (
@@ -92,6 +94,12 @@ export const Footer: React.FC<FooterProps> = ({
               <li>
                 <button onClick={onOpenBooking} className="hover:text-amber-600 dark:hover:text-[#FFC107] transition-colors flex items-center gap-1">
                   <span>Form Pendaftaran Servis</span>
+                  <ArrowUpRight className="w-3 h-3 text-amber-600 dark:text-[#FFC107]" />
+                </button>
+              </li>
+              <li>
+                <button onClick={onOpenWalkIn} className="hover:text-amber-600 dark:hover:text-[#FFC107] transition-colors flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
+                  <span>Input Nota Walk-In (Meja Kasir)</span>
                   <ArrowUpRight className="w-3 h-3 text-amber-600 dark:text-[#FFC107]" />
                 </button>
               </li>

@@ -212,6 +212,7 @@ export function App() {
           onAdminLogout={handleAdminLogout}
           onOpenAiConsultant={() => setIsAiModalOpen(true)}
           onOpenBooking={() => handleNavigateToBooking()}
+          onOpenWalkIn={() => setIsWalkInModalOpen(true)}
         />
       )}
 
@@ -623,6 +624,7 @@ export function App() {
             setCurrentView(view as any);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
+          onOpenWalkIn={() => setIsWalkInModalOpen(true)}
         />
       )}
 
