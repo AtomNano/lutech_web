@@ -160,20 +160,22 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
     const origin = window.location.origin || 'https://lutech.luthfiserver.site';
     const trackingUrl = `${origin}/?track=${encodeURIComponent(ticket.id)}`;
     const text = encodeURIComponent(
-      `*TANDA TERIMA SERVIS — LUTECH PADANG*\n\n` +
-      `Halo Kak *${ticket.customerName}*,\n` +
-      `Unit Anda telah resmi terdaftar di sistem kami:\n\n` +
-      `📌 *No. Tiket*: *${ticket.id}*\n` +
-      `💻 *Perangkat*: ${ticket.deviceBrand} ${ticket.deviceModel || ''}\n` +
-      `🛠️ *Keluhan*: ${ticket.problemDescription}\n` +
-      `👨‍🔧 *Teknisi*: ${ticket.assignedTechnician || 'Tim Teknisi LUTECH'}\n` +
-      `📝 *Petugas Nota*: ${ticket.createdByName || currentStaffUser?.name || 'Admin LUTECH'}\n` +
-      `💰 *Estimasi Biaya*: Rp ${(ticket.totalFee || 0).toLocaleString('id-ID')}\n` +
-      `💵 *Uang Muka (DP)*: Rp ${(ticket.paidAmount || 0).toLocaleString('id-ID')}\n\n` +
-      `Pantau live status pengerjaan, foto bukti komponen, dan detail servis Anda secara online di link langsung (tanpa perlu salin nomor tiket):\n` +
-      `👉 ${trackingUrl}\n\n` +
+      `*TANDA TERIMA SERVIS — LUTECH PADANG*\n` +
+      `━━━━━━━━━━━━━━━━━━━━\n` +
+      `Halo Kak *${ticket.customerName}*,\n\n` +
+      `Unit Anda telah resmi kami terima di meja servis LUTECH Padang:\n\n` +
+      `• *Nomor Tiket:* *${ticket.id}*\n` +
+      `• *Perangkat:* ${ticket.deviceBrand} ${ticket.deviceModel || ''}\n` +
+      `• *Keluhan:* ${ticket.problemDescription}\n` +
+      `• *Teknisi:* ${ticket.assignedTechnician || 'Tim Teknisi LUTECH'}\n` +
+      `• *Petugas Kasir:* ${ticket.createdByName || currentStaffUser?.name || 'Admin LUTECH'}\n` +
+      `• *Estimasi Biaya:* Rp ${(ticket.totalFee || 0).toLocaleString('id-ID')}\n` +
+      `• *Uang Muka (DP):* Rp ${(ticket.paidAmount || 0).toLocaleString('id-ID')}\n\n` +
+      `━━━━━━━━━━━━━━━━━━━━\n` +
+      `Pantau foto komponen, status pengerjaan, dan detail nota servis Anda secara online:\n` +
+      `${trackingUrl}\n\n` +
       `Alamat Workshop: Jl. Jayapura No. F19, Ulak Karang Sel., Padang Utara (WA: 0858-0578-6626).\n` +
-      `Terima kasih telah mempercayakan perbaikan laptop Anda kepada LUTECH Padang!`
+      `Terima kasih telah mempercayakan perbaikan komputer Anda kepada LUTECH Padang!`
     );
     const cleanPhone = formatWhatsAppNumber(ticket.customerPhone);
     window.open(`https://wa.me/${cleanPhone}?text=${text}`, '_blank');

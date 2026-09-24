@@ -750,16 +750,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const origin = window.location.origin || 'https://lutech.luthfiserver.site';
     const trackingUrl = `${origin}/?track=${encodeURIComponent(ticket.id)}`;
     const text = encodeURIComponent(
+      `*UPDATE SERVIS — LUTECH PADANG*\n` +
+      `━━━━━━━━━━━━━━━━━━━━\n` +
       `Halo Kak *${ticket.customerName}*,\n\n` +
-      `Ini kabar perkembangan pengerjaan unit *${ticket.deviceBrand}* di *LUTECH Service & Solution Padang*.\n\n` +
-      `📌 *Nomor Tiket*: *${ticket.id}*\n` +
-      `⚡ *Status Terkini*: *${ticket.status.toUpperCase()}*\n` +
-      `👨‍🔧 *Teknisi*: ${ticket.assignedTechnician || 'Tim Teknisi LUTECH'}\n` +
-      `🔍 *Diagnosa/Catatan*: ${ticket.diagnosis || 'Sedang dalam penanganan teknisi'}\n` +
-      `💰 *Total Biaya*: Rp ${(ticket.totalFee || 0).toLocaleString('id-ID')}\n` +
-      `💳 *Status Pembayaran*: *${ticket.paymentStatus.toUpperCase()}*\n\n` +
-      `Pantau live status pengerjaan, foto bukti komponen, dan detail servis Anda secara online di link langsung (tanpa perlu salin nomor tiket):\n` +
-      `👉 ${trackingUrl}\n\n` +
+      `Berikut kabar perkembangan pengerjaan unit *${ticket.deviceBrand} ${ticket.deviceModel || ''}* di *LUTECH Service & Solution Padang*:\n\n` +
+      `• *Nomor Tiket:* *${ticket.id}*\n` +
+      `• *Status Terkini:* *${ticket.status.toUpperCase()}*\n` +
+      `• *Teknisi:* ${ticket.assignedTechnician || 'Tim Teknisi LUTECH'}\n` +
+      `• *Diagnosa / Catatan:* ${ticket.diagnosis || 'Sedang dalam penanganan teknisi'}\n` +
+      `• *Total Biaya:* Rp ${(ticket.totalFee || 0).toLocaleString('id-ID')}\n` +
+      `• *Status Pembayaran:* *${ticket.paymentStatus.toUpperCase()}*\n\n` +
+      `━━━━━━━━━━━━━━━━━━━━\n` +
+      `Pantau foto komponen, status pengerjaan, dan detail servis Anda di link resmi:\n` +
+      `${trackingUrl}\n\n` +
       `Terima kasih atas kepercayaannya pada LUTECH!`
     );
     const cleanPhone = formatWhatsAppNumber(ticket.customerPhone);
