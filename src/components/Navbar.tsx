@@ -80,7 +80,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'services', label: 'Layanan & Harga', icon: Wrench },
     { id: 'portfolio', label: 'Portofolio Reels', icon: Instagram },
     { id: 'tracker', label: 'Lacak Servis', icon: Search, badge: activeTicketsCount > 0 ? `${activeTicketsCount} Aktif` : undefined },
-    { id: 'walkin', label: 'Nota Walk-In', icon: Receipt },
   ];
 
   const handleNavClick = (id: string) => {
@@ -201,17 +200,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
 
-            {/* Direct Walk-In POS / Intake Button */}
-            <button
-              id="cta-walkin-navbar-btn"
-              onClick={onOpenWalkIn}
-              className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-900 dark:hover:bg-neutral-800 border border-neutral-300 dark:border-neutral-800 hover:border-amber-500/50 text-neutral-800 dark:text-neutral-200 hover:text-amber-600 dark:hover:text-amber-400 font-bold text-xs transition-all active:scale-95 cursor-pointer whitespace-nowrap"
-              title="Input Tiket Servis Pelanggan Datang (Meja Servis / POS Walk-In)"
-            >
-              <Receipt className="w-3.5 h-3.5 text-amber-500" />
-              <span>Nota Walk-In</span>
-            </button>
-
             {/* The Primary Highlighted CTA Button: Daftar Servis */}
             <button
               id="cta-booking-navbar-btn"
@@ -227,20 +215,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="flex lg:hidden items-center gap-2">
             <ThemeToggle size="sm" />
 
-            {/* Mobile Quick Walk-In Button */}
-            <button
-              id="cta-walkin-mobile-quick"
-              onClick={onOpenWalkIn}
-              className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 font-bold text-xs shadow-xs active:scale-95 transition-all flex items-center justify-center cursor-pointer"
-              title="Input Nota Walk-In (Pelanggan Datang)"
-            >
-              <Receipt className="w-4 h-4 text-amber-500" />
-            </button>
-
             <button
               id="cta-booking-mobile-quick"
               onClick={onOpenBooking}
-              className="px-3 py-2 rounded-xl bg-amber-500 text-black font-extrabold text-xs shadow-sm flex items-center gap-1.5 active:scale-95 transition-all"
+              className="px-3 py-2 rounded-xl bg-amber-500 text-black font-extrabold text-xs shadow-sm flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
             >
               <PlusCircle className="w-3.5 h-3.5 text-black" />
               <span>Daftar Servis</span>
@@ -289,29 +267,16 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
           
           <div className="pt-3 flex flex-col gap-2 border-t border-neutral-200 dark:border-neutral-800/60">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button
-                onClick={() => {
-                  onOpenBooking();
-                  setMobileMenuOpen(false);
-                }}
-                className="flex items-center justify-center gap-2 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-extrabold text-sm shadow-md active:scale-95 transition-all"
-              >
-                <PlusCircle className="w-4 h-4 text-neutral-950" />
-                <span>Daftar Servis Baru</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  onOpenWalkIn();
-                  setMobileMenuOpen(false);
-                }}
-                className="flex items-center justify-center gap-2 py-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 text-neutral-800 dark:text-neutral-200 font-bold text-xs active:scale-95 transition-all cursor-pointer"
-              >
-                <Receipt className="w-4 h-4 text-amber-500" />
-                <span>Input Nota Walk-In</span>
-              </button>
-            </div>
+            <button
+              onClick={() => {
+                onOpenBooking();
+                setMobileMenuOpen(false);
+              }}
+              className="flex items-center justify-center gap-2 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-extrabold text-sm shadow-md active:scale-95 transition-all cursor-pointer"
+            >
+              <PlusCircle className="w-4 h-4 text-neutral-950" />
+              <span>Daftar Servis Baru</span>
+            </button>
 
             <a
               href={`https://wa.me/${safeCompany.whatsapp}?text=Halo%20LUTECH%20Padang,%20saya%20ingin%20konsultasi`}

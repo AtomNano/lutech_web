@@ -500,6 +500,7 @@ export function App() {
               prefilledData={prefilledAiData || undefined}
               onBookingSuccess={handleBookingSuccess}
               onOpenAiConsultant={() => setIsAiModalOpen(true)}
+              onOpenWalkIn={() => setIsWalkInModalOpen(true)}
               onClose={() => setCurrentView('home')}
             />
           </div>

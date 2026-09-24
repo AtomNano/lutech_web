@@ -224,18 +224,12 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
         setSearchQuery(query);
         handleSearch(query);
       }
-    } else if (!ticket && tickets && tickets.length > 0) {
-      setTicket(normalizeTicket(tickets[0]));
+    } else {
+      // Do not auto-select any customer's ticket when visitor arrives without a query
+      setTicket(null);
       setNotFound(false);
-    } else if (!ticket) {
-      const all = StorageService.getTickets();
-      setAllTickets(all);
-      if (all.length > 0) {
-        setTicket(normalizeTicket(all[0]));
-        setNotFound(false);
-      }
     }
-  }, [initialSearchQuery, initialTicketId, tickets]);
+  }, [initialSearchQuery, initialTicketId]);
 
   const handleSearch = async (queryToSearch: string) => {
     // Strip asterisks, backticks, tildes, underscores, and extra spaces (often copied from WhatsApp *ID*)
@@ -479,24 +473,6 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
           </button>
         </form>
 
-        {/* Quick Selectors if tickets exist */}
-        {allTickets.length > 0 && (
-          <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-neutral-600 dark:text-neutral-400 pt-1">
-            <span>Pilih Tiket Terdaftar:</span>
-            {allTickets.slice(0, 3).map((t) => (
-              <button
-                key={t.id}
-                onClick={() => {
-                  setSearchQuery(t.id);
-                  handleSearch(t.id);
-                }}
-                className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#141414] border border-neutral-300 dark:border-[#2B2B2B] text-amber-700 dark:text-amber-400 font-mono hover:border-amber-500 transition-colors shadow-sm"
-              >
-                {t.id} ({t.deviceBrand || t.deviceModel || 'Unit'})
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* Not Found Empty State */}
@@ -506,11 +482,6 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
           badgeText="Tiket Tidak Ditemukan"
           title={`Nomor "${searchQuery || 'Tiket'}" Belum Terdaftar`}
           description="Pastikan penulisan nomor tiket sudah sesuai dengan nota Anda, atau gunakan nomor WhatsApp yang didaftarkan saat penyerahan unit ke workshop LUTECH Padang."
-          suggestions={allTickets.length > 0 ? allTickets.slice(0, 3).map(t => t.id) : undefined}
-          onSelectSuggestion={(sugg) => {
-            setSearchQuery(sugg);
-            handleSearch(sugg);
-          }}
           primaryAction={{
             label: 'Booking Servis Baru',
             onClick: onOpenBooking || (() => {}),
@@ -530,12 +501,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
           icon={FileQuestion}
           badgeText="Pelacakan Servis Online"
           title="Masukkan Nomor Tiket Servis Anda"
-          description="Cek status terkini pengerjaan laptop & PC Anda secara transparan lengkap dengan dokumentasi foto/video pengerjaan, rincian biaya komponen, dan nota digital bergaransi."
-          suggestions={allTickets.length > 0 ? allTickets.slice(0, 3).map(t => t.id) : undefined}
-          onSelectSuggestion={(sugg) => {
-            setSearchQuery(sugg);
-            handleSearch(sugg);
-          }}
+          description="Cek status terkini pengerjaan laptop & PC Anda secara transparan lengkap dengan dokumentasi foto/video pengerjaan, rincian biaya komponen, dan estimasi selesai."
           primaryAction={{
             label: 'Daftar Servis Baru',
             onClick: onOpenBooking || (() => {}),

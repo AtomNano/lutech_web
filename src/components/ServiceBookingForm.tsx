@@ -16,7 +16,8 @@ import {
   X,
   Clock,
   ShieldCheck,
-  Send
+  Send,
+  Receipt
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { CompanyInfo, DeliveryType, DeviceType, ServiceCategory, ServiceTicket } from '../types';
@@ -28,6 +29,7 @@ interface ServiceBookingFormProps {
   onClose?: () => void;
   onTicketCreated?: (_ticket: ServiceTicket) => void;
   onBookingSuccess?: (_ticket: ServiceTicket) => void;
+  onOpenWalkIn?: () => void;
   initialCategory?: ServiceCategory;
   prefilledCategory?: ServiceCategory;
   prefilledData?: {
@@ -61,6 +63,7 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
   onClose,
   onTicketCreated,
   onBookingSuccess,
+  onOpenWalkIn,
   initialCategory = 'mati_total',
   prefilledCategory,
   prefilledData,
@@ -360,6 +363,38 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                 <span className="text-[11px] text-neutral-600 dark:text-neutral-400 font-medium bg-amber-500/15 px-2.5 py-1 rounded-md shrink-0">
                   Form Terisi Otomatis
                 </span>
+              </div>
+            )}
+
+            {/* Walk-In POS / Intake Switch Banner */}
+            {onOpenWalkIn && (
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/30">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <Receipt className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-neutral-900 dark:text-white">
+                      Pelanggan datang langsung ke workshop LUTECH?
+                    </p>
+                    <p className="text-[11px] text-neutral-600 dark:text-neutral-400">
+                      Gunakan Form Nota Kasir Walk-In untuk cetak nota thermal & cek kelengkapan fisik unit langsung.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  id="btn-switch-to-walkin"
+                  onClick={() => {
+                    if (onClose) onClose();
+                    onOpenWalkIn();
+                  }}
+                  className="px-3.5 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-neutral-950 font-bold text-xs shrink-0 transition-all shadow-xs flex items-center gap-1.5 cursor-pointer self-end sm:self-auto"
+                >
+                  <Receipt className="w-3.5 h-3.5" />
+                  <span>Buka Nota Walk-In</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
               </div>
             )}
 
