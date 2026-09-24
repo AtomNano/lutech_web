@@ -73,6 +73,16 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
 
   const [createdTicket, setCreatedTicket] = useState<ServiceTicket | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedShareLink, setCopiedShareLink] = useState(false);
+
+  const handleCopyShareLink = () => {
+    const origin = window.location.origin || 'https://lutech.luthfiserver.site';
+    const link = `${origin}/?form=walkin`;
+    navigator.clipboard.writeText(link).then(() => {
+      setCopiedShareLink(true);
+      setTimeout(() => setCopiedShareLink(false), 2500);
+    });
+  };
 
   // Auto-sync assigned technician whenever modal opens or techList changes
   React.useEffect(() => {
@@ -172,11 +182,31 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
       <div className="w-full max-w-2xl bg-neutral-900 border border-neutral-800 rounded-3xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col">
         
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-neutral-800 p-5 sm:p-6 bg-neutral-950/60 shrink-0">
+        <div className="flex items-start sm:items-center justify-between border-b border-neutral-800 p-5 sm:p-6 bg-neutral-950/60 shrink-0 gap-3">
           <div className="space-y-1">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/30">
-              POS Intake Form • Walk-In Workshop
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/30">
+                POS Intake Form • Walk-In Workshop
+              </span>
+              <button
+                type="button"
+                onClick={handleCopyShareLink}
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-neutral-800 hover:bg-neutral-750 text-neutral-300 hover:text-white border border-neutral-700 text-[10px] font-semibold transition-colors cursor-pointer"
+                title="Salin link publik untuk membagikan formulir ini"
+              >
+                {copiedShareLink ? (
+                  <>
+                    <Check className="w-3 h-3 text-emerald-400" />
+                    <span className="text-emerald-400 font-bold">Link Tersalin!</span>
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="w-3 h-3 text-amber-400" />
+                    <span>Bagikan Form (Salin Link)</span>
+                  </>
+                )}
+              </button>
+            </div>
             <h3 className="font-heading font-extrabold text-base sm:text-xl text-white flex items-center gap-2">
               <PlusCircle className="w-5 h-5 text-amber-500 shrink-0" />
               <span>Input Tiket Servis (Pelanggan Datang)</span>
@@ -187,7 +217,8 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors"
+            className="p-1.5 rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
+            title="Tutup"
           >
             <X className="w-5 h-5" />
           </button>

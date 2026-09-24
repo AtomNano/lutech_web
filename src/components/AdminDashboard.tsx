@@ -50,7 +50,8 @@ import {
   LayoutGrid,
   List,
   CreditCard,
-  Download
+  Download,
+  KeyRound
 } from 'lucide-react';
 import { 
   ServiceTicket, 

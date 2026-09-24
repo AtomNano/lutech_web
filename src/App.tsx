@@ -11,6 +11,7 @@ import { QrisPaymentModal } from './components/QrisPaymentModal';
 import { InvoicePrintModal } from './components/InvoicePrintModal';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AdminLogin } from './components/AdminLogin';
+import { WalkInTicketModal } from './components/admin/WalkInTicketModal';
 import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import { FaqSection } from './components/FaqSection';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -52,6 +53,7 @@ export function App() {
 
   // Modals & Auth State
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
+  const [isWalkInModalOpen, setIsWalkInModalOpen] = useState(false);
   const [activePaymentTicket, setActivePaymentTicket] = useState<ServiceTicket | null>(null);
   const [activeInvoiceTicket, setActiveInvoiceTicket] = useState<ServiceTicket | null>(null);
   const [currentStaffUser, setCurrentStaffUser] = useState<StaffUser | null>(() => StorageService.getAuthSession());
@@ -62,7 +64,7 @@ export function App() {
     StorageService.recordVisitor();
   }, []);
 
-  // Auto detect direct ticket tracking link from URL (?track=..., ?ticket=..., /track/..., /lacak/...)
+  // Auto detect direct ticket tracking, booking, or walk-in intake link from URL
   useEffect(() => {
     const handleUrlRoute = () => {
       try {
@@ -88,10 +90,37 @@ export function App() {
           if (cleanId) {
             setSearchTicketId(cleanId);
             setCurrentView('tracking');
+            return;
           }
         }
+
+        // Direct Walk-In POS / Intake Form Link (?form=walkin, ?walkin=true, ?intake=true, /walkin, /intake, /pos)
+        const formParam = (params.get('form') || params.get('intake') || params.get('walkin') || '').toLowerCase();
+        const pathname = window.location.pathname.toLowerCase();
+
+        if (
+          formParam === 'walkin' || 
+          formParam === 'intake' || 
+          formParam === 'pos' || 
+          params.has('walkin') || 
+          params.has('intake') ||
+          pathname.includes('/intake') || 
+          pathname.includes('/walkin') || 
+          pathname.includes('/pos')
+        ) {
+          setIsWalkInModalOpen(true);
+        } else if (
+          params.has('booking') || 
+          formParam === 'booking' || 
+          pathname.includes('/booking') || 
+          pathname.includes('/daftar') || 
+          pathname.includes('/order') || 
+          pathname.includes('/servis')
+        ) {
+          setCurrentView('booking');
+        }
       } catch (e) {
-        console.error('Error parsing track URL:', e);
+        console.error('Error parsing route URL:', e);
       }
     };
 
@@ -570,7 +599,20 @@ export function App() {
         onClose={() => setActiveInvoiceTicket(null)}
       />
 
-      {/* 4. PWA Installation Prompt & iOS Guide */}
+      {/* 4. Direct Walk-In POS / Intake Modal from Share Link */}
+      <WalkInTicketModal
+        isOpen={isWalkInModalOpen}
+        onClose={() => setIsWalkInModalOpen(false)}
+        technicians={technicians as any}
+        companyInfo={companyInfo}
+        currentStaffUser={currentStaffUser}
+        onSuccess={(newTicket) => {
+          refreshAllData();
+          handleBookingSuccess(newTicket);
+        }}
+      />
+
+      {/* 5. PWA Installation Prompt & iOS Guide */}
       <PwaInstallPrompt />
 
       {/* Footer - Only rendered on public website views */}
