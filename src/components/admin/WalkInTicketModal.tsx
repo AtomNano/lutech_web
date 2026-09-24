@@ -22,6 +22,7 @@ import { ServiceTicket, Technician, CompanyInfo, DeviceType, ServiceCategory, St
 import { StorageService } from '../../services/storage';
 import { sendTicketNotificationEmail } from '../../services/mail';
 import { RupiahInput } from './RupiahInput';
+import { formatWhatsAppNumber } from '../../utils/phone';
 
 interface WalkInTicketModalProps {
   isOpen: boolean;
@@ -174,7 +175,8 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
       `Alamat Workshop: Jl. Jayapura No. F19, Ulak Karang Sel., Padang Utara (WA: 0858-0578-6626).\n` +
       `Terima kasih telah mempercayakan perbaikan laptop Anda kepada LUTECH Padang!`
     );
-    window.open(`https://wa.me/62${ticket.customerPhone.replace(/^0/, '')}?text=${text}`, '_blank');
+    const cleanPhone = formatWhatsAppNumber(ticket.customerPhone);
+    window.open(`https://wa.me/${cleanPhone}?text=${text}`, '_blank');
   };
 
   return (

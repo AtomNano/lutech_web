@@ -80,6 +80,7 @@ import { WalkInTicketModal } from './admin/WalkInTicketModal';
 import { QrisUploadField } from './admin/QrisUploadField';
 import { LutechLogo } from './LutechLogo';
 import { ThemeToggle } from './ThemeToggle';
+import { formatWhatsAppNumber } from '../utils/phone';
 
 interface AdminDashboardProps {
   tickets?: ServiceTicket[];
@@ -761,7 +762,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       `👉 ${trackingUrl}\n\n` +
       `Terima kasih atas kepercayaannya pada LUTECH!`
     );
-    window.open(`https://wa.me/62${ticket.customerPhone.replace(/^0/, '')}?text=${text}`, '_blank');
+    const cleanPhone = formatWhatsAppNumber(ticket.customerPhone);
+    window.open(`https://wa.me/${cleanPhone}?text=${text}`, '_blank');
   };
 
   const exportToCSV = () => {
@@ -2964,7 +2966,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <p className="text-neutral-600 dark:text-neutral-400 flex items-center gap-1.5">
                     <span>WhatsApp: {viewingDetailTicket.customerPhone}</span>
                     <a
-                      href={`https://wa.me/${viewingDetailTicket.customerPhone.replace(/\D/g, '')}`}
+                      href={`https://wa.me/${formatWhatsAppNumber(viewingDetailTicket.customerPhone)}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-amber-600 dark:text-amber-400 hover:underline font-semibold"

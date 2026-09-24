@@ -34,6 +34,7 @@ import { StorageService } from '../services/storage';
 import { ApiService } from '../services/apiService';
 import { initialCompanyInfo } from '../data/initialData';
 import { EmptyState } from './EmptyState';
+import { formatWhatsAppNumber } from '../utils/phone';
 
 interface TicketTrackerProps {
   initialSearchQuery?: string;
@@ -362,7 +363,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
   const handleSendPaymentConfirmationToTech = (paidTicket: ServiceTicket) => {
     const origin = window.location.origin || 'https://lutech.luthfiserver.site';
     const trackUrl = `${origin}/?track=${encodeURIComponent(paidTicket.id)}`;
-    const phone = (safeCompany.whatsapp || '6285805786626').replace(/\D/g, '');
+    const cleanPhone = formatWhatsAppNumber(safeCompany.whatsapp || '6285805786626');
     const text = encodeURIComponent(
       `Halo Teknisi LUTECH Padang! 👋\n\n` +
       `Saya telah menyelesaikan pembayaran untuk servis unit saya:\n` +
@@ -373,7 +374,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
       `🔗 *Cek Nota Lunas*: ${trackUrl}\n\n` +
       `Unit sudah saya bayar ya min, mohon dicek dan dilanjutkan proses servisnya. Terima kasih banyak!`
     );
-    window.open(`https://wa.me/${phone.replace(/^0/, '62')}?text=${text}`, '_blank');
+    window.open(`https://wa.me/${cleanPhone}?text=${text}`, '_blank');
   };
 
   const currentStepIdx = ticket ? getStatusStepIndex(ticket.status) : 0;
