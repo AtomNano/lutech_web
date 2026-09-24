@@ -137,6 +137,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editServiceFee, setEditServiceFee] = useState<number>(0);
   const [editWarranty, setEditWarranty] = useState<string>('');
   const [editPaymentStatus, setEditPaymentStatus] = useState<PaymentStatus>('unpaid');
+  const [editEstimatedCompletion, setEditEstimatedCompletion] = useState<string>('');
   const [newProgressNote, setNewProgressNote] = useState<string>('');
   const [newProgressTech, setNewProgressTech] = useState<string>('');
 
@@ -629,6 +630,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setEditServiceFee(ticket.serviceFee || ticket.laborFee || 0);
     setEditWarranty(ticket.warranty || '30 Hari Garansi Resmi LUTECH');
     setEditPaymentStatus(ticket.paymentStatus);
+    setEditEstimatedCompletion(ticket.estimatedCompletion || '');
     setNewProgressNote('');
     setNewProgressTech(ticket.assignedTechnician || currentStaffUser?.name || 'Tim Teknisi LUTECH');
     setEditModalTab('status');
@@ -666,6 +668,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       createdByName: editingTicket.createdByName || currentStaffUser?.name || 'Admin LUTECH',
       createdById: editingTicket.createdById || currentStaffUser?.id || 'staff-owner-admin',
       diagnosis: editDiagnosis,
+      estimatedCompletion: editEstimatedCompletion.trim(),
       sparepartCost: Number(editSparepartCost),
       serviceFee: Number(editServiceFee),
       totalFee: total,
@@ -2679,6 +2682,58 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <option key={t.id} value={t.name}>{t.name} ({t.role})</option>
                       ))}
                     </select>
+                  </div>
+
+                  {/* Estimasi Waktu Selesai (Target Resmi Teknisi) */}
+                  <div className="space-y-2 p-3 rounded-xl bg-neutral-950 border border-amber-500/30">
+                    <div className="flex items-center justify-between">
+                      <label className="text-amber-400 font-bold flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-amber-500" />
+                        <span>Estimasi Waktu Selesai (Target Teknisi)</span>
+                      </label>
+                      <span className="text-[10px] text-neutral-400">Tampil resmi di pelacak customer</span>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={editEstimatedCompletion}
+                        onChange={(e) => setEditEstimatedCompletion(e.target.value)}
+                        placeholder="Contoh: Jumat, 25 Sep 2026 atau 2-3 Hari Kerja"
+                        className="flex-1 px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 text-xs font-semibold"
+                      />
+                      {editEstimatedCompletion && (
+                        <button
+                          type="button"
+                          onClick={() => setEditEstimatedCompletion('')}
+                          className="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-400 hover:text-white text-[11px] transition-colors cursor-pointer"
+                          title="Hapus / Reset Estimasi"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Quick Preset Buttons */}
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <span className="text-[10px] text-neutral-500 mr-0.5">Pilih Cepat:</span>
+                      {[
+                        'Hari Ini (Prioritas)',
+                        'Besok Sore',
+                        '2-3 Hari Kerja',
+                        '3-5 Hari (Tunggu Sparepart)',
+                        'Menunggu Persetujuan Biaya'
+                      ].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setEditEstimatedCompletion(preset)}
+                          className="px-2 py-0.5 rounded-md bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 hover:border-amber-500/50 text-[10px] text-neutral-300 hover:text-amber-400 transition-colors cursor-pointer"
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   {/* Diagnosis */}

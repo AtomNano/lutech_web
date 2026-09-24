@@ -699,11 +699,11 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                         <Calendar className="w-6 h-6" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-[11px] text-neutral-500 dark:text-neutral-400 font-medium">Estimasi Giliran / Selesai</div>
+                        <div className="text-[11px] text-neutral-500 dark:text-neutral-400 font-medium">Estimasi Waktu Selesai</div>
                         <div className="text-xs font-bold text-neutral-900 dark:text-white truncate">
                           {queueInfo.estimatedDateFormatted}
                         </div>
-                        <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                        <div className={`text-[10px] font-medium ${ticket.estimatedCompletion ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-neutral-500 dark:text-neutral-400'}`}>
                           {queueInfo.estimatedDaysText}
                         </div>
                       </div>

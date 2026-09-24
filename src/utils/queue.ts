@@ -147,32 +147,31 @@ export function calculateQueueInfo(
     daysAdded++;
   }
 
-  const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-  const monthNames = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-  ];
+  // Cek apakah teknisi sudah mengisi target estimasi resmi di admin
+  const manualEstimate = (ticket.estimatedCompletion || '').trim();
+  const hasOfficialEstimate = Boolean(
+    manualEstimate &&
+    manualEstimate.toLowerCase() !== 'menunggu konfirmasi diagnosa' &&
+    manualEstimate !== '-'
+  );
 
-  const dayName = dayNames[targetDate.getDay()];
-  const dateNum = targetDate.getDate();
-  const monthName = monthNames[targetDate.getMonth()];
-  const yearNum = targetDate.getFullYear();
-  const formattedDate = `${dayName}, ${dateNum} ${monthName} ${yearNum}`;
-
+  let estimatedDateFormatted = '';
   let estimatedDaysText = '';
-  if (aheadCount === 0) {
-    estimatedDaysText = 'Giliran Pertama (Sedang / Segera Dikerjakan)';
-  } else if (workDaysNeeded === 1) {
-    estimatedDaysText = `~1 Hari Kerja (${formattedDate})`;
-  } else {
-    estimatedDaysText = `~${workDaysNeeded} Hari Kerja (${formattedDate})`;
-  }
-
   let explanationText = '';
-  if (aheadCount === 0) {
-    explanationText = `Unit Anda berada di urutan terdepan (Antrean #1) dan sedang/segera ditangani oleh teknisi. Kapasitas workshop: ~${cap} laptop/hari.`;
+
+  if (hasOfficialEstimate) {
+    estimatedDateFormatted = manualEstimate;
+    estimatedDaysText = 'Target Resmi Teknisi';
+    explanationText = `Estimasi pengerjaan telah dikonfirmasi langsung oleh teknisi penanggung jawab: "${manualEstimate}".`;
   } else {
-    explanationText = `Tersisa ${aheadCount} unit laptop/PC di depan Anda. Berdasarkan rata-rata kecepatan workshop (~${cap} unit/hari), giliran unit Anda diprediksi selesai pada ${formattedDate}.`;
+    estimatedDateFormatted = 'Menunggu Diagnosa Teknisi';
+    if (aheadCount === 0) {
+      estimatedDaysText = 'Giliran Pertama (Sedang Dicek)';
+      explanationText = 'Unit Anda berada di antrean terdepan di workshop. Estimasi tanggal selesai akan diinput langsung oleh teknisi setelah pemeriksaan fisik komponen.';
+    } else {
+      estimatedDaysText = `${aheadCount} unit di depan`;
+      explanationText = `Tersisa ${aheadCount} unit di depan antrean Anda. Teknisi akan mengonfirmasi estimasi selesai setelah proses diagnosa dimulai.`;
+    }
   }
 
   return {
@@ -183,8 +182,8 @@ export function calculateQueueInfo(
     totalActive,
     aheadCount,
     workDaysNeeded,
-    estimatedDate: targetDate,
-    estimatedDateFormatted: formattedDate,
+    estimatedDate: null,
+    estimatedDateFormatted,
     estimatedDaysText,
     explanationText,
     statusDisplay: `Antrean #${queueNumber} dari ${totalActive} Unit`,

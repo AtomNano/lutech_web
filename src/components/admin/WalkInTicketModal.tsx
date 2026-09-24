@@ -70,6 +70,7 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
     : (currentStaffUser?.name || techList[0]?.name || 'Admin LUTECH');
 
   const [assignedTechnician, setAssignedTechnician] = useState<string>(initialTech);
+  const [estimatedCompletion, setEstimatedCompletion] = useState<string>('1-2 Hari Kerja');
   const [estimatedCost, setEstimatedCost] = useState<number>(150000);
   const [downPayment, setDownPayment] = useState<number>(0);
   const [technicianNotes, setTechnicianNotes] = useState('');
@@ -146,6 +147,7 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
       paidAmount: downPayment,
       paymentStatus: downPayment >= estimatedCost && estimatedCost > 0 ? 'paid' : downPayment > 0 ? 'down_payment' : 'unpaid',
       warranty: '30 Hari Garansi Resmi LUTECH',
+      estimatedCompletion: estimatedCompletion.trim() || '1-2 Hari Kerja',
       technicianNotes: technicianNotes.trim() || 'Diterima langsung dari pelanggan di workshop.',
       createdById: currentStaffUser?.id || 'staff-owner-admin',
       createdByName: currentStaffUser?.name || 'Admin LUTECH',
@@ -528,7 +530,7 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
                 <span>4. Penugasan & Estimasi Biaya</span>
               </h4>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div className="space-y-1">
                   <label className="block text-neutral-400">Teknisi Penanggung Jawab</label>
                   <select
@@ -540,6 +542,17 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
                       <option key={t.id} value={t.name}>{t.name} {t.role ? `(${t.role})` : ''}</option>
                     ))}
                   </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-neutral-400">Target Estimasi Selesai</label>
+                  <input
+                    type="text"
+                    value={estimatedCompletion}
+                    onChange={(e) => setEstimatedCompletion(e.target.value)}
+                    placeholder="Contoh: 1-2 Hari Kerja / Besok Sore"
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 text-xs font-semibold"
+                  />
                 </div>
 
                 <div className="space-y-1">
