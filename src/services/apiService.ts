@@ -58,6 +58,31 @@ export const ApiService = {
     }
   },
 
+  async authenticateWithGoogle(credential: string): Promise<{ success: boolean; user?: StaffUser; error?: string }> {
+    try {
+      const res = await fetch(`${API_BASE}/auth/google-login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return { success: false, error: data.error || 'Autentikasi akun Google gagal.' };
+      }
+      if (data.token) {
+        try {
+          localStorage.setItem('lutek_auth_jwt_v1', data.token);
+        } catch {
+          // Ignore
+        }
+      }
+      return { success: true, user: data.user };
+    } catch (e: any) {
+      console.error('API google login error:', e);
+      return { success: false, error: 'Gagal terhubung ke database backend server saat Google login.' };
+    }
+  },
+
   async logoutStaff(): Promise<void> {
     try {
       localStorage.removeItem('lutek_auth_jwt_v1');

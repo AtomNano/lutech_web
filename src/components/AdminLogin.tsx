@@ -3,14 +3,17 @@ import ReCAPTCHA from 'react-google-recaptcha';
 import { 
   ShieldCheck, 
   Lock, 
-  User, 
+  Mail, 
   ArrowRight, 
   X, 
   Eye, 
   EyeOff, 
   AlertTriangle, 
   Clock, 
-  CheckCircle2
+  CheckCircle2,
+  ExternalLink,
+  HelpCircle,
+  Key
 } from 'lucide-react';
 import { StaffUser } from '../types';
 import { StorageService } from '../services/storage';
@@ -30,12 +33,23 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
   const [remainingAttempts, setRemainingAttempts] = useState<number | null>(null);
   
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [showGoogleGuideModal, setShowGoogleGuideModal] = useState(false);
+  const [customClientIdInput, setCustomClientIdInput] = useState('');
+  const [clientIdSavedMsg, setClientIdSavedMsg] = useState(false);
+
   const recaptchaRef = useRef<ReCAPTCHA>(null);
   const [recaptchaToken, setRecaptchaToken] = useState<string | null>(null);
+  const googleBtnContainerRef = useRef<HTMLDivElement>(null);
 
   // Rate limit / lockout state
   const [isLocked, setIsLocked] = useState(false);
   const [lockCountdown, setLockCountdown] = useState(0);
+
+  // Effective Google Client ID (from .env or localStorage for instant testing)
+  const [activeGoogleClientId, setActiveGoogleClientId] = useState<string>(() => {
+    return import.meta.env.VITE_GOOGLE_CLIENT_ID || localStorage.getItem('lutek_google_client_id') || '';
+  });
 
   // Check initial lock status
   useEffect(() => {
@@ -65,6 +79,100 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
     return () => clearInterval(timer);
   }, [isLocked, lockCountdown]);
 
+  // Google Identity Services (GSI) Initialization
+  useEffect(() => {
+    if (!activeGoogleClientId) return;
+
+    const initGsi = () => {
+      if ((window as any).google?.accounts?.id) {
+        try {
+          (window as any).google.accounts.id.initialize({
+            client_id: activeGoogleClientId,
+            callback: handleGoogleCredentialResponse,
+            auto_select: false,
+            cancel_on_tap_outside: true,
+          });
+
+          if (googleBtnContainerRef.current) {
+            googleBtnContainerRef.current.innerHTML = '';
+            (window as any).google.accounts.id.renderButton(
+              googleBtnContainerRef.current,
+              {
+                type: 'standard',
+                shape: 'rectangular',
+                theme: 'outline',
+                text: 'signin_with',
+                size: 'large',
+                logo_alignment: 'left',
+                width: 320
+              }
+            );
+          }
+        } catch (e) {
+          console.warn('GSI Init warning:', e);
+        }
+      } else {
+        setTimeout(initGsi, 300);
+      }
+    };
+
+    initGsi();
+  }, [activeGoogleClientId]);
+
+  const handleGoogleCredentialResponse = async (response: any) => {
+    if (!response?.credential) return;
+    setIsGoogleLoading(true);
+    setError('');
+
+    try {
+      const authResult = await FirebaseService.authenticateWithGoogle(response.credential);
+      if (authResult.success && authResult.user) {
+        StorageService.resetLoginAttempts();
+        StorageService.saveAuthSession(authResult.user);
+        setError('');
+        onSuccess(authResult.user);
+      } else {
+        setError(authResult.error || 'Akses ditolak: Akun Google belum terdaftar.');
+      }
+    } catch (err: any) {
+      console.error('Google login error:', err);
+      setError(err?.message || 'Gagal terhubung saat verifikasi Google.');
+    } finally {
+      setIsGoogleLoading(false);
+    }
+  };
+
+  const handleGoogleClick = () => {
+    if (!activeGoogleClientId) {
+      setShowGoogleGuideModal(true);
+      return;
+    }
+
+    if ((window as any).google?.accounts?.id) {
+      (window as any).google.accounts.id.prompt((notification: any) => {
+        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+          // If One-Tap is suppressed by browser, render standard popup
+          console.log('Google One-Tap suppressed, using button trigger.');
+        }
+      });
+    } else {
+      setShowGoogleGuideModal(true);
+    }
+  };
+
+  const handleSaveCustomClientId = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = customClientIdInput.trim();
+    if (!clean) return;
+    localStorage.setItem('lutek_google_client_id', clean);
+    setActiveGoogleClientId(clean);
+    setClientIdSavedMsg(true);
+    setTimeout(() => {
+      setClientIdSavedMsg(false);
+      setShowGoogleGuideModal(false);
+    }, 1500);
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.getModifierState('CapsLock')) {
       setIsCapsLockOn(true);
@@ -89,7 +197,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
     }
 
     if (!identifier.trim()) {
-      setError('Silakan masukkan Username atau Email staf.');
+      setError('Silakan masukkan Email staf yang terdaftar.');
       return;
     }
 
@@ -169,7 +277,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
           <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-500 shrink-0 mt-0.5" />
           <div className="text-[11px] text-neutral-600 dark:text-neutral-400 leading-relaxed">
             <p className="font-bold text-neutral-900 dark:text-white">Akses Khusus Manajemen & Teknisi</p>
-            <p>Customer dapat mengecek progres unit cukup dengan <strong>Nomor Tiket & WhatsApp</strong> di menu Lacak Tiket tanpa perlu akun login.</p>
+            <p>Hanya akun email yang telah <strong>didaftarkan oleh Super Admin</strong> yang diizinkan mengakses dashboard internal.</p>
           </div>
         </div>
 
@@ -186,17 +294,86 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
           </div>
         ) : null}
 
+        {/* ======================================================== */}
+        {/* GOOGLE ONE-CLICK SIGN IN */}
+        {/* ======================================================== */}
+        <div className="space-y-2 mb-5">
+          <div className="relative flex justify-center">
+            {activeGoogleClientId && !isGoogleLoading ? (
+              <div className="w-full flex justify-center min-h-[44px]">
+                <div ref={googleBtnContainerRef} className="w-full flex justify-center"></div>
+              </div>
+            ) : null}
+
+            {/* Custom Google Button (Always visible as fallback or when Client ID not set) */}
+            {(!activeGoogleClientId || isGoogleLoading) && (
+              <button
+                type="button"
+                onClick={handleGoogleClick}
+                disabled={isLocked || isGoogleLoading}
+                className="w-full py-3.5 px-4 rounded-xl bg-white hover:bg-neutral-50 dark:bg-neutral-800 dark:hover:bg-neutral-750 border border-neutral-300 dark:border-neutral-700 text-neutral-800 dark:text-neutral-100 font-bold text-sm flex items-center justify-center gap-3 shadow-xs hover:shadow-sm transition-all cursor-pointer disabled:opacity-50"
+              >
+                {isGoogleLoading ? (
+                  <>
+                    <svg className="w-4 h-4 animate-spin text-amber-500" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                    </svg>
+                    <span>Memverifikasi Akun Google...</span>
+                  </>
+                ) : (
+                  <>
+                    <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
+                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                    </svg>
+                    <span>Masuk Instan dengan Akun Google</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+          <div className="flex items-center justify-between text-[11px] text-neutral-500 px-1">
+            <span>Akses cepat untuk email Google staf terdaftar</span>
+            {!activeGoogleClientId && (
+              <button
+                type="button"
+                onClick={() => setShowGoogleGuideModal(true)}
+                className="text-amber-600 dark:text-amber-500 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
+              >
+                <HelpCircle className="w-3.5 h-3.5" />
+                <span>Panduan OAuth</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Separator Divider */}
+        <div className="relative my-6 text-center">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-neutral-200 dark:border-neutral-800"></div>
+          </div>
+          <span className="relative px-3 bg-white dark:bg-neutral-900 text-[10px] font-bold tracking-wider text-neutral-400 dark:text-neutral-500 uppercase">
+            Atau Masuk dengan Email &amp; Password
+          </span>
+        </div>
+
         {/* Login Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
           
-          {/* Identifier (Username / Email) */}
+          {/* Email Staf Terdaftar */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-              Username atau Email Staf
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                Email Staf Terdaftar
+              </label>
+              <span className="text-[10px] text-neutral-400">Didata oleh Super Admin</span>
+            </div>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-400 dark:text-neutral-500">
-                <User className="w-4 h-4" />
+                <Mail className="w-4 h-4" />
               </div>
               <input
                 type="text"
@@ -206,7 +383,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
                   setError('');
                 }}
                 disabled={isLocked}
-                placeholder="Contoh: admin atau ridho"
+                placeholder="Contoh: luthfi2264a@gmail.com"
                 className="w-full pl-10 pr-4 py-3 rounded-xl bg-neutral-50 dark:bg-black border border-neutral-300 dark:border-neutral-800 text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-600 focus:outline-none focus:border-amber-500 text-sm transition-colors disabled:opacity-50"
                 autoFocus
               />
@@ -272,10 +449,10 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
 
           {/* Error & Warning Message */}
           {error && (
-            <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 flex items-start gap-2.5">
+            <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 flex items-start gap-2.5 animate-in fade-in">
               <AlertTriangle className="w-4 h-4 text-red-500 dark:text-red-400 shrink-0 mt-0.5" />
               <div className="flex-1">
-                <p className="text-xs text-red-600 dark:text-red-400 font-medium">{error}</p>
+                <p className="text-xs text-red-600 dark:text-red-400 font-medium leading-relaxed">{error}</p>
                 {remainingAttempts !== null && remainingAttempts > 0 && (
                   <p className="text-[11px] text-red-500/80 dark:text-red-400/80 mt-0.5">
                     Tersisa {remainingAttempts} kali percobaan lagi sebelum akun ditangguhkan.
@@ -297,11 +474,11 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
                 </svg>
-                <span>Memverifikasi...</span>
+                <span>Memverifikasi Akun...</span>
               </>
             ) : (
               <>
-                <span>Verifikasi &amp; Masuk Dashboard</span>
+                <span>Masuk Dashboard</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
@@ -312,12 +489,94 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
         <div className="mt-6 pt-4 border-t border-neutral-200 dark:border-neutral-800/80 flex items-center justify-between text-[11px] text-neutral-500">
           <span className="flex items-center gap-1">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-500" />
-            Rate Limit & Session Protected
+            Whitelist Protected
           </span>
-          <span className="text-neutral-400 dark:text-neutral-600 font-mono">v2.4 SecAuth</span>
+          <span className="text-neutral-400 dark:text-neutral-600 font-mono">LUTECH v2.5 SSO</span>
         </div>
 
       </div>
+
+      {/* ======================================================== */}
+      {/* GOOGLE CLIENT ID GUIDE / ACTIVATION MODAL */}
+      {/* ======================================================== */}
+      {showGoogleGuideModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 sm:p-7 max-w-lg w-full shadow-2xl relative">
+            <button
+              onClick={() => setShowGoogleGuideModal(false)}
+              className="absolute top-4 right-4 p-2 rounded-xl text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
+                <Key className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-neutral-900 dark:text-white">Aktivasi Google Sign-In</h3>
+                <p className="text-xs text-neutral-500">Panduan menghubungkan Google Cloud Console</p>
+              </div>
+            </div>
+
+            <div className="space-y-3 text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed mb-5">
+              <div className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-800 space-y-2">
+                <p className="font-bold text-neutral-900 dark:text-white">Langkah Cepat (2 Menit):</p>
+                <ol className="list-decimal pl-4 space-y-1">
+                  <li>Buka <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer" className="text-blue-500 underline inline-flex items-center gap-0.5">Google Cloud Credentials <ExternalLink className="w-3 h-3" /></a></li>
+                  <li>Klik <strong>+ CREATE CREDENTIALS</strong> &rarr; <strong>OAuth client ID</strong>.</li>
+                  <li>Application type: <strong>Web application</strong>.</li>
+                  <li>Pada <strong>Authorized JavaScript origins</strong>, tambahkan:
+                    <div className="font-mono text-[11px] bg-neutral-200 dark:bg-black p-1.5 rounded-md mt-1 text-neutral-900 dark:text-neutral-100 select-all">
+                      https://lutech.luthfiserver.site
+                    </div>
+                  </li>
+                  <li>Salin <strong>Client ID</strong> (contoh: <code className="text-neutral-800 dark:text-neutral-200">xxxx.apps.googleusercontent.com</code>).</li>
+                </ol>
+              </div>
+
+              <form onSubmit={handleSaveCustomClientId} className="space-y-2 pt-2">
+                <label className="block text-xs font-bold text-neutral-800 dark:text-neutral-200">
+                  Tempelkan Google Client ID Anda di sini:
+                </label>
+                <input
+                  type="text"
+                  value={customClientIdInput}
+                  onChange={(e) => setCustomClientIdInput(e.target.value)}
+                  placeholder="xxxx-xxxx.apps.googleusercontent.com"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-50 dark:bg-black border border-neutral-300 dark:border-neutral-700 text-xs font-mono text-neutral-900 dark:text-white focus:outline-none focus:border-amber-500"
+                />
+                <button
+                  type="submit"
+                  disabled={!customClientIdInput.trim()}
+                  className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all disabled:opacity-50 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Simpan &amp; Aktifkan Tombol Google</span>
+                </button>
+              </form>
+
+              {clientIdSavedMsg && (
+                <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-medium text-center">
+                  ✅ Google Client ID berhasil disimpan! Mengaktifkan login...
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-neutral-200 dark:border-neutral-800 text-[11px] text-neutral-400 flex items-center justify-between">
+              <span>Keamanan terjamin oleh Google OAuth 2.0</span>
+              <button
+                type="button"
+                onClick={() => setShowGoogleGuideModal(false)}
+                className="text-neutral-500 hover:text-neutral-900 dark:hover:text-white font-semibold"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 };

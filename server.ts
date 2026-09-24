@@ -165,7 +165,8 @@ async function startServer() {
   // HTTP Security Headers via Helmet
   app.use(helmet({
     contentSecurityPolicy: false, // Disabled default strict CSP so Google Fonts, reCAPTCHA, and Cloudflare CDN assets load seamlessly
-    crossOriginEmbedderPolicy: false
+    crossOriginEmbedderPolicy: false,
+    crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" }
   }));
   app.disable('x-powered-by');
 
@@ -349,6 +350,84 @@ async function startServer() {
     } catch (error: any) {
       console.error('Staff login error:', error);
       return res.status(500).json({ success: false, error: error.message || 'Database error saat login.' });
+    }
+  });
+
+  // Google OAuth Login (Restricted exclusively to emails registered by Super Admin)
+  app.post('/api/auth/google-login', loginLimiter, async (req, res) => {
+    try {
+      const { credential } = req.body;
+      if (!credential) {
+        return res.status(400).json({ success: false, error: 'Token Google credential tidak ditemukan.' });
+      }
+
+      // Verify token with Google's official tokeninfo endpoint
+      const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+      if (!verifyRes.ok) {
+        return res.status(401).json({ success: false, error: 'Verifikasi Google gagal: Token tidak valid atau telah kedaluwarsa.' });
+      }
+
+      const googlePayload: any = await verifyRes.json();
+      const googleEmail = String(googlePayload.email || '').trim().toLowerCase();
+      const emailVerified = googlePayload.email_verified === 'true' || googlePayload.email_verified === true;
+
+      if (!googleEmail || !emailVerified) {
+        return res.status(401).json({ success: false, error: 'Email Google belum diverifikasi oleh Google.' });
+      }
+
+      // STRICT CHECK: Only allow emails registered by Super Admin in MySQL lutech_staff
+      const [rows]: any = await pool.query(
+        'SELECT * FROM lutech_staff WHERE LOWER(TRIM(email)) = ? LIMIT 1',
+        [googleEmail]
+      );
+
+      if (!rows || rows.length === 0) {
+        console.warn(`[Security] Unauthorized Google login attempt: ${googleEmail} is not in lutech_staff.`);
+        return res.status(403).json({
+          success: false,
+          error: `Akses ditolak: Akun Google (${googleEmail}) belum didaftarkan oleh Super Admin LUTECH. Harap hubungi Administrator untuk mendaftarkan email Anda ke daftar staf.`
+        });
+      }
+
+      const staffUser = rows[0];
+
+      // Update avatar if not yet customized
+      if ((!staffUser.avatar_url || staffUser.avatar_url.includes('unsplash')) && googlePayload.picture) {
+        try {
+          await pool.query('UPDATE lutech_staff SET avatar_url = ? WHERE id = ?', [googlePayload.picture, staffUser.id]);
+          staffUser.avatar_url = googlePayload.picture;
+        } catch {
+          // ignore
+        }
+      }
+
+      // Record last login
+      await pool.query('UPDATE lutech_staff SET last_login = NOW() WHERE id = ?', [staffUser.id]);
+
+      // Sign JWT Token (7 Days Expiry)
+      const token = jwt.sign(
+        { id: staffUser.id, username: staffUser.username, role: staffUser.role },
+        JWT_SECRET,
+        { expiresIn: '7d' }
+      );
+
+      const userObj = {
+        id: staffUser.id,
+        name: staffUser.name,
+        username: staffUser.username,
+        email: staffUser.email,
+        role: staffUser.role,
+        roleLabel: staffUser.role_label,
+        phone: staffUser.phone,
+        avatarUrl: staffUser.avatar_url || googlePayload.picture,
+        lastLogin: new Date().toISOString(),
+      };
+
+      console.log(`[Auth] Google login successful for registered staff: ${staffUser.username} (${staffUser.email})`);
+      return res.json({ success: true, token, user: userObj });
+    } catch (error: any) {
+      console.error('Google login error:', error);
+      return res.status(500).json({ success: false, error: error.message || 'Database error saat Google login.' });
     }
   });
 
