@@ -26,7 +26,8 @@ export const initialCompanyInfo: CompanyInfo = {
   enableEmailNotification: true,
   enableWhatsAppRedirect: true,
   whatsappWebhookUrl: '',
-  whatsappWebhookToken: ''
+  whatsappWebhookToken: '',
+  dailyCapacity: 2
 };
 
 export const initialTechnicians: Technician[] = [

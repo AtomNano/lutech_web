@@ -16,13 +16,15 @@ import {
   Package,
   Share2,
   Check,
-  Copy
+  Copy,
+  ListOrdered
 } from 'lucide-react';
 import { ServiceTicket, Technician, CompanyInfo, DeviceType, ServiceCategory, StaffUser } from '../../types';
 import { StorageService } from '../../services/storage';
 import { sendTicketNotificationEmail } from '../../services/mail';
 import { RupiahInput } from './RupiahInput';
 import { formatWhatsAppNumber } from '../../utils/phone';
+import { calculateQueueInfo } from '../../utils/queue';
 
 interface WalkInTicketModalProps {
   isOpen: boolean;
@@ -159,12 +161,21 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
   const sendWhatsAppReceipt = (ticket: ServiceTicket) => {
     const origin = window.location.origin || 'https://lutech.luthfiserver.site';
     const trackingUrl = `${origin}/?track=${encodeURIComponent(ticket.id)}`;
+    const allT = StorageService.getTickets();
+    const qInfo = calculateQueueInfo(ticket, allT, companyInfo?.dailyCapacity || 2);
+
+    const queueLines = qInfo.isActive
+      ? `• *Nomor Antrean:* *Ke-${qInfo.queueNumber}* (${qInfo.aheadCount === 0 ? 'Giliran pertama / siap diproses' : `tersisa ${qInfo.aheadCount} unit di depan`})\n` +
+        `• *Estimasi Selesai:* ${qInfo.estimatedDateFormatted} (kapasitas ~${companyInfo?.dailyCapacity || 2} unit/hari)\n`
+      : '';
+
     const text = encodeURIComponent(
       `*TANDA TERIMA SERVIS — LUTECH PADANG*\n` +
       `━━━━━━━━━━━━━━━━━━━━\n` +
       `Halo Kak *${ticket.customerName}*,\n\n` +
       `Unit Anda telah resmi kami terima di meja servis LUTECH Padang:\n\n` +
       `• *Nomor Tiket:* *${ticket.id}*\n` +
+      queueLines +
       `• *Perangkat:* ${ticket.deviceBrand} ${ticket.deviceModel || ''}\n` +
       `• *Keluhan:* ${ticket.problemDescription}\n` +
       `• *Teknisi:* ${ticket.assignedTechnician || 'Tim Teknisi LUTECH'}\n` +
@@ -229,7 +240,9 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
         </div>
 
         {/* Success Confirmation Card */}
-        {createdTicket ? (
+        {createdTicket ? (() => {
+          const createdQueueInfo = calculateQueueInfo(createdTicket, StorageService.getTickets(), companyInfo?.dailyCapacity || 2);
+          return (
           <div className="p-6 sm:p-8 space-y-4 text-center overflow-y-auto overscroll-contain flex-1">
             <div className="p-6 rounded-2xl bg-emerald-950/40 border border-emerald-500/40 space-y-4 text-center">
               <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center mx-auto">
@@ -244,6 +257,30 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
                   Data unit telah masuk ke antrean teknisi ({createdTicket.assignedTechnician}).
                 </p>
               </div>
+
+              {createdQueueInfo.isActive && (
+                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between text-left text-xs">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-lg bg-amber-500 text-neutral-950 font-black flex flex-col items-center justify-center font-mono">
+                      <span className="text-[9px] uppercase leading-none">Antrean</span>
+                      <span className="text-base leading-none">#{createdQueueInfo.queueNumber}</span>
+                    </div>
+                    <div>
+                      <div className="text-neutral-200 font-bold">
+                        Urutan ke-{createdQueueInfo.queueNumber} dari {createdQueueInfo.totalActive} unit aktif
+                      </div>
+                      <div className="text-[11px] text-amber-400">
+                        {createdQueueInfo.aheadCount === 0 ? 'Giliran pertama langsung dikerjakan' : `Tersisa ${createdQueueInfo.aheadCount} laptop/PC di depan`}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[10px] text-neutral-400">Estimasi Selesai:</div>
+                    <div className="text-xs font-bold text-emerald-400 font-mono">{createdQueueInfo.estimatedDateFormatted.split(',')[0]}</div>
+                    <div className="text-[10px] text-neutral-500">~{createdQueueInfo.workDaysNeeded} hari kerja</div>
+                  </div>
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                 <button
@@ -306,7 +343,8 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
               </div>
             </div>
           </div>
-        ) : (
+          );
+        })() : (
           <form onSubmit={handleSubmit} className="space-y-4 text-xs p-5 sm:p-6 overflow-y-auto overscroll-contain flex-1 touch-pan-y">
             
             {/* Bagian 1: Data Pelanggan */}

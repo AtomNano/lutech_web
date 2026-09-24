@@ -26,7 +26,10 @@ import {
   HelpCircle,
   Share2,
   MessageCircle,
-  X
+  X,
+  ListOrdered,
+  Hourglass,
+  Zap
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { CompanyInfo, ServiceTicket, TicketStatus } from '../types';
@@ -35,6 +38,7 @@ import { ApiService } from '../services/apiService';
 import { initialCompanyInfo } from '../data/initialData';
 import { EmptyState } from './EmptyState';
 import { formatWhatsAppNumber } from '../utils/phone';
+import { calculateQueueInfo } from '../utils/queue';
 
 interface TicketTrackerProps {
   initialSearchQuery?: string;
@@ -189,6 +193,28 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
       console.error(e);
     }
   }, [initialTicketId]);
+
+  // Ensure allTickets is populated for queue calculation
+  useEffect(() => {
+    if (tickets && tickets.length > 0) {
+      setAllTickets(tickets);
+    } else {
+      const cached = StorageService.getTickets();
+      if (cached && cached.length > 0) {
+        setAllTickets(cached);
+      }
+    }
+
+    // Background fetch to ensure latest active workshop queue
+    ApiService.getTickets()
+      .then(fetched => {
+        if (Array.isArray(fetched) && fetched.length > 0) {
+          setAllTickets(fetched);
+          StorageService.saveTickets(fetched);
+        }
+      })
+      .catch(() => {});
+  }, [tickets]);
 
   useEffect(() => {
     const query = (initialTicketId || initialSearchQuery || '').trim();
@@ -378,6 +404,11 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
   };
 
   const currentStepIdx = ticket ? getStatusStepIndex(ticket.status) : 0;
+  const queueInfo = calculateQueueInfo(
+    ticket,
+    allTickets.length > 0 ? allTickets : (tickets || []),
+    safeCompany.dailyCapacity || 2
+  );
 
   const ticketMedia = Array.isArray(ticket?.media) ? ticket.media : [];
   const filteredMedia = ticketMedia.filter(m => {
@@ -618,10 +649,163 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
 
                   <span className="text-[11px] text-neutral-600 dark:text-neutral-400 flex items-center gap-1">
                     <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-500" />
-                    <span>Estimasi: {ticket.estimatedCompletion || 'Dalam proses diagnosa'}</span>
+                    <span>
+                      Estimasi: {ticket.estimatedCompletion || (queueInfo.isActive ? queueInfo.estimatedDaysText : 'Dalam proses diagnosa')}
+                      {queueInfo.isActive && (
+                        <strong className="ml-1 text-amber-700 dark:text-amber-400 font-mono">
+                          (Antrean #{queueInfo.queueNumber})
+                        </strong>
+                      )}
+                    </span>
                   </span>
                 </div>
               </div>
+
+              {/* LIVE QUEUE & COMPLETION ESTIMATION CARD */}
+              {queueInfo.isActive ? (
+                <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-neutral-50 dark:to-neutral-950 border border-amber-500/30 shadow-md space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-500/20 pb-3">
+                    <div className="flex items-center gap-2">
+                      <span className="p-1.5 rounded-lg bg-amber-500 text-neutral-950">
+                        <ListOrdered className="w-4 h-4" />
+                      </span>
+                      <div>
+                        <h4 className="font-heading font-black text-sm text-neutral-900 dark:text-white flex items-center gap-1.5">
+                          <span>Posisi Antrean & Estimasi Pengerjaan</span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/30">
+                            Live Workshop
+                          </span>
+                        </h4>
+                        <p className="text-[11px] text-neutral-600 dark:text-neutral-400">
+                          Urutan pengerjaan unit di meja teknisi LUTECH Padang (FIFO: Masuk duluan, dikerjakan duluan)
+                        </p>
+                      </div>
+                    </div>
+                    <div className="sm:text-right">
+                      <span className="text-[11px] font-semibold text-neutral-600 dark:text-neutral-400">
+                        Kapasitas Bengkel: <strong className="text-amber-700 dark:text-amber-400">{safeCompany.dailyCapacity || 2} unit/hari</strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Metric Highlights */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {/* Box 1: Nomor Antrean */}
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-neutral-900/90 border border-amber-500/30 shadow-sm flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-xl bg-amber-500 text-neutral-950 flex flex-col items-center justify-center font-black shrink-0 shadow-md shadow-amber-500/20">
+                        <span className="text-[10px] uppercase font-bold leading-none">Antrean</span>
+                        <span className="text-xl font-mono leading-tight">#{queueInfo.queueNumber}</span>
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[11px] text-neutral-500 dark:text-neutral-400 font-medium">Nomor Urut Unit</div>
+                        <div className="text-xs font-bold text-neutral-900 dark:text-white truncate">
+                          Urutan ke-{queueInfo.queueNumber} dari {queueInfo.totalActive} unit
+                        </div>
+                        <div className="text-[10px] text-amber-700 dark:text-amber-400 font-medium">
+                          {queueInfo.aheadCount === 0 ? 'Sedang giliran pertama!' : `${queueInfo.aheadCount} unit di depan`}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Box 2: Unit di Depan */}
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-neutral-900/90 border border-neutral-200 dark:border-neutral-800 shadow-sm flex items-center gap-3">
+                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
+                        queueInfo.aheadCount === 0 
+                          ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
+                          : 'bg-neutral-100 dark:bg-neutral-800 text-amber-600 dark:text-amber-400'
+                      }`}>
+                        {queueInfo.aheadCount === 0 ? <Zap className="w-6 h-6 animate-pulse" /> : <Hourglass className="w-6 h-6" />}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[11px] text-neutral-500 dark:text-neutral-400 font-medium">Antrean di Depan</div>
+                        <div className="text-xs font-bold text-neutral-900 dark:text-white truncate">
+                          {queueInfo.aheadCount === 0 ? 'Giliran Unit Anda' : `${queueInfo.aheadCount} Laptop/PC Menunggu`}
+                        </div>
+                        <div className="text-[10px] text-neutral-500 dark:text-neutral-400">
+                          {queueInfo.aheadCount === 0 ? 'Sedang/segera dikerjakan' : 'Selesai bertahap per antrean'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Box 3: Estimasi Selesai */}
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-neutral-900/90 border border-neutral-200 dark:border-neutral-800 shadow-sm flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                        <Calendar className="w-6 h-6" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[11px] text-neutral-500 dark:text-neutral-400 font-medium">Estimasi Giliran / Selesai</div>
+                        <div className="text-xs font-bold text-neutral-900 dark:text-white truncate">
+                          {queueInfo.estimatedDateFormatted}
+                        </div>
+                        <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                          {queueInfo.estimatedDaysText}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Queue Visual Progress Bar */}
+                  <div className="p-3 rounded-xl bg-white/70 dark:bg-neutral-950/60 border border-neutral-200 dark:border-neutral-800 space-y-2">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-neutral-700 dark:text-neutral-300">
+                        Visual Antrean Workshop ({queueInfo.totalActive} Unit Terdaftar):
+                      </span>
+                      <span className="text-amber-700 dark:text-amber-400 font-mono font-bold">
+                        Unit Anda: Posisi #{queueInfo.queueNumber}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+                      {Array.from({ length: Math.min(queueInfo.totalActive, 10) }).map((_, i) => {
+                        const pos = i + 1;
+                        const isYourUnit = pos === queueInfo.queueNumber;
+                        const isPast = pos < queueInfo.queueNumber;
+                        return (
+                          <div
+                            key={pos}
+                            className={`flex-1 min-w-[50px] p-1.5 rounded-lg text-center transition-all border ${
+                              isYourUnit
+                                ? 'bg-amber-500 text-neutral-950 border-amber-400 font-extrabold shadow-sm ring-2 ring-amber-500/40'
+                                : isPast
+                                ? 'bg-neutral-200 dark:bg-neutral-800/80 text-neutral-600 dark:text-neutral-400 border-neutral-300 dark:border-neutral-700'
+                                : 'bg-neutral-100 dark:bg-neutral-900/50 text-neutral-400 dark:text-neutral-600 border-neutral-200 dark:border-neutral-800'
+                            }`}
+                          >
+                            <div className="text-[9px] font-mono leading-none">#{pos}</div>
+                            <div className="text-[8px] truncate mt-0.5">
+                              {isYourUnit ? 'Unit Anda' : isPast ? 'Dikerjakan' : 'Antrean'}
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {queueInfo.totalActive > 10 && (
+                        <div className="text-[10px] text-neutral-400 px-2 font-mono">
+                          +{queueInfo.totalActive - 10} lagi
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="text-[11px] text-neutral-600 dark:text-neutral-400 pt-1 flex items-start gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                      <span>{queueInfo.explanationText}</span>
+                    </div>
+                  </div>
+                </div>
+              ) : queueInfo.isFinished ? (
+                <div className="p-4 sm:p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 shadow-md flex items-start gap-3.5">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-500 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="font-heading font-black text-sm text-emerald-600 dark:text-emerald-400">
+                      Giliran Pengerjaan Selesai — Unit Siap Diambil!
+                    </h4>
+                    <p className="text-xs text-neutral-700 dark:text-neutral-300">
+                      {queueInfo.explanationText}
+                    </p>
+                  </div>
+                </div>
+              ) : null}
 
               {/* Progress Timeline Stepper */}
               <div className="space-y-3">

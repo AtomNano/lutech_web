@@ -211,6 +211,8 @@ export interface CompanyInfo {
   enableWhatsAppRedirect?: boolean; // Default: true
   whatsappWebhookUrl?: string; // Optional WhatsApp Gateway API (Fonnte, Wablas, etc)
   whatsappWebhookToken?: string;
+  // Workshop Velocity / Queue Estimation
+  dailyCapacity?: number; // Kapasitas unit laptop/PC selesai per hari (default: 2)
 }
 
 export interface FaqItem {

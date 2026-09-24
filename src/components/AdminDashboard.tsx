@@ -51,7 +51,8 @@ import {
   List,
   CreditCard,
   Download,
-  KeyRound
+  KeyRound,
+  ListOrdered
 } from 'lucide-react';
 import { 
   ServiceTicket, 
@@ -81,6 +82,7 @@ import { QrisUploadField } from './admin/QrisUploadField';
 import { LutechLogo } from './LutechLogo';
 import { ThemeToggle } from './ThemeToggle';
 import { formatWhatsAppNumber } from '../utils/phone';
+import { calculateQueueInfo } from '../utils/queue';
 
 interface AdminDashboardProps {
   tickets?: ServiceTicket[];
@@ -749,12 +751,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const sendWhatsAppUpdate = (ticket: ServiceTicket) => {
     const origin = window.location.origin || 'https://lutech.luthfiserver.site';
     const trackingUrl = `${origin}/?track=${encodeURIComponent(ticket.id)}`;
+    const qInfo = calculateQueueInfo(ticket, tickets, safeCompany.dailyCapacity || 2);
+
+    let queueLines = '';
+    if (qInfo.isActive) {
+      queueLines = 
+        `• *Nomor Antrean:* *Ke-${qInfo.queueNumber}* (${qInfo.aheadCount === 0 ? 'Giliran pertama / sedang dikerjakan' : `tersisa ${qInfo.aheadCount} unit di depan`})\n` +
+        `• *Estimasi Selesai:* ${qInfo.estimatedDateFormatted} (kapasitas ~${safeCompany.dailyCapacity || 2} unit/hari)\n`;
+    } else if (qInfo.isFinished) {
+      queueLines = ticket.status === 'ready_for_pickup' 
+        ? `• *Status Unit:* *SIAP DIAMBIL (Lolos Uji QC)*\n`
+        : `• *Status Unit:* *SELESAI & DISERAHKAN*\n`;
+    }
+
     const text = encodeURIComponent(
       `*UPDATE SERVIS — LUTECH PADANG*\n` +
       `━━━━━━━━━━━━━━━━━━━━\n` +
       `Halo Kak *${ticket.customerName}*,\n\n` +
       `Berikut kabar perkembangan pengerjaan unit *${ticket.deviceBrand} ${ticket.deviceModel || ''}* di *LUTECH Service & Solution Padang*:\n\n` +
       `• *Nomor Tiket:* *${ticket.id}*\n` +
+      queueLines +
       `• *Status Terkini:* *${ticket.status.toUpperCase()}*\n` +
       `• *Teknisi:* ${ticket.assignedTechnician || 'Tim Teknisi LUTECH'}\n` +
       `• *Diagnosa / Catatan:* ${ticket.diagnosis || 'Sedang dalam penanganan teknisi'}\n` +
@@ -1410,15 +1426,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     className="flex flex-col gap-3 p-4 rounded-2xl bg-neutral-900 border border-neutral-800 hover:border-amber-500/30 transition-all shadow-sm"
                   >
                     {/* Card Header: ID + Status */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="font-mono font-bold text-amber-500 text-xs">{ticket.id}</div>
-                        <div className="text-[10px] text-neutral-500">{ticket.createdAt}</div>
-                      </div>
-                      <span className={`shrink-0 inline-block px-2.5 py-1 rounded-full text-[10px] font-bold border ${sc.bg} ${sc.text} ${sc.border}`}>
-                        {sc.label}
-                      </span>
-                    </div>
+                    {(() => {
+                      const qInfo = calculateQueueInfo(ticket, tickets, safeCompany.dailyCapacity || 2);
+                      return (
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono font-bold text-amber-500 text-xs">{ticket.id}</span>
+                              {qInfo.isActive && (
+                                <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-amber-500 text-neutral-950">
+                                  #{qInfo.queueNumber}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[10px] text-neutral-500">{ticket.createdAt}</div>
+                          </div>
+                          <div className="text-right flex flex-col items-end gap-1">
+                            <span className={`shrink-0 inline-block px-2.5 py-1 rounded-full text-[10px] font-bold border ${sc.bg} ${sc.text} ${sc.border}`}>
+                              {sc.label}
+                            </span>
+                            {qInfo.isActive && (
+                              <span className="text-[9px] text-amber-400 font-medium">
+                                Est: {qInfo.estimatedDateFormatted.split(',')[0]}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     {/* Customer Info */}
                     <div>
@@ -1524,6 +1559,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </thead>
                   <tbody className="divide-y divide-neutral-800/60">
                     {filteredTickets.map((ticket) => {
+                      const qInfo = calculateQueueInfo(ticket, tickets, safeCompany.dailyCapacity || 2);
                       const statusColor = {
                         pending: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
                         diagnosing: 'bg-blue-500/10 text-blue-400 border-blue-500/30',
@@ -1538,7 +1574,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       return (
                         <tr key={ticket.id} className="hover:bg-neutral-800/40 transition-colors">
                           <td className="py-3.5 px-4 whitespace-nowrap">
-                            <div className="font-mono font-bold text-amber-500">{ticket.id}</div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono font-bold text-amber-500">{ticket.id}</span>
+                              {qInfo.isActive && (
+                                <span className="px-1.5 py-0.2 rounded text-[10px] font-black bg-amber-500 text-neutral-950" title={`Antrean ke-${qInfo.queueNumber} (${qInfo.aheadCount} unit di depan)`}>
+                                  #{qInfo.queueNumber}
+                                </span>
+                              )}
+                            </div>
                             <span className="text-[10px] text-neutral-500">{ticket.createdAt}</span>
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap">
@@ -1562,6 +1605,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <span className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold border capitalize ${statusColor}`}>
                               {ticket.status.replace(/_/g, ' ')}
                             </span>
+                            {qInfo.isActive && (
+                              <div className="text-[10px] text-amber-400/90 font-medium mt-0.5">
+                                Est: {qInfo.estimatedDateFormatted.split(',')[0]}
+                              </div>
+                            )}
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             <div className="font-mono font-bold text-neutral-200">Rp {(ticket.totalFee || 0).toLocaleString('id-ID')}</div>
@@ -2317,6 +2365,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
+              {/* Workshop Queue & Daily Capacity Settings */}
+              <div className="pt-2 border-t border-neutral-800 space-y-2">
+                <span className="font-bold text-amber-500 flex items-center gap-1.5">
+                  <ListOrdered className="w-4 h-4" />
+                  <span>Kapasitas Pengerjaan & Estimasi Antrean:</span>
+                </span>
+                <div className="p-3.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-2">
+                  <div className="space-y-1">
+                    <label className="block text-neutral-300 font-medium">
+                      Kapasitas Servis per Hari (Unit Laptop/PC Selesai)
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="number"
+                        min="1"
+                        max="20"
+                        value={tempCompanyInfo.dailyCapacity ?? 2}
+                        onChange={(e) => setTempCompanyInfo({ ...tempCompanyInfo, dailyCapacity: Math.max(1, parseInt(e.target.value) || 1) })}
+                        className="w-28 px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white font-mono font-bold text-sm focus:outline-none focus:border-amber-500"
+                      />
+                      <span className="text-xs text-neutral-400 font-semibold">Unit / Hari Kerja</span>
+                    </div>
+                    <p className="text-[11px] text-neutral-500">
+                      Rata-rata jumlah laptop yang sanggup diselesaikan teknisi dalam 1 hari. Nilai ini otomatis dipakai sistem untuk menghitung nomor urut antrean, sisa unit di depan, dan estimasi tanggal selesai untuk pelanggan di web lacak tiket & pesan WhatsApp.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
               {/* Custom Highlight Metrics for Landing Page */}
               <div className="pt-2 border-t border-neutral-800 space-y-3">
                 <span className="font-bold text-amber-500">Highlight & Statistik Beranda (Home Page Stats):</span>
@@ -2960,6 +3037,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* Content Body */}
             <div className="p-6 space-y-6 overflow-y-auto flex-1 text-xs">
+              
+              {/* Workshop Queue & Estimation Status */}
+              {(() => {
+                const qInfo = calculateQueueInfo(viewingDetailTicket, tickets, safeCompany.dailyCapacity || 2);
+                if (!qInfo.isActive) return null;
+                return (
+                  <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-xl bg-amber-500 text-neutral-950 font-black flex flex-col items-center justify-center font-mono shrink-0 shadow-sm">
+                        <span className="text-[9px] uppercase leading-none">Antrean</span>
+                        <span className="text-lg leading-tight font-extrabold">#{qInfo.queueNumber}</span>
+                      </div>
+                      <div>
+                        <div className="font-bold text-neutral-900 dark:text-white text-xs">
+                          Urutan ke-{qInfo.queueNumber} dari {qInfo.totalActive} unit aktif di workshop
+                        </div>
+                        <div className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+                          {qInfo.aheadCount === 0 ? 'Giliran pertama sedang/siap dikerjakan' : `Tersisa ${qInfo.aheadCount} unit laptop/PC di depan`}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="sm:text-right">
+                      <div className="text-[10px] text-neutral-500">Estimasi Selesai (kapasitas {safeCompany.dailyCapacity || 2} unit/hari):</div>
+                      <div className="text-xs font-bold text-neutral-900 dark:text-white">{qInfo.estimatedDateFormatted}</div>
+                      <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">{qInfo.estimatedDaysText}</div>
+                    </div>
+                  </div>
+                );
+              })()}
               
               {/* Customer & Unit Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
