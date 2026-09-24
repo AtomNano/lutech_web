@@ -32,6 +32,8 @@ interface WalkInTicketModalProps {
   technicians?: { id: string; name: string; role?: string }[];
   companyInfo?: CompanyInfo;
   currentStaffUser?: StaffUser | null;
+  isAdminAuthenticated?: boolean;
+  onRequireLogin?: () => void;
   onSuccess: (newTicket: ServiceTicket) => void;
 }
 
@@ -41,6 +43,8 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
   technicians = [],
   companyInfo,
   currentStaffUser = null,
+  isAdminAuthenticated = false,
+  onRequireLogin,
   onSuccess,
 }) => {
   // Sync with live registered staff users in the system
@@ -100,6 +104,44 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
   }, [isOpen, techList, currentStaffUser]);
 
   if (!isOpen) return null;
+
+  // Security Guard: Prevent public clients from accessing cashier POS and creating fake receipts
+  if (!isAdminAuthenticated && !currentStaffUser) {
+    return (
+      <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-neutral-900 border border-neutral-800 rounded-3xl p-6 text-center space-y-4 shadow-2xl">
+          <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-500 flex items-center justify-center mx-auto">
+            <ShieldCheck className="w-7 h-7" />
+          </div>
+          <div>
+            <h3 className="font-heading font-black text-lg text-white">Akses Khusus Kasir & Teknisi</h3>
+            <p className="text-xs text-neutral-400 mt-1.5 leading-relaxed">
+              Formulir penerimaan unit dan cetak nota fisik resmi hanya dapat diakses oleh staf LUTECH Padang yang telah masuk ke sistem.
+            </p>
+          </div>
+          <div className="pt-2 space-y-2">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                if (onRequireLogin) onRequireLogin();
+              }}
+              className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs transition-all shadow-md cursor-pointer"
+            >
+              Masuk ke Akun Staf / Admin
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-750 text-neutral-400 hover:text-white text-xs transition-colors cursor-pointer"
+            >
+              Tutup & Kembali
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const handleToggleAccessory = (acc: string) => {
     if (includedAccessories.includes(acc)) {
@@ -203,26 +245,8 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/30">
-                POS Intake Form • Walk-In Workshop
+                POS Intake Form • Khusus Staf Kasir Workshop
               </span>
-              <button
-                type="button"
-                onClick={handleCopyShareLink}
-                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-neutral-800 hover:bg-neutral-750 text-neutral-300 hover:text-white border border-neutral-700 text-[10px] font-semibold transition-colors cursor-pointer"
-                title="Salin link publik untuk membagikan formulir ini"
-              >
-                {copiedShareLink ? (
-                  <>
-                    <Check className="w-3 h-3 text-emerald-400" />
-                    <span className="text-emerald-400 font-bold">Link Tersalin!</span>
-                  </>
-                ) : (
-                  <>
-                    <Share2 className="w-3 h-3 text-amber-400" />
-                    <span>Bagikan Form (Salin Link)</span>
-                  </>
-                )}
-              </button>
             </div>
             <h3 className="font-heading font-extrabold text-base sm:text-xl text-white flex items-center gap-2">
               <PlusCircle className="w-5 h-5 text-amber-500 shrink-0" />
@@ -277,9 +301,11 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-[10px] text-neutral-400">Estimasi Selesai:</div>
-                    <div className="text-xs font-bold text-emerald-400 font-mono">{createdQueueInfo.estimatedDateFormatted.split(',')[0]}</div>
-                    <div className="text-[10px] text-neutral-500">~{createdQueueInfo.workDaysNeeded} hari kerja</div>
+                    <div className="text-[10px] text-neutral-400">Target Selesai:</div>
+                    <div className="text-xs font-bold text-emerald-400 font-mono">
+                      {createdTicket.estimatedCompletion || '1-2 Hari Kerja'}
+                    </div>
+                    <div className="text-[10px] text-neutral-500">Target Teknisi</div>
                   </div>
                 </div>
               )}

@@ -98,12 +98,6 @@ export const Footer: React.FC<FooterProps> = ({
                 </button>
               </li>
               <li>
-                <button onClick={onOpenWalkIn} className="hover:text-amber-600 dark:hover:text-[#FFC107] transition-colors flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
-                  <span>Input Nota Walk-In (Meja Kasir)</span>
-                  <ArrowUpRight className="w-3 h-3 text-amber-600 dark:text-[#FFC107]" />
-                </button>
-              </li>
-              <li>
                 <button onClick={() => onNavigate('tracker')} className="hover:text-amber-600 dark:hover:text-[#FFC107] transition-colors flex items-center gap-1">
                   <span>Cek Progres Tiket Servis</span>
                   <ArrowUpRight className="w-3 h-3 text-amber-600 dark:text-[#FFC107]" />

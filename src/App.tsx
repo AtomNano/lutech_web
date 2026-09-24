@@ -500,7 +500,6 @@ export function App() {
               prefilledData={prefilledAiData || undefined}
               onBookingSuccess={handleBookingSuccess}
               onOpenAiConsultant={() => setIsAiModalOpen(true)}
-              onOpenWalkIn={() => setIsWalkInModalOpen(true)}
               onClose={() => setCurrentView('home')}
             />
           </div>
@@ -601,13 +600,18 @@ export function App() {
         onClose={() => setActiveInvoiceTicket(null)}
       />
 
-      {/* 4. Direct Walk-In POS / Intake Modal from Share Link */}
+      {/* 4. Direct Walk-In POS / Intake Modal (Protected: Staff / Admin Only) */}
       <WalkInTicketModal
         isOpen={isWalkInModalOpen}
         onClose={() => setIsWalkInModalOpen(false)}
         technicians={technicians as any}
         companyInfo={companyInfo}
         currentStaffUser={currentStaffUser}
+        isAdminAuthenticated={isAdminAuthenticated}
+        onRequireLogin={() => {
+          setCurrentView('admin');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
         onSuccess={(newTicket) => {
           refreshAllData();
           handleBookingSuccess(newTicket);
@@ -625,7 +629,6 @@ export function App() {
             setCurrentView(view as any);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          onOpenWalkIn={() => setIsWalkInModalOpen(true)}
         />
       )}
 
