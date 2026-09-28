@@ -974,7 +974,13 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                         {isVideo ? (
                           <div className="w-full h-full relative bg-neutral-900 flex items-center justify-center">
                             {parsed.type === 'video' ? (
-                              <video src={parsed.embedUrl} className="w-full h-full object-cover opacity-80" preload="metadata" />
+                              <video 
+                                src={`${parsed.embedUrl}#t=0.1`} 
+                                className="w-full h-full object-cover opacity-80" 
+                                preload="metadata" 
+                                muted 
+                                playsInline 
+                              />
                             ) : (
                               <div className="w-full h-full bg-neutral-900 flex items-center justify-center">
                                 <Video className="w-10 h-10 text-amber-500/70" />
@@ -1211,16 +1217,29 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                   {parsed.type !== 'image' ? <Video className="w-4 h-4 text-amber-500" /> : <Camera className="w-4 h-4 text-amber-500" />}
                   {parsed.type !== 'image' ? 'Video Dokumentasi Servis LUTECH' : 'Foto Dokumentasi Servis LUTECH'}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedMedia(null)}
-                  className="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white text-xs font-bold transition-colors cursor-pointer"
-                >
-                  Tutup ✕
-                </button>
+                <div className="flex items-center gap-2">
+                  <a
+                    href={parsed.rawUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    download
+                    className="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-amber-400 text-xs font-bold transition-colors flex items-center gap-1 border border-neutral-700"
+                    title="Buka / Unduh file media"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Buka Media</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMedia(null)}
+                    className="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    Tutup ✕
+                  </button>
+                </div>
               </div>
 
-              <div className="p-2 flex items-center justify-center bg-black max-h-[82vh] overflow-auto">
+              <div className="p-2 flex flex-col items-center justify-center bg-black max-h-[82vh] overflow-auto">
                 {parsed.type === 'youtube' || parsed.type === 'drive' ? (
                   <iframe 
                     src={parsed.embedUrl} 
@@ -1229,12 +1248,27 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                     allowFullScreen 
                   />
                 ) : parsed.type === 'video' ? (
-                  <video 
-                    src={parsed.embedUrl} 
-                    controls 
-                    autoPlay 
-                    className="w-full max-h-[78vh] rounded-lg object-contain" 
-                  />
+                  <div className="w-full flex flex-col items-center justify-center">
+                    <video 
+                      src={parsed.embedUrl} 
+                      controls 
+                      playsInline
+                      preload="auto"
+                      className="w-full max-h-[72vh] rounded-lg object-contain bg-black shadow-lg" 
+                    />
+                    <div className="pt-2 text-center">
+                      <a 
+                        href={parsed.rawUrl} 
+                        target="_blank" 
+                        rel="noopener noreferrer" 
+                        download
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-amber-400 text-xs font-semibold border border-neutral-700 transition-colors"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Buka / Unduh Video di Tab Baru</span>
+                      </a>
+                    </div>
+                  </div>
                 ) : (
                   <img 
                     src={parsed.rawUrl} 

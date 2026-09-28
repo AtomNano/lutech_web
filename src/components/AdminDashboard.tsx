@@ -3006,7 +3006,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       ) : editBeforeImage ? (
                         <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700 bg-black flex items-center justify-center">
                           {parseMediaUrl(editBeforeImage).type !== 'image' ? (
-                            <video src={parseMediaUrl(editBeforeImage).embedUrl} controls className="w-full h-full object-cover" />
+                            <video src={parseMediaUrl(editBeforeImage).embedUrl} controls playsInline className="w-full h-full object-cover" />
                           ) : (
                             <img src={editBeforeImage} alt="Kondisi Awal" className="w-full h-full object-cover" />
                           )}
@@ -3074,7 +3074,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       ) : editProgressImage ? (
                         <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700 bg-black flex items-center justify-center">
                           {parseMediaUrl(editProgressImage).type !== 'image' ? (
-                            <video src={parseMediaUrl(editProgressImage).embedUrl} controls className="w-full h-full object-cover" />
+                            <video src={parseMediaUrl(editProgressImage).embedUrl} controls playsInline className="w-full h-full object-cover" />
                           ) : (
                             <img src={editProgressImage} alt="Progres" className="w-full h-full object-cover" />
                           )}
@@ -3142,7 +3142,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       ) : editAfterImage ? (
                         <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700 bg-black flex items-center justify-center">
                           {parseMediaUrl(editAfterImage).type !== 'image' ? (
-                            <video src={parseMediaUrl(editAfterImage).embedUrl} controls className="w-full h-full object-cover" />
+                            <video src={parseMediaUrl(editAfterImage).embedUrl} controls playsInline className="w-full h-full object-cover" />
                           ) : (
                             <img src={editAfterImage} alt="Hasil Akhir" className="w-full h-full object-cover" />
                           )}
@@ -3428,6 +3428,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <video
                             src={parseMediaUrl(viewingDetailTicket.beforeImageUrl).embedUrl}
                             controls
+                            playsInline
                             className="w-full h-32 object-cover rounded-xl border border-neutral-200 dark:border-neutral-800 bg-black"
                           />
                         ) : (
@@ -3446,6 +3447,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <video
                             src={parseMediaUrl(viewingDetailTicket.progressImageUrl).embedUrl}
                             controls
+                            playsInline
                             className="w-full h-32 object-cover rounded-xl border border-neutral-200 dark:border-neutral-800 bg-black"
                           />
                         ) : (
@@ -3464,6 +3466,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <video
                             src={parseMediaUrl(viewingDetailTicket.afterImageUrl).embedUrl}
                             controls
+                            playsInline
                             className="w-full h-32 object-cover rounded-xl border border-neutral-200 dark:border-neutral-800 bg-black"
                           />
                         ) : (
