@@ -123,8 +123,10 @@ function getStatusStepIndex(status: TicketStatus): number {
     case 'pending': return 0;
     case 'diagnosing': return 1;
     case 'waiting_approval': return 1;
-    case 'in_progress': return 2;
-    case 'qc_testing': return 3;
+    case 'in_progress':
+    case 'repairing': return 2;
+    case 'qc_testing':
+    case 'testing': return 3;
     case 'ready_for_pickup': return 4;
     case 'completed': return 5;
     case 'cancelled': return -1;
@@ -240,6 +242,18 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
     setIsSearching(true);
     setNotFound(false);
 
+    // Background refresh helper to always fetch the freshest state from backend MySQL
+    const refreshFromServer = (targetId: string) => {
+      if (!targetId) return;
+      ApiService.getTicketById(targetId).then(fresh => {
+        if (fresh) {
+          const normFresh = normalizeTicket(fresh);
+          setTicket(normFresh);
+          StorageService.updateTicket(fresh.id, normFresh);
+        }
+      }).catch(() => {});
+    };
+
     try {
       // 1. Check in prop tickets first (in-memory fast)
       if (tickets && tickets.length > 0) {
@@ -255,6 +269,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
           setNotFound(false);
           setIsSearching(false);
           syncUrlTrackParam(foundInProps.id);
+          refreshFromServer(foundInProps.id);
           return;
         }
       }
@@ -266,6 +281,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
         setNotFound(false);
         setIsSearching(false);
         syncUrlTrackParam(foundLocal.id);
+        refreshFromServer(foundLocal.id);
         return;
       }
 
@@ -275,6 +291,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
         setNotFound(false);
         setIsSearching(false);
         syncUrlTrackParam(listLocal[0].id);
+        refreshFromServer(listLocal[0].id);
         return;
       }
 
@@ -596,17 +613,19 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                       ? 'bg-amber-50 dark:bg-neutral-900 border border-amber-300 dark:border-neutral-700 text-amber-800 dark:text-amber-500'
                       : ticket.status === 'ready_for_pickup'
                         ? 'bg-amber-100 dark:bg-neutral-900 border border-amber-400 dark:border-neutral-700 text-amber-900 dark:text-amber-400'
-                        : ticket.status === 'in_progress'
+                        : (ticket.status === 'in_progress' || ticket.status === 'repairing')
                           ? 'bg-amber-50 dark:bg-neutral-900 border border-amber-300 dark:border-neutral-700 text-amber-800 dark:text-amber-400'
-                          : 'bg-amber-100 dark:bg-amber-950 border border-amber-400 dark:border-amber-500/50 text-amber-900 dark:text-amber-300'
+                          : (ticket.status === 'qc_testing' || ticket.status === 'testing')
+                            ? 'bg-purple-50 dark:bg-neutral-900 border border-purple-300 dark:border-purple-800 text-purple-700 dark:text-purple-300'
+                            : 'bg-amber-100 dark:bg-amber-950 border border-amber-400 dark:border-amber-500/50 text-amber-900 dark:text-amber-300'
                   }`}>
                     <span className="w-2 h-2 rounded-full bg-current animate-pulse" />
                     <span>
                       {ticket.status === 'pending' && 'Antrean Diagnosa'}
                       {ticket.status === 'diagnosing' && 'Sedang Dicek'}
                       {ticket.status === 'waiting_approval' && 'Menunggu Persetujuan Biaya'}
-                      {ticket.status === 'in_progress' && 'Sedang Dikerjakan'}
-                      {ticket.status === 'qc_testing' && 'QC & Running Test'}
+                      {(ticket.status === 'in_progress' || ticket.status === 'repairing') && 'Sedang Dikerjakan'}
+                      {(ticket.status === 'qc_testing' || ticket.status === 'testing') && 'QC & Running Test'}
                       {ticket.status === 'ready_for_pickup' && 'Selesai - Siap Diambil'}
                       {ticket.status === 'completed' && 'Selesai & Diserahkan'}
                       {ticket.status === 'cancelled' && 'Dibatalkan'}

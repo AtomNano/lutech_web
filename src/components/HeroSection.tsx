@@ -59,17 +59,22 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   };
 
   const latestPortfolio = portfolios.length > 0 ? portfolios[0] : null;
-  const activeTicket = tickets.find(t => t.status === 'in_progress' || t.status === 'diagnosing' || t.status === 'pending') || (tickets.length > 0 ? tickets[0] : null);
+  const activeTicket = tickets.find(t => t.status === 'in_progress' || t.status === 'repairing' || t.status === 'diagnosing' || t.status === 'pending') || (tickets.length > 0 ? tickets[0] : null);
 
   const getStatusLabel = (status: string) => {
     switch (status) {
       case 'received': return '📥 Diterima';
       case 'diagnosing': return '🔍 Pengecekan / Diagnosa';
-      case 'in_progress': return '⚙️ Sedang Dikerjakan';
+      case 'waiting_approval': return '⏳ Konfirmasi Biaya';
+      case 'in_progress':
+      case 'repairing': return '⚙️ Sedang Dikerjakan';
       case 'waiting_part': return '⏳ Menunggu Sparepart';
+      case 'qc_testing':
       case 'testing': return '🧪 Quality Control & Testing';
+      case 'ready_for_pickup':
       case 'ready': return '📦 Siap Diambil';
       case 'completed': return '✅ Selesai & Bergaransi';
+      case 'cancelled': return '❌ Dibatalkan';
       default: return '⚙️ Diproses';
     }
   };
@@ -285,7 +290,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     <div className="w-full h-1.5 bg-neutral-200 dark:bg-[#2B2B2B] rounded-full overflow-hidden">
                       <div 
                         className="h-full bg-gradient-to-r from-amber-500 to-[#FFC107] rounded-full" 
-                        style={{ width: activeTicket.status === 'completed' ? '100%' : activeTicket.status === 'ready_for_pickup' ? '90%' : activeTicket.status === 'in_progress' ? '65%' : '35%' }}
+                        style={{ width: activeTicket.status === 'completed' ? '100%' : (activeTicket.status === 'ready_for_pickup' || activeTicket.status === 'ready') ? '90%' : (activeTicket.status === 'testing' || activeTicket.status === 'qc_testing') ? '80%' : (activeTicket.status === 'in_progress' || activeTicket.status === 'repairing') ? '65%' : '35%' }}
                       />
                     </div>
                   </div>
