@@ -83,6 +83,7 @@ import { LutechLogo } from './LutechLogo';
 import { ThemeToggle } from './ThemeToggle';
 import { formatWhatsAppNumber } from '../utils/phone';
 import { calculateQueueInfo } from '../utils/queue';
+import { isVideoUrl, parseMediaUrl, handleMediaFileUpload } from '../utils/media';
 
 interface AdminDashboardProps {
   tickets?: ServiceTicket[];
@@ -147,6 +148,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editAfterImage, setEditAfterImage] = useState<string>('');
   const [editReplacedComponents, setEditReplacedComponents] = useState<string>('');
   const [isProcessingPhoto, setIsProcessingPhoto] = useState<boolean>(false);
+  const [mediaProcessingText, setMediaProcessingText] = useState<string>('Mengompres foto...');
 
   // New Technician Modal
   const [isAddingTech, setIsAddingTech] = useState(false);
@@ -668,6 +670,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       createdByName: editingTicket.createdByName || currentStaffUser?.name || 'Admin LUTECH',
       createdById: editingTicket.createdById || currentStaffUser?.id || 'staff-owner-admin',
       diagnosis: editDiagnosis,
+      solutionProvided: editDiagnosis,
       estimatedCompletion: editEstimatedCompletion.trim(),
       sparepartCost: Number(editSparepartCost),
       serviceFee: Number(editServiceFee),
@@ -2736,15 +2739,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   </div>
 
-                  {/* Diagnosis */}
+                  {/* Diagnosis & Solution */}
                   <div className="space-y-1">
-                    <label className="block text-neutral-300 font-medium">Hasil Diagnosa & Analisa Teknisi</label>
+                    <label className="block text-neutral-300 font-medium">Hasil Diagnosa & Solusi / Tindakan Teknisi</label>
                     <textarea
                       rows={3}
                       value={editDiagnosis}
                       onChange={(e) => setEditDiagnosis(e.target.value)}
-                      placeholder="Contoh: Terjadi short pada jalur power 3V/5V motherboard karena korosi..."
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 resize-none"
+                      placeholder="Contoh: Reball chipset VGA, Install Windows 11 Pro 64-bit + Driver Resmi, Ganti pasta thermal Arctic MX-4. Catatan ini langsung tampil di halaman pelacak pelanggan."
+                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 resize-none text-xs"
                     />
                   </div>
 
@@ -2914,18 +2917,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               )}
 
-              {/* ── TAB 3: FOTO DOKUMENTASI ── */}
+              {/* ── TAB 3: FOTO & VIDEO DOKUMENTASI ── */}
               {editModalTab === 'photos' && (
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-neutral-200 flex items-center gap-1.5 text-xs">
                       <Camera className="w-3.5 h-3.5 text-amber-500" />
-                      Dokumentasi Foto (Awal → Progres → Hasil)
+                      <Video className="w-3.5 h-3.5 text-amber-400" />
+                      Dokumentasi Foto & Video (Awal → Progres → Hasil)
                     </span>
                     {isProcessingPhoto && (
                       <span className="text-[10px] text-amber-400 animate-pulse flex items-center gap-1">
                         <RefreshCw className="w-3 h-3 animate-spin" />
-                        Mengompres foto...
+                        {mediaProcessingText || 'Memproses media...'}
                       </span>
                     )}
                   </div>
@@ -2933,62 +2937,158 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {/* Before */}
                     <div className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-2">
-                      <span className="text-[10px] font-bold text-amber-500 uppercase block">1. Kondisi Awal</span>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold text-amber-500 uppercase block">1. Kondisi Awal</span>
+                        {isVideoUrl(editBeforeImage) && (
+                          <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-400 font-bold text-[9px] flex items-center gap-0.5">
+                            <Video className="w-2.5 h-2.5" /> VIDEO
+                          </span>
+                        )}
+                      </div>
                       {editBeforeImage ? (
-                        <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700">
-                          <img src={editBeforeImage} alt="Kondisi Awal" className="w-full h-full object-cover" />
-                          <button type="button" onClick={() => setEditBeforeImage('')} className="absolute top-1 right-1 p-1 rounded-md bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white">
+                        <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700 bg-black flex items-center justify-center">
+                          {parseMediaUrl(editBeforeImage).type !== 'image' ? (
+                            <video src={parseMediaUrl(editBeforeImage).embedUrl} controls className="w-full h-full object-cover" />
+                          ) : (
+                            <img src={editBeforeImage} alt="Kondisi Awal" className="w-full h-full object-cover" />
+                          )}
+                          <button type="button" onClick={() => setEditBeforeImage('')} className="absolute top-1 right-1 p-1 rounded-md bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white z-10">
                             <X className="w-3 h-3" />
                           </button>
                         </div>
                       ) : (
-                        <label className="flex flex-col items-center justify-center p-4 rounded-lg border border-dashed border-neutral-700 hover:border-amber-500 bg-neutral-900 cursor-pointer text-center transition-colors">
-                          <Camera className="w-5 h-5 text-neutral-400 mb-1" />
-                          <span className="text-[10px] text-neutral-400 font-medium">Upload Foto Awal</span>
-                          <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) compressImageFile(f, setEditBeforeImage); }} />
+                        <label className="flex flex-col items-center justify-center p-3.5 rounded-lg border border-dashed border-neutral-700 hover:border-amber-500 bg-neutral-900 cursor-pointer text-center transition-colors">
+                          <div className="flex items-center gap-1.5 mb-1 text-neutral-400">
+                            <Camera className="w-4 h-4" />
+                            <Video className="w-4 h-4 text-amber-500" />
+                          </div>
+                          <span className="text-[10px] text-neutral-300 font-medium">Upload Foto / Video Awal</span>
+                          <span className="text-[9px] text-neutral-500">Foto (JPG/PNG) atau Video MP4/MOV</span>
+                          <input 
+                            type="file" 
+                            accept="image/*,video/mp4,video/webm,video/quicktime,video/*" 
+                            className="hidden" 
+                            onChange={(e) => { 
+                              const f = e.target.files?.[0]; 
+                              if (f) handleMediaFileUpload(f, setEditBeforeImage, setEditBeforeImage, alert, (loading, msg) => {
+                                setIsProcessingPhoto(loading);
+                                setMediaProcessingText(msg || '');
+                              }); 
+                            }} 
+                          />
                         </label>
                       )}
-                      <input type="text" placeholder="Atau paste URL foto..." value={editBeforeImage} onChange={(e) => setEditBeforeImage(e.target.value)} className="w-full px-2 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-[10px] text-neutral-300 focus:outline-none focus:border-amber-500" />
+                      <input 
+                        type="text" 
+                        placeholder="Atau paste URL Foto / Video (YouTube, Drive, MP4)..." 
+                        value={editBeforeImage} 
+                        onChange={(e) => setEditBeforeImage(e.target.value)} 
+                        className="w-full px-2 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-[10px] text-neutral-300 focus:outline-none focus:border-amber-500" 
+                      />
                     </div>
 
                     {/* Progress */}
                     <div className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-2">
-                      <span className="text-[10px] font-bold text-blue-400 uppercase block">2. Progres Pengerjaan</span>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold text-blue-400 uppercase block">2. Progres Pengerjaan</span>
+                        {isVideoUrl(editProgressImage) && (
+                          <span className="px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-400 font-bold text-[9px] flex items-center gap-0.5">
+                            <Video className="w-2.5 h-2.5" /> VIDEO
+                          </span>
+                        )}
+                      </div>
                       {editProgressImage ? (
-                        <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700">
-                          <img src={editProgressImage} alt="Progres" className="w-full h-full object-cover" />
-                          <button type="button" onClick={() => setEditProgressImage('')} className="absolute top-1 right-1 p-1 rounded-md bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white">
+                        <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700 bg-black flex items-center justify-center">
+                          {parseMediaUrl(editProgressImage).type !== 'image' ? (
+                            <video src={parseMediaUrl(editProgressImage).embedUrl} controls className="w-full h-full object-cover" />
+                          ) : (
+                            <img src={editProgressImage} alt="Progres" className="w-full h-full object-cover" />
+                          )}
+                          <button type="button" onClick={() => setEditProgressImage('')} className="absolute top-1 right-1 p-1 rounded-md bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white z-10">
                             <X className="w-3 h-3" />
                           </button>
                         </div>
                       ) : (
-                        <label className="flex flex-col items-center justify-center p-4 rounded-lg border border-dashed border-neutral-700 hover:border-amber-500 bg-neutral-900 cursor-pointer text-center transition-colors">
-                          <Camera className="w-5 h-5 text-neutral-400 mb-1" />
-                          <span className="text-[10px] text-neutral-400 font-medium">Upload Foto Progres</span>
-                          <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) compressImageFile(f, setEditProgressImage); }} />
+                        <label className="flex flex-col items-center justify-center p-3.5 rounded-lg border border-dashed border-neutral-700 hover:border-amber-500 bg-neutral-900 cursor-pointer text-center transition-colors">
+                          <div className="flex items-center gap-1.5 mb-1 text-neutral-400">
+                            <Camera className="w-4 h-4" />
+                            <Video className="w-4 h-4 text-blue-400" />
+                          </div>
+                          <span className="text-[10px] text-neutral-300 font-medium">Upload Foto / Video Progres</span>
+                          <span className="text-[9px] text-neutral-500">Foto (JPG/PNG) atau Video MP4/MOV</span>
+                          <input 
+                            type="file" 
+                            accept="image/*,video/mp4,video/webm,video/quicktime,video/*" 
+                            className="hidden" 
+                            onChange={(e) => { 
+                              const f = e.target.files?.[0]; 
+                              if (f) handleMediaFileUpload(f, setEditProgressImage, setEditProgressImage, alert, (loading, msg) => {
+                                setIsProcessingPhoto(loading);
+                                setMediaProcessingText(msg || '');
+                              }); 
+                            }} 
+                          />
                         </label>
                       )}
-                      <input type="text" placeholder="Atau paste URL foto..." value={editProgressImage} onChange={(e) => setEditProgressImage(e.target.value)} className="w-full px-2 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-[10px] text-neutral-300 focus:outline-none focus:border-amber-500" />
+                      <input 
+                        type="text" 
+                        placeholder="Atau paste URL Foto / Video (YouTube, Drive, MP4)..." 
+                        value={editProgressImage} 
+                        onChange={(e) => setEditProgressImage(e.target.value)} 
+                        className="w-full px-2 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-[10px] text-neutral-300 focus:outline-none focus:border-amber-500" 
+                      />
                     </div>
 
                     {/* After */}
                     <div className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-2">
-                      <span className="text-[10px] font-bold text-emerald-400 uppercase block">3. Hasil Akhir</span>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold text-emerald-400 uppercase block">3. Hasil Akhir</span>
+                        {isVideoUrl(editAfterImage) && (
+                          <span className="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-400 font-bold text-[9px] flex items-center gap-0.5">
+                            <Video className="w-2.5 h-2.5" /> VIDEO
+                          </span>
+                        )}
+                      </div>
                       {editAfterImage ? (
-                        <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700">
-                          <img src={editAfterImage} alt="Hasil Akhir" className="w-full h-full object-cover" />
-                          <button type="button" onClick={() => setEditAfterImage('')} className="absolute top-1 right-1 p-1 rounded-md bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white">
+                        <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700 bg-black flex items-center justify-center">
+                          {parseMediaUrl(editAfterImage).type !== 'image' ? (
+                            <video src={parseMediaUrl(editAfterImage).embedUrl} controls className="w-full h-full object-cover" />
+                          ) : (
+                            <img src={editAfterImage} alt="Hasil Akhir" className="w-full h-full object-cover" />
+                          )}
+                          <button type="button" onClick={() => setEditAfterImage('')} className="absolute top-1 right-1 p-1 rounded-md bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white z-10">
                             <X className="w-3 h-3" />
                           </button>
                         </div>
                       ) : (
-                        <label className="flex flex-col items-center justify-center p-4 rounded-lg border border-dashed border-neutral-700 hover:border-amber-500 bg-neutral-900 cursor-pointer text-center transition-colors">
-                          <Camera className="w-5 h-5 text-neutral-400 mb-1" />
-                          <span className="text-[10px] text-neutral-400 font-medium">Upload Foto Akhir</span>
-                          <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) compressImageFile(f, setEditAfterImage); }} />
+                        <label className="flex flex-col items-center justify-center p-3.5 rounded-lg border border-dashed border-neutral-700 hover:border-amber-500 bg-neutral-900 cursor-pointer text-center transition-colors">
+                          <div className="flex items-center gap-1.5 mb-1 text-neutral-400">
+                            <Camera className="w-4 h-4" />
+                            <Video className="w-4 h-4 text-emerald-400" />
+                          </div>
+                          <span className="text-[10px] text-neutral-300 font-medium">Upload Foto / Video Akhir</span>
+                          <span className="text-[9px] text-neutral-500">Foto (JPG/PNG) atau Video MP4/MOV</span>
+                          <input 
+                            type="file" 
+                            accept="image/*,video/mp4,video/webm,video/quicktime,video/*" 
+                            className="hidden" 
+                            onChange={(e) => { 
+                              const f = e.target.files?.[0]; 
+                              if (f) handleMediaFileUpload(f, setEditAfterImage, setEditAfterImage, alert, (loading, msg) => {
+                                setIsProcessingPhoto(loading);
+                                setMediaProcessingText(msg || '');
+                              }); 
+                            }} 
+                          />
                         </label>
                       )}
-                      <input type="text" placeholder="Atau paste URL foto..." value={editAfterImage} onChange={(e) => setEditAfterImage(e.target.value)} className="w-full px-2 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-[10px] text-neutral-300 focus:outline-none focus:border-amber-500" />
+                      <input 
+                        type="text" 
+                        placeholder="Atau paste URL Foto / Video (YouTube, Drive, MP4)..." 
+                        value={editAfterImage} 
+                        onChange={(e) => setEditAfterImage(e.target.value)} 
+                        className="w-full px-2 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-[10px] text-neutral-300 focus:outline-none focus:border-amber-500" 
+                      />
                     </div>
                   </div>
                 </div>
@@ -3205,39 +3305,67 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 )}
               </div>
 
-              {/* Photos Documentation */}
+              {/* Photos & Videos Documentation */}
               {(viewingDetailTicket.beforeImageUrl || viewingDetailTicket.progressImageUrl || viewingDetailTicket.afterImageUrl) && (
                 <div className="space-y-2">
-                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Dokumentasi Foto Perbaikan</span>
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-neutral-400 uppercase tracking-wider">
+                    <Camera className="w-3.5 h-3.5 text-amber-500" />
+                    <Video className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Dokumentasi Foto & Video Perbaikan</span>
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {viewingDetailTicket.beforeImageUrl && (
                       <div className="space-y-1">
                         <span className="text-[10px] text-neutral-500 font-medium">1. Kondisi Awal Masuk</span>
-                        <img
-                          src={viewingDetailTicket.beforeImageUrl}
-                          alt="Sebelum servis"
-                          className="w-full h-32 object-cover rounded-xl border border-neutral-200 dark:border-neutral-800"
-                        />
+                        {parseMediaUrl(viewingDetailTicket.beforeImageUrl).type !== 'image' ? (
+                          <video
+                            src={parseMediaUrl(viewingDetailTicket.beforeImageUrl).embedUrl}
+                            controls
+                            className="w-full h-32 object-cover rounded-xl border border-neutral-200 dark:border-neutral-800 bg-black"
+                          />
+                        ) : (
+                          <img
+                            src={viewingDetailTicket.beforeImageUrl}
+                            alt="Sebelum servis"
+                            className="w-full h-32 object-cover rounded-xl border border-neutral-200 dark:border-neutral-800"
+                          />
+                        )}
                       </div>
                     )}
                     {viewingDetailTicket.progressImageUrl && (
                       <div className="space-y-1">
-                        <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">2. Proses Diagnosa / Osiloskop</span>
-                        <img
-                          src={viewingDetailTicket.progressImageUrl}
-                          alt="Proses servis"
-                          className="w-full h-32 object-cover rounded-xl border border-neutral-200 dark:border-neutral-800"
-                        />
+                        <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">2. Proses Pengerjaan / Pengujian</span>
+                        {parseMediaUrl(viewingDetailTicket.progressImageUrl).type !== 'image' ? (
+                          <video
+                            src={parseMediaUrl(viewingDetailTicket.progressImageUrl).embedUrl}
+                            controls
+                            className="w-full h-32 object-cover rounded-xl border border-neutral-200 dark:border-neutral-800 bg-black"
+                          />
+                        ) : (
+                          <img
+                            src={viewingDetailTicket.progressImageUrl}
+                            alt="Proses servis"
+                            className="w-full h-32 object-cover rounded-xl border border-neutral-200 dark:border-neutral-800"
+                          />
+                        )}
                       </div>
                     )}
                     {viewingDetailTicket.afterImageUrl && (
                       <div className="space-y-1">
                         <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">3. Hasil Akhir / Running Test</span>
-                        <img
-                          src={viewingDetailTicket.afterImageUrl}
-                          alt="Hasil servis"
-                          className="w-full h-32 object-cover rounded-xl border border-neutral-200 dark:border-neutral-800"
-                        />
+                        {parseMediaUrl(viewingDetailTicket.afterImageUrl).type !== 'image' ? (
+                          <video
+                            src={parseMediaUrl(viewingDetailTicket.afterImageUrl).embedUrl}
+                            controls
+                            className="w-full h-32 object-cover rounded-xl border border-neutral-200 dark:border-neutral-800 bg-black"
+                          />
+                        ) : (
+                          <img
+                            src={viewingDetailTicket.afterImageUrl}
+                            alt="Hasil servis"
+                            className="w-full h-32 object-cover rounded-xl border border-neutral-200 dark:border-neutral-800"
+                          />
+                        )}
                       </div>
                     )}
                   </div>

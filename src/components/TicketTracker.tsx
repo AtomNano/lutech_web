@@ -29,7 +29,9 @@ import {
   X,
   ListOrdered,
   Hourglass,
-  Zap
+  Zap,
+  Play,
+  Camera
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { CompanyInfo, ServiceTicket, TicketStatus } from '../types';
@@ -39,6 +41,7 @@ import { initialCompanyInfo } from '../data/initialData';
 import { EmptyState } from './EmptyState';
 import { formatWhatsAppNumber } from '../utils/phone';
 import { calculateQueueInfo } from '../utils/queue';
+import { isVideoUrl, parseMediaUrl } from '../utils/media';
 
 interface TicketTrackerProps {
   initialSearchQuery?: string;
@@ -153,7 +156,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
   const [copied, setCopied] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [activeMediaTab, setActiveMediaTab] = useState<'all' | 'before' | 'in_progress' | 'result'>('all');
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [selectedMedia, setSelectedMedia] = useState<string | null>(null);
 
   const [allTickets, setAllTickets] = useState<ServiceTicket[]>([]);
   const searchedQueryRef = useRef<string>('');
@@ -421,7 +424,29 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
     safeCompany.dailyCapacity || 2
   );
 
-  const ticketMedia = Array.isArray(ticket?.media) ? ticket.media : [];
+  // Synthesize media items from ticket.media and dedicated stage fields
+  const ticketMedia: Array<{ id: string; url: string; caption: string; stage: 'before' | 'in_progress' | 'result' }> = [
+    ...(Array.isArray(ticket?.media) ? ticket.media : []),
+    ...(ticket?.beforeImageUrl && !ticket?.media?.some(m => m.url === ticket.beforeImageUrl) ? [{
+      id: 'bef-media',
+      url: ticket.beforeImageUrl,
+      caption: 'Kondisi Awal Unit Masuk',
+      stage: 'before' as const
+    }] : []),
+    ...(ticket?.progressImageUrl && !ticket?.media?.some(m => m.url === ticket.progressImageUrl) ? [{
+      id: 'prog-media',
+      url: ticket.progressImageUrl,
+      caption: 'Proses Pengerjaan & Pengujian',
+      stage: 'in_progress' as const
+    }] : []),
+    ...(ticket?.afterImageUrl && !ticket?.media?.some(m => m.url === ticket.afterImageUrl) ? [{
+      id: 'aft-media',
+      url: ticket.afterImageUrl,
+      caption: 'Hasil Akhir Servis Selesai',
+      stage: 'result' as const
+    }] : []),
+  ];
+
   const filteredMedia = ticketMedia.filter(m => {
     if (activeMediaTab === 'all') return true;
     return m.stage === activeMediaTab;
@@ -881,8 +906,20 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>Solusi & Tindakan Teknisi</span>
                   </div>
-                  <p className="text-neutral-700 dark:text-neutral-300 leading-relaxed">
-                    {ticket.solutionProvided || ticket.diagnosedProblem || 'Sedang dalam tahap analisa jalur komponen dan pengukuran multimeter.'}
+                  <p className="text-neutral-700 dark:text-neutral-300 leading-relaxed font-medium">
+                    {ticket.solutionProvided || ticket.diagnosis || ticket.diagnosedProblem || (
+                      ticket.status === 'pending'
+                        ? 'Unit berada dalam antrean pengerjaan. Analisa teknis dan catatan tindakan akan diinput teknisi saat proses diagnosa dimulai.'
+                        : (ticket.status === 'diagnosing' || ticket.status === 'waiting_approval')
+                          ? 'Teknisi sedang melakukan pengecekan menyeluruh pada unit. Hasil diagnosa & estimasi tindakan akan diinput teknisi.'
+                          : (ticket.status === 'in_progress' || ticket.status === 'repairing')
+                            ? 'Unit sedang dalam penanganan teknisi sesuai keluhan yang dilaporkan. Rincian solusi & penggantian komponen akan dicatat teknisi setelah pengerjaan.'
+                            : (ticket.status === 'qc_testing' || ticket.status === 'testing')
+                              ? 'Perbaikan telah selesai dieksekusi. Unit saat ini sedang menjalani tahap Quality Control (QC) dan uji performa.'
+                              : (ticket.status === 'completed' || ticket.status === 'ready_for_pickup')
+                                ? 'Seluruh tindakan perbaikan telah selesai dilaksanakan dan unit telah siap.'
+                                : 'Belum ada catatan diagnosa khusus dari teknisi.'
+                    )}
                   </p>
                   <div className="text-[11px] text-neutral-600 dark:text-neutral-400 pt-1">
                     <span>Teknisi Penangung Jawab: <strong className="text-neutral-900 dark:text-neutral-200">{(ticket.assignedTechnician || ticket.technicianName || 'Tim Teknisi LUTECH')}</strong></span>
@@ -925,25 +962,49 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
 
               {filteredMedia.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                  {filteredMedia.map((m) => (
-                    <div 
-                      key={m.id}
-                      onClick={() => setSelectedImage(m.url)}
-                      className="group relative rounded-xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-950 cursor-pointer aspect-video"
-                    >
-                      <img 
-                        src={m.url} 
-                        alt={m.caption} 
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex flex-col justify-end p-2.5">
-                        <span className="text-[10px] font-bold text-amber-300 uppercase">
-                          {m.stage === 'before' ? 'Kondisi Awal' : m.stage === 'in_progress' ? 'Pengerjaan' : 'Hasil Akhir'}
-                        </span>
-                        <p className="text-[11px] text-white font-medium line-clamp-1">{m.caption}</p>
+                  {filteredMedia.map((m) => {
+                    const parsed = parseMediaUrl(m.url);
+                    const isVideo = parsed.type !== 'image';
+                    return (
+                      <div 
+                        key={m.id}
+                        onClick={() => setSelectedMedia(m.url)}
+                        className="group relative rounded-xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-950 cursor-pointer aspect-video"
+                      >
+                        {isVideo ? (
+                          <div className="w-full h-full relative bg-neutral-900 flex items-center justify-center">
+                            {parsed.type === 'video' ? (
+                              <video src={parsed.embedUrl} className="w-full h-full object-cover opacity-80" preload="metadata" />
+                            ) : (
+                              <div className="w-full h-full bg-neutral-900 flex items-center justify-center">
+                                <Video className="w-10 h-10 text-amber-500/70" />
+                              </div>
+                            )}
+                            <div className="absolute inset-0 flex items-center justify-center">
+                              <span className="w-10 h-10 rounded-full bg-amber-500/90 text-neutral-950 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                                <Play className="w-4 h-4 fill-current ml-0.5" />
+                              </span>
+                            </div>
+                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-[10px] font-bold text-amber-400 flex items-center gap-1 border border-amber-500/30">
+                              <Video className="w-3 h-3" /> VIDEO
+                            </span>
+                          </div>
+                        ) : (
+                          <img 
+                            src={m.url} 
+                            alt={m.caption} 
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex flex-col justify-end p-2.5">
+                          <span className="text-[10px] font-bold text-amber-300 uppercase">
+                            {m.stage === 'before' ? 'Kondisi Awal' : m.stage === 'in_progress' ? 'Pengerjaan' : 'Hasil Akhir'}
+                          </span>
+                          <p className="text-[11px] text-white font-medium line-clamp-1">{m.caption}</p>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="p-8 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-dashed border-neutral-300 dark:border-neutral-800 text-center space-y-2">
@@ -1133,23 +1194,59 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
         </div>
       )}
 
-      {/* Image Preview Modal */}
-      {selectedImage && (
-        <div 
-          onClick={() => setSelectedImage(null)}
-          className="fixed inset-0 z-50 bg-neutral-950/90 backdrop-blur-md flex items-center justify-center p-4"
-        >
-          <div className="relative max-w-3xl max-h-[90vh] overflow-hidden rounded-2xl border border-neutral-800">
-            <img src={selectedImage} alt="Preview Dokumentasi" className="w-full h-auto object-contain max-h-[85vh]" />
-            <button
-              onClick={() => setSelectedImage(null)}
-              className="absolute top-3 right-3 px-3 py-1 rounded-full bg-neutral-900/80 text-white text-xs font-bold"
+      {/* Media Preview Modal (Foto / Video / YouTube / Drive) */}
+      {selectedMedia && (() => {
+        const parsed = parseMediaUrl(selectedMedia);
+        return (
+          <div 
+            onClick={() => setSelectedMedia(null)}
+            className="fixed inset-0 z-50 bg-neutral-950/90 backdrop-blur-md flex items-center justify-center p-4"
+          >
+            <div 
+              className="relative max-w-4xl w-full max-h-[90vh] overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-950 shadow-2xl flex flex-col"
+              onClick={e => e.stopPropagation()}
             >
-              Tutup ✕
-            </button>
+              <div className="flex items-center justify-between px-4 py-3 bg-neutral-900 border-b border-neutral-800">
+                <span className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                  {parsed.type !== 'image' ? <Video className="w-4 h-4 text-amber-500" /> : <Camera className="w-4 h-4 text-amber-500" />}
+                  {parsed.type !== 'image' ? 'Video Dokumentasi Servis LUTECH' : 'Foto Dokumentasi Servis LUTECH'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMedia(null)}
+                  className="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white text-xs font-bold transition-colors cursor-pointer"
+                >
+                  Tutup ✕
+                </button>
+              </div>
+
+              <div className="p-2 flex items-center justify-center bg-black max-h-[82vh] overflow-auto">
+                {parsed.type === 'youtube' || parsed.type === 'drive' ? (
+                  <iframe 
+                    src={parsed.embedUrl} 
+                    className="w-full aspect-video rounded-lg min-h-[300px] sm:min-h-[450px]" 
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+                    allowFullScreen 
+                  />
+                ) : parsed.type === 'video' ? (
+                  <video 
+                    src={parsed.embedUrl} 
+                    controls 
+                    autoPlay 
+                    className="w-full max-h-[78vh] rounded-lg object-contain" 
+                  />
+                ) : (
+                  <img 
+                    src={parsed.rawUrl} 
+                    alt="Preview Dokumentasi" 
+                    className="w-full h-auto object-contain max-h-[78vh] rounded-lg" 
+                  />
+                )}
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Xendit Payment Success Celebratory Modal */}
       {showPaymentSuccessModal && ticket && (
