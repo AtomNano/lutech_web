@@ -149,6 +149,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editReplacedComponents, setEditReplacedComponents] = useState<string>('');
   const [isProcessingPhoto, setIsProcessingPhoto] = useState<boolean>(false);
   const [mediaProcessingText, setMediaProcessingText] = useState<string>('Mengompres foto...');
+  const [uploadSlots, setUploadSlots] = useState<{ [key: string]: { loading: boolean; percent: number; text: string } }>({});
+  const [isSavingTicket, setIsSavingTicket] = useState<boolean>(false);
+
+  const isAnyUploading = Object.values(uploadSlots).some(s => s.loading);
+
+  const handleSlotUpload = async (slotKey: 'before' | 'progress' | 'after', file: File) => {
+    if (!file) return;
+    await handleMediaFileUpload(
+      file,
+      (uploadedUrl) => {
+        if (slotKey === 'before') setEditBeforeImage(uploadedUrl);
+        if (slotKey === 'progress') setEditProgressImage(uploadedUrl);
+        if (slotKey === 'after') setEditAfterImage(uploadedUrl);
+      },
+      (err) => {
+        alert(`Gagal mengunggah media: ${err}`);
+      },
+      (isLoading, percent, message) => {
+        setUploadSlots(prev => ({
+          ...prev,
+          [slotKey]: { loading: isLoading, percent, text: message }
+        }));
+      }
+    );
+  };
 
   // New Technician Modal
   const [isAddingTech, setIsAddingTech] = useState(false);
@@ -644,69 +669,85 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setEditReplacedComponents(ticket.replacedComponents ? ticket.replacedComponents.join(', ') : '');
   };
 
-  const handleSaveTicket = () => {
+  const handleSaveTicket = async () => {
     if (!editingTicket) return;
+    setIsSavingTicket(true);
 
-    const total = Number(editSparepartCost) + Number(editServiceFee);
+    try {
+      const total = Number(editSparepartCost) + Number(editServiceFee);
 
-    let updatedLogs = [...editingTicket.progressLog];
-    if (newProgressNote.trim()) {
-      updatedLogs.push({
-        id: `log-${Date.now()}`,
-        timestamp: new Date().toISOString().replace('T', ' ').slice(0, 16),
+      let updatedLogs = [...editingTicket.progressLog];
+      if (newProgressNote.trim()) {
+        updatedLogs.push({
+          id: `log-${Date.now()}`,
+          timestamp: new Date().toISOString().replace('T', ' ').slice(0, 16),
+          status: editStatus,
+          title: `Pembaruan: ${editStatus.replace('_', ' ').toUpperCase()}`,
+          description: newProgressNote.trim(),
+          technicianName: newProgressTech || 'Admin LUTECH'
+        });
+      }
+
+      const replacedList = editReplacedComponents.split(',').map(s => s.trim()).filter(Boolean);
+
+      const updatePayload: Partial<ServiceTicket> = {
         status: editStatus,
-        title: `Pembaruan: ${editStatus.replace('_', ' ').toUpperCase()}`,
-        description: newProgressNote.trim(),
-        technicianName: newProgressTech || 'Admin LUTECH'
-      });
+        assignedTechnician: editTechnician,
+        technicianName: editTechnician,
+        createdByName: editingTicket.createdByName || currentStaffUser?.name || 'Admin LUTECH',
+        createdById: editingTicket.createdById || currentStaffUser?.id || 'staff-owner-admin',
+        diagnosis: editDiagnosis,
+        solutionProvided: editDiagnosis,
+        estimatedCompletion: editEstimatedCompletion.trim(),
+        sparepartCost: Number(editSparepartCost),
+        serviceFee: Number(editServiceFee),
+        totalFee: total,
+        warranty: editWarranty,
+        paymentStatus: editPaymentStatus,
+        paidAmount: editPaymentStatus === 'paid' ? total : 0,
+        beforeImageUrl: editBeforeImage,
+        progressImageUrl: editProgressImage,
+        afterImageUrl: editAfterImage,
+        replacedComponents: replacedList,
+        progressLog: updatedLogs,
+        completedDate: editStatus === 'completed' ? new Date().toISOString().replace('T', ' ').slice(0, 10) : (editingTicket.completedDate || '')
+      };
+
+      // 1. Update local storage
+      const savedTicket = StorageService.updateTicket(editingTicket.id, updatePayload);
+
+      // 2. Direct await sync to MySQL backend server
+      const syncResult = await ApiService.updateTicket(editingTicket.id, updatePayload);
+      if (!syncResult.success) {
+        console.warn("Backend MySQL sync notification:", syncResult.error);
+      }
+
+      if (savedTicket && editingTicket.status !== editStatus) {
+        // Trigger notification if status changed
+        fetch('/api/notify-ticket-update', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ticketId: editingTicket.id,
+            customerName: editingTicket.customerName,
+            customerPhone: editingTicket.customerPhone,
+            deviceBrand: editingTicket.deviceBrand,
+            oldStatus: editingTicket.status,
+            newStatus: editStatus,
+            progressNote: newProgressNote,
+            webhookUrl: safeCompany.whatsappWebhookUrl,
+            webhookToken: safeCompany.whatsappWebhookToken
+          })
+        }).catch(err => console.error("Failed to trigger update webhook:", err));
+      }
+
+      setEditingTicket(null);
+      onRefreshData();
+    } catch (err: any) {
+      alert(`Gagal menyimpan data: ${err.message || err}`);
+    } finally {
+      setIsSavingTicket(false);
     }
-
-    const replacedList = editReplacedComponents.split(',').map(s => s.trim()).filter(Boolean);
-
-    const savedTicket = StorageService.updateTicket(editingTicket.id, {
-      status: editStatus,
-      assignedTechnician: editTechnician,
-      technicianName: editTechnician,
-      createdByName: editingTicket.createdByName || currentStaffUser?.name || 'Admin LUTECH',
-      createdById: editingTicket.createdById || currentStaffUser?.id || 'staff-owner-admin',
-      diagnosis: editDiagnosis,
-      solutionProvided: editDiagnosis,
-      estimatedCompletion: editEstimatedCompletion.trim(),
-      sparepartCost: Number(editSparepartCost),
-      serviceFee: Number(editServiceFee),
-      totalFee: total,
-      warranty: editWarranty,
-      paymentStatus: editPaymentStatus,
-      paidAmount: editPaymentStatus === 'paid' ? total : 0,
-      beforeImageUrl: editBeforeImage,
-      progressImageUrl: editProgressImage,
-      afterImageUrl: editAfterImage,
-      replacedComponents: replacedList,
-      progressLog: updatedLogs,
-      completedDate: editStatus === 'completed' ? new Date().toISOString().replace('T', ' ').slice(0, 10) : (editingTicket.completedDate || '')
-    });
-
-    if (savedTicket && editingTicket.status !== editStatus) {
-      // Trigger notification if status changed
-      fetch('/api/notify-ticket-update', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ticketId: editingTicket.id,
-          customerName: editingTicket.customerName,
-          customerPhone: editingTicket.customerPhone,
-          deviceBrand: editingTicket.deviceBrand,
-          oldStatus: editingTicket.status,
-          newStatus: editStatus,
-          progressNote: newProgressNote,
-          webhookUrl: safeCompany.whatsappWebhookUrl,
-          webhookToken: safeCompany.whatsappWebhookToken
-        })
-      }).catch(err => console.error("Failed to trigger update webhook:", err));
-    }
-
-    setEditingTicket(null);
-    onRefreshData();
   };
 
   const handleAddTechnician = (e: React.FormEvent) => {
@@ -2926,16 +2967,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <Video className="w-3.5 h-3.5 text-amber-400" />
                       Dokumentasi Foto & Video (Awal → Progres → Hasil)
                     </span>
-                    {isProcessingPhoto && (
-                      <span className="text-[10px] text-amber-400 animate-pulse flex items-center gap-1">
+                    {isAnyUploading && (
+                      <span className="text-[10px] text-amber-400 animate-pulse flex items-center gap-1 font-semibold">
                         <RefreshCw className="w-3 h-3 animate-spin" />
-                        {mediaProcessingText || 'Memproses media...'}
+                        Sedang mengunggah media ke server...
                       </span>
                     )}
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {/* Before */}
+                    {/* 1. Before */}
                     <div className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-bold text-amber-500 uppercase block">1. Kondisi Awal</span>
@@ -2945,7 +2986,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </span>
                         )}
                       </div>
-                      {editBeforeImage ? (
+
+                      {uploadSlots['before']?.loading ? (
+                        <div className="relative aspect-video rounded-lg overflow-hidden border border-amber-500/50 bg-neutral-900 flex flex-col items-center justify-center p-3 text-center">
+                          <RefreshCw className="w-5 h-5 text-amber-500 animate-spin mb-1.5" />
+                          <span className="text-xs font-bold text-amber-400 font-mono">
+                            {uploadSlots['before'].percent}%
+                          </span>
+                          <span className="text-[10px] text-neutral-300 mt-1 line-clamp-1 px-2">
+                            {uploadSlots['before'].text || 'Mengunggah file...'}
+                          </span>
+                          <div className="w-full bg-neutral-800 h-1.5 rounded-full mt-2 overflow-hidden max-w-[85%]">
+                            <div 
+                              className="bg-gradient-to-r from-amber-500 to-yellow-400 h-full transition-all duration-200" 
+                              style={{ width: `${uploadSlots['before'].percent}%` }}
+                            />
+                          </div>
+                        </div>
+                      ) : editBeforeImage ? (
                         <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700 bg-black flex items-center justify-center">
                           {parseMediaUrl(editBeforeImage).type !== 'image' ? (
                             <video src={parseMediaUrl(editBeforeImage).embedUrl} controls className="w-full h-full object-cover" />
@@ -2968,12 +3026,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             type="file" 
                             accept="image/*,video/mp4,video/webm,video/quicktime,video/*" 
                             className="hidden" 
+                            disabled={uploadSlots['before']?.loading}
                             onChange={(e) => { 
                               const f = e.target.files?.[0]; 
-                              if (f) handleMediaFileUpload(f, setEditBeforeImage, setEditBeforeImage, alert, (loading, msg) => {
-                                setIsProcessingPhoto(loading);
-                                setMediaProcessingText(msg || '');
-                              }); 
+                              if (f) handleSlotUpload('before', f); 
+                              e.target.value = '';
                             }} 
                           />
                         </label>
@@ -2987,7 +3044,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       />
                     </div>
 
-                    {/* Progress */}
+                    {/* 2. Progress */}
                     <div className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-bold text-blue-400 uppercase block">2. Progres Pengerjaan</span>
@@ -2997,7 +3054,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </span>
                         )}
                       </div>
-                      {editProgressImage ? (
+
+                      {uploadSlots['progress']?.loading ? (
+                        <div className="relative aspect-video rounded-lg overflow-hidden border border-blue-500/50 bg-neutral-900 flex flex-col items-center justify-center p-3 text-center">
+                          <RefreshCw className="w-5 h-5 text-blue-400 animate-spin mb-1.5" />
+                          <span className="text-xs font-bold text-blue-400 font-mono">
+                            {uploadSlots['progress'].percent}%
+                          </span>
+                          <span className="text-[10px] text-neutral-300 mt-1 line-clamp-1 px-2">
+                            {uploadSlots['progress'].text || 'Mengunggah file...'}
+                          </span>
+                          <div className="w-full bg-neutral-800 h-1.5 rounded-full mt-2 overflow-hidden max-w-[85%]">
+                            <div 
+                              className="bg-gradient-to-r from-blue-500 to-cyan-400 h-full transition-all duration-200" 
+                              style={{ width: `${uploadSlots['progress'].percent}%` }}
+                            />
+                          </div>
+                        </div>
+                      ) : editProgressImage ? (
                         <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700 bg-black flex items-center justify-center">
                           {parseMediaUrl(editProgressImage).type !== 'image' ? (
                             <video src={parseMediaUrl(editProgressImage).embedUrl} controls className="w-full h-full object-cover" />
@@ -3020,12 +3094,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             type="file" 
                             accept="image/*,video/mp4,video/webm,video/quicktime,video/*" 
                             className="hidden" 
+                            disabled={uploadSlots['progress']?.loading}
                             onChange={(e) => { 
                               const f = e.target.files?.[0]; 
-                              if (f) handleMediaFileUpload(f, setEditProgressImage, setEditProgressImage, alert, (loading, msg) => {
-                                setIsProcessingPhoto(loading);
-                                setMediaProcessingText(msg || '');
-                              }); 
+                              if (f) handleSlotUpload('progress', f); 
+                              e.target.value = '';
                             }} 
                           />
                         </label>
@@ -3039,7 +3112,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       />
                     </div>
 
-                    {/* After */}
+                    {/* 3. After */}
                     <div className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-bold text-emerald-400 uppercase block">3. Hasil Akhir</span>
@@ -3049,7 +3122,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </span>
                         )}
                       </div>
-                      {editAfterImage ? (
+
+                      {uploadSlots['after']?.loading ? (
+                        <div className="relative aspect-video rounded-lg overflow-hidden border border-emerald-500/50 bg-neutral-900 flex flex-col items-center justify-center p-3 text-center">
+                          <RefreshCw className="w-5 h-5 text-emerald-400 animate-spin mb-1.5" />
+                          <span className="text-xs font-bold text-emerald-400 font-mono">
+                            {uploadSlots['after'].percent}%
+                          </span>
+                          <span className="text-[10px] text-neutral-300 mt-1 line-clamp-1 px-2">
+                            {uploadSlots['after'].text || 'Mengunggah file...'}
+                          </span>
+                          <div className="w-full bg-neutral-800 h-1.5 rounded-full mt-2 overflow-hidden max-w-[85%]">
+                            <div 
+                              className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full transition-all duration-200" 
+                              style={{ width: `${uploadSlots['after'].percent}%` }}
+                            />
+                          </div>
+                        </div>
+                      ) : editAfterImage ? (
                         <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-700 bg-black flex items-center justify-center">
                           {parseMediaUrl(editAfterImage).type !== 'image' ? (
                             <video src={parseMediaUrl(editAfterImage).embedUrl} controls className="w-full h-full object-cover" />
@@ -3072,12 +3162,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             type="file" 
                             accept="image/*,video/mp4,video/webm,video/quicktime,video/*" 
                             className="hidden" 
+                            disabled={uploadSlots['after']?.loading}
                             onChange={(e) => { 
                               const f = e.target.files?.[0]; 
-                              if (f) handleMediaFileUpload(f, setEditAfterImage, setEditAfterImage, alert, (loading, msg) => {
-                                setIsProcessingPhoto(loading);
-                                setMediaProcessingText(msg || '');
-                              }); 
+                              if (f) handleSlotUpload('after', f); 
+                              e.target.value = '';
                             }} 
                           />
                         </label>
@@ -3100,8 +3189,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-t border-neutral-800 bg-neutral-950 shrink-0 gap-2">
               <button
                 type="button"
+                disabled={isAnyUploading || isSavingTicket}
                 onClick={() => setEditingTicket(null)}
-                className="px-4 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-semibold text-xs"
+                className="px-4 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 text-neutral-300 font-semibold text-xs transition-colors"
               >
                 Batal
               </button>
@@ -3109,6 +3199,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  disabled={isAnyUploading || isSavingTicket}
                   onClick={() => {
                     handleSaveTicket();
                     if (editingTicket) {
@@ -3124,7 +3215,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       });
                     }
                   }}
-                  className="px-3 py-2.5 rounded-xl bg-pink-500/10 hover:bg-pink-500/20 text-pink-400 border border-pink-500/30 font-bold text-xs flex items-center gap-1.5 transition-colors"
+                  className="px-3 py-2.5 rounded-xl bg-pink-500/10 hover:bg-pink-500/20 disabled:opacity-50 text-pink-400 border border-pink-500/30 font-bold text-xs flex items-center gap-1.5 transition-colors"
                 >
                   <Instagram className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Portofolio</span>
@@ -3132,8 +3223,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 <button
                   type="button"
+                  disabled={isAnyUploading || isSavingTicket}
                   onClick={() => sendWhatsAppUpdate(editingTicket)}
-                  className="px-3 py-2.5 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 font-bold text-xs flex items-center gap-1.5 transition-colors"
+                  className="px-3 py-2.5 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 disabled:opacity-50 text-emerald-400 border border-emerald-500/30 font-bold text-xs flex items-center gap-1.5 transition-colors"
                 >
                   <MessageCircle className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Kirim WA</span>
@@ -3141,11 +3233,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 <button
                   type="button"
+                  disabled={isAnyUploading || isSavingTicket}
                   onClick={handleSaveTicket}
-                  className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-amber-900/20"
+                  className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 disabled:cursor-not-allowed text-neutral-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-amber-900/20 transition-all cursor-pointer"
                 >
-                  <Save className="w-3.5 h-3.5" />
-                  Simpan
+                  {isSavingTicket ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Menyimpan ke Server...</span>
+                    </>
+                  ) : isAnyUploading ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Mengunggah Media...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-3.5 h-3.5" />
+                      <span>Simpan Perubahan</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>

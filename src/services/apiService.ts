@@ -211,15 +211,22 @@ export const ApiService = {
     }
   },
 
-  async updateTicket(id: string, updates: Partial<ServiceTicket>): Promise<void> {
+  async updateTicket(id: string, updates: Partial<ServiceTicket>): Promise<{ success: boolean; error?: string; ticket?: ServiceTicket }> {
     try {
-      await fetch(`${API_BASE}/tickets/${encodeURIComponent(id)}`, {
+      const res = await fetch(`${API_BASE}/tickets/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: getAuthHeaders(),
         body: JSON.stringify(updates)
       });
-    } catch (e) {
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        console.error('Failed to update ticket in MySQL:', data.error || res.statusText);
+        return { success: false, error: data.error || `HTTP ${res.status}: Gagal memperbarui data di server.` };
+      }
+      return { success: true, ticket: data.ticket };
+    } catch (e: any) {
       console.error('Failed to update ticket in MySQL:', e);
+      return { success: false, error: e.message || 'Koneksi ke server database backend gagal.' };
     }
   },
 

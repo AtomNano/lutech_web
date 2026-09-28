@@ -1,4 +1,5 @@
 import { FirebaseService } from './firebaseService';
+import { isVideoUrl } from '../utils/media';
 import { 
   CompanyInfo, 
   FaqItem,
@@ -261,7 +262,7 @@ export const StorageService = {
     if (updated.beforeImageUrl && !mediaList.some(m => m.url === updated.beforeImageUrl)) {
       mediaList.push({
         id: `med-bef-${Date.now()}`,
-        type: 'image',
+        type: isVideoUrl(updated.beforeImageUrl) ? 'video' : 'image',
         url: updated.beforeImageUrl,
         caption: `Kondisi Awal Unit (${updated.deviceBrand})`,
         stage: 'before',
@@ -271,7 +272,7 @@ export const StorageService = {
     if (updated.progressImageUrl && !mediaList.some(m => m.url === updated.progressImageUrl)) {
       mediaList.push({
         id: `med-prog-${Date.now()}`,
-        type: 'image',
+        type: isVideoUrl(updated.progressImageUrl) ? 'video' : 'image',
         url: updated.progressImageUrl,
         caption: `Proses Servis & Komponen Pengganti`,
         stage: 'in_progress',
@@ -281,7 +282,7 @@ export const StorageService = {
     if (updated.afterImageUrl && !mediaList.some(m => m.url === updated.afterImageUrl)) {
       mediaList.push({
         id: `med-aft-${Date.now()}`,
-        type: 'image',
+        type: isVideoUrl(updated.afterImageUrl) ? 'video' : 'image',
         url: updated.afterImageUrl,
         caption: `Unit Selesai & Berfungsi Normal`,
         stage: 'result',

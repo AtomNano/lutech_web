@@ -1,5 +1,7 @@
 import express from 'express';
 import path from 'path';
+import fs from 'fs';
+import multer from 'multer';
 import dotenv from 'dotenv';
 import nodemailer from 'nodemailer';
 import { exec } from 'child_process';
@@ -197,8 +199,63 @@ async function startServer() {
 
   await testDbConnection();
 
-  app.use(express.json({ limit: '50mb' }));
-  app.use(express.urlencoded({ limit: '50mb', extended: true }));
+  app.use(express.json({ limit: '100mb' }));
+  app.use(express.urlencoded({ limit: '100mb', extended: true }));
+
+  // Dedicated uploads directory for videos & photos
+  const uploadsDir = path.join(process.cwd(), 'uploads');
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
+  app.use('/uploads', express.static(uploadsDir, {
+    maxAge: '30d',
+    setHeaders: (res) => {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    }
+  }));
+
+  const uploadStorage = multer.diskStorage({
+    destination: (req, file, cb) => {
+      if (!fs.existsSync(uploadsDir)) {
+        fs.mkdirSync(uploadsDir, { recursive: true });
+      }
+      cb(null, uploadsDir);
+    },
+    filename: (req, file, cb) => {
+      const ext = path.extname(file.originalname).toLowerCase() || '.bin';
+      const safeBase = path.basename(file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 30);
+      const uniqueName = `${Date.now()}-${safeBase || 'file'}-${Math.random().toString(36).substring(2, 7)}${ext}`;
+      cb(null, uniqueName);
+    }
+  });
+
+  const upload = multer({
+    storage: uploadStorage,
+    limits: {
+      fileSize: 100 * 1024 * 1024 // 100MB limit
+    }
+  });
+
+  app.post('/api/upload', (req, res) => {
+    upload.single('file')(req, res, (err: any) => {
+      if (err) {
+        console.error('File upload error:', err);
+        return res.status(400).json({ success: false, error: err.message || 'Gagal mengunggah file.' });
+      }
+      if (!req.file) {
+        return res.status(400).json({ success: false, error: 'Tidak ada file yang dipilih.' });
+      }
+      const fileUrl = `/uploads/${req.file.filename}`;
+      res.json({
+        success: true,
+        url: fileUrl,
+        filename: req.file.filename,
+        mimetype: req.file.mimetype,
+        size: req.file.size
+      });
+    });
+  });
 
   // Health check with MySQL status
   app.get('/api/health', async (req, res) => {
