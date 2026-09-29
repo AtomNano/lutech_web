@@ -178,7 +178,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
               <button
                 id="hero-view-portfolio-btn"
-                onClick={handlePortfolio}
+                onClick={() => handlePortfolio()}
                 className="w-full sm:w-auto px-5 py-3.5 rounded-xl bg-white hover:bg-neutral-100 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 hover:border-amber-500/60 text-neutral-800 dark:text-neutral-200 hover:text-neutral-950 dark:hover:text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all group shadow-sm"
               >
                 <Instagram className="w-4 h-4 text-pink-600 dark:text-neutral-400 group-hover:scale-110 transition-transform" />
@@ -290,7 +290,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     <div className="w-full h-1.5 bg-neutral-200 dark:bg-[#2B2B2B] rounded-full overflow-hidden">
                       <div 
                         className="h-full bg-gradient-to-r from-amber-500 to-[#FFC107] rounded-full" 
-                        style={{ width: activeTicket.status === 'completed' ? '100%' : (activeTicket.status === 'ready_for_pickup' || activeTicket.status === 'ready') ? '90%' : (activeTicket.status === 'testing' || activeTicket.status === 'qc_testing') ? '80%' : (activeTicket.status === 'in_progress' || activeTicket.status === 'repairing') ? '65%' : '35%' }}
+                        style={{ width: activeTicket.status === 'completed' ? '100%' : (activeTicket.status === 'ready_for_pickup' || (activeTicket.status as string) === 'ready') ? '90%' : (activeTicket.status === 'testing' || activeTicket.status === 'qc_testing') ? '80%' : (activeTicket.status === 'in_progress' || activeTicket.status === 'repairing') ? '65%' : '35%' }}
                       />
                     </div>
                   </div>

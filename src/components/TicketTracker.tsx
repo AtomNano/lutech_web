@@ -425,7 +425,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
   );
 
   // Synthesize media items from ticket.media and dedicated stage fields
-  const ticketMedia: Array<{ id: string; url: string; caption: string; stage: 'before' | 'in_progress' | 'result' }> = [
+  const ticketMedia: Array<{ id: string; url: string; caption?: string; stage?: 'before' | 'in_progress' | 'result' | 'after' }> = [
     ...(Array.isArray(ticket?.media) ? ticket.media : []),
     ...(ticket?.beforeImageUrl && !ticket?.media?.some(m => m.url === ticket.beforeImageUrl) ? [{
       id: 'bef-media',
@@ -449,6 +449,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
 
   const filteredMedia = ticketMedia.filter(m => {
     if (activeMediaTab === 'all') return true;
+    if (activeMediaTab === 'result') return m.stage === 'result' || m.stage === 'after';
     return m.stage === activeMediaTab;
   });
 
