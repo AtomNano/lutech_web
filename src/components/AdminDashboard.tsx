@@ -139,6 +139,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editServiceFee, setEditServiceFee] = useState<number>(0);
   const [editWarranty, setEditWarranty] = useState<string>('');
   const [editPaymentStatus, setEditPaymentStatus] = useState<PaymentStatus>('unpaid');
+  const [editPaymentMethod, setEditPaymentMethod] = useState<PaymentMethod>('cash');
   const [editEstimatedCompletion, setEditEstimatedCompletion] = useState<string>('');
   const [newProgressNote, setNewProgressNote] = useState<string>('');
   const [newProgressTech, setNewProgressTech] = useState<string>('');
@@ -658,6 +659,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setEditServiceFee(ticket.serviceFee || ticket.laborFee || 0);
     setEditWarranty(ticket.warranty || '30 Hari Garansi Resmi LUTECH');
     setEditPaymentStatus(ticket.paymentStatus);
+    setEditPaymentMethod(ticket.paymentMethod || 'cash');
     setEditEstimatedCompletion(ticket.estimatedCompletion || '');
     setNewProgressNote('');
     setNewProgressTech(ticket.assignedTechnician || currentStaffUser?.name || 'Tim Teknisi LUTECH');
@@ -705,7 +707,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         totalFee: total,
         warranty: editWarranty,
         paymentStatus: editPaymentStatus,
+        paymentMethod: editPaymentStatus === 'paid' ? editPaymentMethod : (editingTicket.paymentMethod || 'cash'),
         paidAmount: editPaymentStatus === 'paid' ? total : 0,
+        paymentDate: editPaymentStatus === 'paid' ? (editingTicket.paymentDate || new Date().toISOString()) : editingTicket.paymentDate,
         beforeImageUrl: editBeforeImage,
         progressImageUrl: editProgressImage,
         afterImageUrl: editAfterImage,
@@ -2524,6 +2528,58 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
+              {/* QRIS Status Toggle (Bekukan Sementara / Aktifkan) */}
+              <div className="p-4 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <QrCode className="w-4 h-4 text-amber-500" />
+                      <span className="font-bold text-xs sm:text-sm text-white">Status Pembayaran QRIS Pelanggan:</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                        tempCompanyInfo.enableQris 
+                          ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' 
+                          : 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+                      }`}>
+                        {tempCompanyInfo.enableQris ? '● AKTIF (Bisa Di-scan)' : '❄ DIBEKUKAN SEMENTARA'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-neutral-400">
+                      {tempCompanyInfo.enableQris 
+                        ? 'QRIS aktif di web. Pelanggan dapat scan barcode QRIS langsung untuk membayar.' 
+                        : 'QRIS dinonaktifkan sementara dari web pelanggan untuk kemudahan kasir fisik. File barcode tetap tersimpan aman.'}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nextState = !tempCompanyInfo.enableQris;
+                      setTempCompanyInfo(prev => ({ ...prev, enableQris: nextState }));
+                      await FirebaseService.updateCompanyInfo({ enableQris: nextState });
+                      const current = StorageService.getCompanyInfo();
+                      StorageService.saveCompanyInfo({ ...current, enableQris: nextState });
+                      onRefreshData();
+                    }}
+                    className={`px-3.5 py-2 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0 ${
+                      tempCompanyInfo.enableQris 
+                        ? 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/40' 
+                        : 'bg-emerald-500 hover:bg-emerald-400 text-neutral-950 shadow-md active:scale-95'
+                    }`}
+                  >
+                    {tempCompanyInfo.enableQris ? (
+                      <>
+                        <span>❄ Bekukan QRIS Sementara</span>
+                      </>
+                    ) : (
+                      <>
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        <span>Aktifkan QRIS Sekarang</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
               {/* QRIS Upload Component with Firestore Synchronization */}
               <QrisUploadField
                 value={tempCompanyInfo.qrisImageUrl || ''}
@@ -2854,8 +2910,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   </div>
 
+                  {/* Quick Cashier Action: Terima Tunai di Meja Kasir */}
+                  <div className="p-3.5 rounded-xl bg-gradient-to-r from-emerald-500/10 via-emerald-500/5 to-neutral-900 border border-emerald-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+                    <div>
+                      <div className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                        <DollarSign className="w-4 h-4 text-emerald-400" />
+                        <span>Kasir Meja Servis (Terima Tunai / Cash)</span>
+                      </div>
+                      <p className="text-[11px] text-neutral-400 mt-0.5">
+                        Klik tombol ini jika pelanggan membayar langsung dengan uang fisik di meja kasir workshop.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditPaymentStatus('paid');
+                        setEditPaymentMethod('cash');
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-bold text-xs shrink-0 shadow-md flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5 stroke-[3]" />
+                      <span>Terima Tunai di Kasir (LUNAS)</span>
+                    </button>
+                  </div>
+
                   {/* Payment & Warranty */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="space-y-1">
                       <label className="block text-neutral-300 font-medium">Status Pembayaran</label>
                       <select
@@ -2869,6 +2949,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <option value="refunded">Refund</option>
                       </select>
                     </div>
+
+                    <div className="space-y-1">
+                      <label className="block text-neutral-300 font-medium">Metode Pembayaran</label>
+                      <select
+                        value={editPaymentMethod}
+                        onChange={(e) => setEditPaymentMethod(e.target.value as PaymentMethod)}
+                        className="w-full px-3 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
+                      >
+                        <option value="cash">💵 Tunai / Cash (Kasir)</option>
+                        <option value="bank_transfer">🏦 Transfer Bank</option>
+                        <option value="qris">📱 QRIS Toko</option>
+                        <option value="online">⚡ Online Xendit</option>
+                      </select>
+                    </div>
+
                     <div className="space-y-1">
                       <label className="block text-neutral-300 font-medium">Masa Garansi</label>
                       <input

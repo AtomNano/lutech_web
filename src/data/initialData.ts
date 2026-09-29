@@ -27,7 +27,8 @@ export const initialCompanyInfo: CompanyInfo = {
   enableWhatsAppRedirect: true,
   whatsappWebhookUrl: '',
   whatsappWebhookToken: '',
-  dailyCapacity: 2
+  dailyCapacity: 2,
+  enableQris: false // Bekukan QRIS sementara secara default
 };
 
 export const initialTechnicians: Technician[] = [

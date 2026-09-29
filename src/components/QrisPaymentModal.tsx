@@ -13,7 +13,10 @@ import {
   ArrowRight,
   Clock,
   Check,
-  Smartphone
+  Smartphone,
+  DollarSign,
+  MessageCircle,
+  AlertCircle
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { CompanyInfo, ServiceTicket } from '../types';
@@ -37,7 +40,9 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
 }) => {
   const safeCompany = companyInfo || initialCompanyInfo;
   const bank = safeCompany.bankAccount || initialCompanyInfo.bankAccount;
-  const [paymentTab, setPaymentTab] = useState<'qris' | 'transfer' | 'online'>('qris');
+  const [paymentTab, setPaymentTab] = useState<'qris' | 'transfer' | 'online' | 'cash'>(
+    safeCompany.enableQris ? 'qris' : 'transfer'
+  );
   const [proofImage, setProofImage] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [copiedBank, setCopiedBank] = useState(false);
@@ -339,101 +344,197 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
             </div>
 
             {/* Method Tabs */}
-            <div className="grid grid-cols-3 gap-2 p-1 rounded-xl bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800">
-              <button
-                type="button"
-                onClick={() => setPaymentTab('qris')}
-                className={`py-2 text-[10px] sm:text-xs font-semibold rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1.5 transition-all ${
-                  paymentTab === 'qris'
-                    ? 'bg-amber-500 text-neutral-950 shadow-md font-bold'
-                    : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
-                }`}
-              >
-                <QrCode className="w-3.5 h-3.5" />
-                <span>QRIS Manual</span>
-              </button>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800">
               <button
                 type="button"
                 onClick={() => setPaymentTab('transfer')}
-                className={`py-2 text-[10px] sm:text-xs font-semibold rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1.5 transition-all ${
+                className={`py-2 px-1 text-[10px] sm:text-xs font-semibold rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1 transition-all ${
                   paymentTab === 'transfer'
                     ? 'bg-amber-500 text-neutral-950 shadow-md font-bold'
                     : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
                 }`}
               >
-                <Building2 className="w-3.5 h-3.5" />
-                <span>Transfer Bank</span>
+                <Building2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Transfer Bank</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentTab('cash')}
+                className={`py-2 px-1 text-[10px] sm:text-xs font-semibold rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1 transition-all ${
+                  paymentTab === 'cash'
+                    ? 'bg-emerald-500 text-neutral-950 shadow-md font-bold'
+                    : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
+                }`}
+              >
+                <DollarSign className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Tunai (Kasir)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentTab('qris')}
+                className={`py-2 px-1 text-[10px] sm:text-xs font-semibold rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1 transition-all ${
+                  paymentTab === 'qris'
+                    ? 'bg-amber-500 text-neutral-950 shadow-md font-bold'
+                    : safeCompany.enableQris
+                    ? 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
+                    : 'text-neutral-400 dark:text-neutral-600 hover:text-neutral-700 dark:hover:text-neutral-400'
+                }`}
+              >
+                <QrCode className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{safeCompany.enableQris ? 'QRIS Toko' : 'QRIS (Beku)'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setPaymentTab('online')}
-                className={`py-2 text-[10px] sm:text-xs font-semibold rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1.5 transition-all ${
+                className={`py-2 px-1 text-[10px] sm:text-xs font-semibold rounded-lg flex flex-col sm:flex-row items-center justify-center gap-1 transition-all ${
                   paymentTab === 'online'
                     ? 'bg-blue-600 text-white shadow-md font-bold'
                     : 'text-neutral-600 dark:text-neutral-400 hover:text-blue-600 dark:hover:text-blue-400'
                 }`}
               >
-                <CreditCard className="w-3.5 h-3.5" />
-                <span>Otomatis (Xendit)</span>
+                <CreditCard className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Xendit (Otomatis)</span>
               </button>
             </div>
 
             {/* Tab 1: QRIS Display */}
             {paymentTab === 'qris' && (
-              <div className="space-y-4 text-center">
-                
-                {/* Visual QRIS Code Box */}
-                <div className="p-5 rounded-2xl bg-white text-neutral-950 inline-block mx-auto shadow-md border border-neutral-200 dark:border-neutral-700">
-                  <div className="text-[10px] font-bold tracking-widest uppercase mb-1 text-neutral-800">
-                    QRIS • LUTECH PADANG
+              safeCompany.enableQris ? (
+                <div className="space-y-4 text-center">
+                  {/* Visual QRIS Code Box */}
+                  <div className="p-5 rounded-2xl bg-white text-neutral-950 inline-block mx-auto shadow-md border border-neutral-200 dark:border-neutral-700">
+                    <div className="text-[10px] font-bold tracking-widest uppercase mb-1 text-neutral-800">
+                      QRIS • LUTECH PADANG
+                    </div>
+                    <div className="w-48 h-48 sm:w-56 sm:h-56 mx-auto bg-neutral-50 rounded-lg p-2 flex items-center justify-center relative border border-neutral-300 overflow-hidden shadow-xs">
+                      <img 
+                        src={safeCompany.qrisImageUrl || `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=00020101021226580016ID.CO.QRIS.WWW01189360099800000881250215ID102008812100303UMI51440014ID.GO.PADANG0215LTK${ticket.id.replace(/\D/g,'')}520458125303360540${unpaidAmount}5802ID5912LUTECH_PADANG6006PADANG630489AB`} 
+                        alt="QRIS LUTECH Padang" 
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <p className="text-[10px] font-bold text-neutral-700 mt-2">
+                      NMID: {safeCompany.qrisNmid || 'ID1020088121003'} • LUTECH DIGITAL
+                    </p>
                   </div>
-                  <div className="w-48 h-48 sm:w-56 sm:h-56 mx-auto bg-neutral-50 rounded-lg p-2 flex items-center justify-center relative border border-neutral-300 overflow-hidden shadow-xs">
-                    <img 
-                      src={safeCompany.qrisImageUrl || `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=00020101021226580016ID.CO.QRIS.WWW01189360099800000881250215ID102008812100303UMI51440014ID.GO.PADANG0215LTK${ticket.id.replace(/\D/g,'')}520458125303360540${unpaidAmount}5802ID5912LUTECH_PADANG6006PADANG630489AB`} 
-                      alt="QRIS LUTECH Padang" 
-                      className="w-full h-full object-contain"
-                    />
+
+                  {/* Download QRIS Action Section */}
+                  <div className="space-y-2 max-w-sm mx-auto">
+                    <button
+                      type="button"
+                      onClick={handleDownloadQris}
+                      disabled={isDownloading}
+                      className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all active:scale-98 cursor-pointer disabled:opacity-50"
+                    >
+                      {isDownloading ? (
+                        <>
+                          <Clock className="w-4 h-4 animate-spin" />
+                          <span>Menyiapkan Gambar QRIS...</span>
+                        </>
+                      ) : downloadSuccess ? (
+                        <>
+                          <Check className="w-4 h-4 text-neutral-950" />
+                          <span>Gambar QRIS Berhasil Diunduh!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Download className="w-4 h-4" />
+                          <span>Download Gambar QRIS (Hemat / Tanpa Screenshot)</span>
+                        </>
+                      )}
+                    </button>
+
+                    <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-[11px] text-neutral-700 dark:text-neutral-300 flex items-center justify-center gap-2 shadow-sm">
+                      <Smartphone className="w-4 h-4 text-amber-600 dark:text-amber-500 shrink-0" />
+                      <span>Download QR &gt; Buka M-Banking / e-Wallet &gt; Scan dari Galeri Foto</span>
+                    </div>
                   </div>
-                  <p className="text-[10px] font-bold text-neutral-700 mt-2">
-                    NMID: {safeCompany.qrisNmid || 'ID1020088121003'} • LUTECH DIGITAL
+
+                  {/* Supported Wallets text */}
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    <p>Mendukung: <strong>BCA Mobile, Bank Nagari, GoPay, OVO, DANA, ShopeePay, Livin Mandiri, BRImo, BNI Mobile</strong></p>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-6 rounded-2xl bg-amber-50 dark:bg-neutral-950 border border-amber-300 dark:border-neutral-800 text-center space-y-4 max-w-md mx-auto">
+                  <div className="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center justify-center mx-auto">
+                    <QrCode className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/30 inline-block">
+                      Status: Dibekukan Sementara
+                    </span>
+                    <h4 className="font-heading font-black text-sm text-neutral-950 dark:text-white">
+                      Pembayaran QRIS Sedang Dinonaktifkan
+                    </h4>
+                    <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
+                      Untuk kemudahan pencatatan kasir, metode QRIS sedang ditutup sementara. Silakan lakukan pembayaran secara <strong>Tunai (Cash)</strong> di meja kasir workshop atau melalui <strong>Transfer Rekening Bank</strong>.
+                    </p>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentTab('cash')}
+                      className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 transition-all"
+                    >
+                      <DollarSign className="w-3.5 h-3.5" />
+                      <span>Bayar Tunai di Kasir</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentTab('transfer')}
+                      className="flex-1 py-2.5 px-3 rounded-xl bg-neutral-200 dark:bg-neutral-800 hover:bg-neutral-300 dark:hover:bg-neutral-700 text-neutral-900 dark:text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+                    >
+                      <Building2 className="w-3.5 h-3.5" />
+                      <span>Transfer Bank Toko</span>
+                    </button>
+                  </div>
+                </div>
+              )
+            )}
+
+            {/* Tab: Tunai di Meja Kasir */}
+            {paymentTab === 'cash' && (
+              <div className="space-y-4">
+                <div className="p-5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-300 dark:border-emerald-500/30 space-y-3.5">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                      <DollarSign className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-sm text-neutral-950 dark:text-white">Pembayaran Tunai (Cash di Kasir)</h4>
+                      <p className="text-[11px] text-neutral-600 dark:text-neutral-400">Bayar langsung saat penyerahan unit atau pengambilan di workshop LUTECH Padang</p>
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-xs space-y-2 shadow-xs">
+                    <div className="flex justify-between items-start gap-2">
+                      <span className="text-neutral-500">Alamat Meja Kasir:</span>
+                      <span className="font-semibold text-neutral-900 dark:text-white text-right max-w-[240px]">{safeCompany.address}, {safeCompany.city}</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-neutral-500">Jam Operasional:</span>
+                      <span className="font-semibold text-neutral-900 dark:text-white">{safeCompany.operatingHours}</span>
+                    </div>
+                    <div className="flex justify-between items-center pt-2 border-t border-neutral-200 dark:border-neutral-800">
+                      <span className="text-neutral-500">Jumlah Tagihan:</span>
+                      <span className="font-mono font-black text-emerald-600 dark:text-emerald-400 text-base">{formatRupiah(unpaidAmount)}</span>
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] text-neutral-600 dark:text-neutral-400 leading-relaxed">
+                    Setelah pembayaran diterima oleh kasir, kasir kami akan langsung mencetak nota fisik tanda lunas dan status tiket Anda akan otomatis berubah menjadi <strong>LUNAS</strong> bergaransi resmi.
                   </p>
-                </div>
 
-                {/* Download QRIS Action Section */}
-                <div className="space-y-2 max-w-sm mx-auto">
-                  <button
-                    type="button"
-                    onClick={handleDownloadQris}
-                    disabled={isDownloading}
-                    className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all active:scale-98 cursor-pointer disabled:opacity-50"
+                  <a
+                    href={`https://wa.me/${safeCompany.whatsapp}?text=Halo%20Kasir%20LUTECH%20Padang,%20saya%20ingin%20konfirmasi%20pembayaran%20tunai%20untuk%20tiket%20*${ticket.id}*%20atas%20nama%20*${ticket.customerName}*%20sebesar%20*${formatRupiah(unpaidAmount)}*`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all active:scale-98"
                   >
-                    {isDownloading ? (
-                      <>
-                        <Clock className="w-4 h-4 animate-spin" />
-                        <span>Menyiapkan Gambar QRIS...</span>
-                      </>
-                    ) : downloadSuccess ? (
-                      <>
-                        <Check className="w-4 h-4 text-neutral-950" />
-                        <span>Gambar QRIS Berhasil Diunduh!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Download className="w-4 h-4" />
-                        <span>Download Gambar QRIS (Hemat / Tanpa Screenshot)</span>
-                      </>
-                    )}
-                  </button>
-
-                  <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-[11px] text-neutral-700 dark:text-neutral-300 flex items-center justify-center gap-2 shadow-sm">
-                    <Smartphone className="w-4 h-4 text-amber-600 dark:text-amber-500 shrink-0" />
-                    <span>Download QR &gt; Buka M-Banking / e-Wallet &gt; Scan dari Galeri Foto</span>
-                  </div>
-                </div>
-
-                {/* Supported Wallets text */}
-                <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                  <p>Mendukung: <strong>BCA Mobile, Bank Nagari, GoPay, OVO, DANA, ShopeePay, Livin Mandiri, BRImo, BNI Mobile</strong></p>
+                    <MessageCircle className="w-4 h-4" />
+                    <span>Konfirmasi ke WhatsApp Kasir Toko</span>
+                  </a>
                 </div>
               </div>
             )}

@@ -213,6 +213,8 @@ export interface CompanyInfo {
   whatsappWebhookToken?: string;
   // Workshop Velocity / Queue Estimation
   dailyCapacity?: number; // Kapasitas unit laptop/PC selesai per hari (default: 2)
+  // QRIS Payment Switch
+  enableQris?: boolean; // false = dibekukan sementara (default), true = aktif
 }
 
 export interface FaqItem {

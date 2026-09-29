@@ -1150,8 +1150,12 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                         onClick={() => handlePayment(ticket)}
                         className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-sm shadow-md flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer"
                       >
-                        <QrCode className="w-4 h-4 text-neutral-950" />
-                        <span>Bayar via QRIS / Transfer / Xendit</span>
+                        {safeCompany.enableQris ? (
+                          <QrCode className="w-4 h-4 text-neutral-950" />
+                        ) : (
+                          <DollarSign className="w-4 h-4 text-neutral-950" />
+                        )}
+                        <span>{safeCompany.enableQris ? 'Bayar via QRIS / Transfer / Xendit' : 'Bayar Tunai di Kasir / Transfer'}</span>
                       </button>
                     ) : (
                       <div className="text-center p-3 rounded-xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-xs text-neutral-500 dark:text-neutral-400">

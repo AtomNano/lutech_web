@@ -7,7 +7,10 @@ import {
   Download,
   DollarSign,
   TrendingUp,
-  FileText
+  FileText,
+  Eye,
+  X,
+  ExternalLink
 } from 'lucide-react';
 import { ServiceTicket } from '../../types';
 
@@ -101,9 +104,15 @@ export const PaymentHistoryTab: React.FC<PaymentHistoryTabProps> = ({ tickets })
     });
   }, [paidTickets, searchTerm, dateFilter, startDate, endDate]);
 
+  const [selectedProof, setSelectedProof] = useState<{ url: string; ticketId: string; name: string } | null>(null);
+
   // Calculate stats
   const totalRevenue = filteredTickets.reduce((sum, t) => sum + (t.paidAmount || t.totalFee || 0), 0);
   const averageTicketValue = filteredTickets.length > 0 ? totalRevenue / filteredTickets.length : 0;
+  const cashTickets = filteredTickets.filter(t => t.paymentMethod === 'cash');
+  const cashRevenue = cashTickets.reduce((sum, t) => sum + (t.paidAmount || t.totalFee || 0), 0);
+  const digitalTickets = filteredTickets.filter(t => t.paymentMethod !== 'cash');
+  const digitalRevenue = digitalTickets.reduce((sum, t) => sum + (t.paidAmount || t.totalFee || 0), 0);
 
   return (
     <div className="space-y-6">
@@ -135,25 +144,25 @@ export const PaymentHistoryTab: React.FC<PaymentHistoryTabProps> = ({ tickets })
           <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center shrink-0">
             <FileText className="w-6 h-6 text-amber-600 dark:text-amber-500" />
           </div>
-          <div>
-            <p className="text-sm font-medium text-neutral-500 dark:text-neutral-400">Metode Pembayaran</p>
-            <div className="mt-2 space-y-1 text-xs">
-              <div className="flex justify-between">
-                <span className="text-neutral-500">QRIS / Online:</span>
-                <span className="font-semibold text-neutral-900 dark:text-white">
-                  {filteredTickets.filter(t => t.paymentMethod === 'qris').length}
+          <div className="flex-1">
+            <p className="text-sm font-medium text-neutral-500 dark:text-neutral-400">Kas Tunai vs Rekening</p>
+            <div className="mt-2 space-y-1.5 text-xs">
+              <div className="flex justify-between items-center">
+                <span className="text-neutral-500 flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  Tunai (Laci Kasir):
+                </span>
+                <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                  {formatRupiah(cashRevenue)} ({cashTickets.length})
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-neutral-500">Transfer Bank:</span>
-                <span className="font-semibold text-neutral-900 dark:text-white">
-                  {filteredTickets.filter(t => t.paymentMethod === 'bank_transfer').length}
+              <div className="flex justify-between items-center">
+                <span className="text-neutral-500 flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-blue-500" />
+                  Transfer / Online:
                 </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-neutral-500">Tunai / Cash:</span>
-                <span className="font-semibold text-neutral-900 dark:text-white">
-                  {filteredTickets.filter(t => t.paymentMethod === 'cash').length}
+                <span className="font-mono font-bold text-neutral-900 dark:text-white">
+                  {formatRupiah(digitalRevenue)} ({digitalTickets.length})
                 </span>
               </div>
             </div>
@@ -216,6 +225,7 @@ export const PaymentHistoryTab: React.FC<PaymentHistoryTabProps> = ({ tickets })
                 <th className="px-4 py-3 font-medium">ID Tiket</th>
                 <th className="px-4 py-3 font-medium">Pelanggan & Perangkat</th>
                 <th className="px-4 py-3 font-medium">Metode</th>
+                <th className="px-4 py-3 font-medium">Bukti Bayar</th>
                 <th className="px-4 py-3 font-medium text-right">Nominal</th>
               </tr>
             </thead>
@@ -234,18 +244,41 @@ export const PaymentHistoryTab: React.FC<PaymentHistoryTabProps> = ({ tickets })
                       <div className="text-xs text-neutral-500 mt-0.5">{ticket.deviceBrand}</div>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="px-2.5 py-1 rounded-md bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 text-[10px] font-bold uppercase tracking-wider">
-                        {ticket.paymentMethod || 'Manual'}
+                      <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border ${
+                        ticket.paymentMethod === 'cash'
+                          ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30'
+                          : ticket.paymentMethod === 'bank_transfer'
+                          ? 'bg-blue-500/10 text-blue-400 border-blue-500/30'
+                          : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                      }`}>
+                        {ticket.paymentMethod === 'cash' ? '💵 Tunai' : ticket.paymentMethod === 'bank_transfer' ? '🏦 Transfer' : ticket.paymentMethod === 'qris' ? '📱 QRIS' : (ticket.paymentMethod || 'Manual')}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right font-bold text-neutral-900 dark:text-white">
+                    <td className="px-4 py-3">
+                      {ticket.paymentProof ? (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedProof({ url: ticket.paymentProof!, ticketId: ticket.id, name: ticket.customerName })}
+                          className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 text-xs font-semibold border border-amber-500/30 flex items-center gap-1.5 transition-colors cursor-pointer"
+                          title="Lihat Foto Bukti Transfer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Lihat Bukti</span>
+                        </button>
+                      ) : (
+                        <span className="text-neutral-400 dark:text-neutral-600 text-xs">
+                          {ticket.paymentMethod === 'cash' ? 'Tunai di Kasir' : '-'}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right font-bold text-neutral-900 dark:text-white font-mono">
                       {formatRupiah(ticket.paidAmount || ticket.totalFee || 0)}
                     </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan={5} className="px-4 py-12 text-center text-neutral-500">
+                  <td colSpan={6} className="px-4 py-12 text-center text-neutral-500">
                     <CreditCard className="w-8 h-8 mx-auto mb-3 opacity-20" />
                     <p>Tidak ada riwayat pembayaran yang ditemukan.</p>
                   </td>
@@ -255,6 +288,63 @@ export const PaymentHistoryTab: React.FC<PaymentHistoryTabProps> = ({ tickets })
           </table>
         </div>
       </div>
+
+      {/* Pop-up Preview Bukti Pembayaran */}
+      {selectedProof && (
+        <div 
+          onClick={() => setSelectedProof(null)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+        >
+          <div 
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-xl w-full bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden shadow-2xl space-y-3 p-4"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-neutral-800">
+              <div>
+                <h4 className="font-bold text-sm text-white">Bukti Pembayaran / Struk</h4>
+                <p className="text-xs text-neutral-400">
+                  Tiket: <span className="font-mono text-amber-500">{selectedProof.ticketId}</span> ({selectedProof.name})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedProof(null)}
+                className="p-1.5 rounded-lg bg-neutral-800 text-neutral-400 hover:text-white transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="max-h-[65vh] overflow-auto rounded-xl bg-black flex items-center justify-center p-2">
+              <img 
+                src={selectedProof.url} 
+                alt="Bukti Pembayaran" 
+                className="max-h-[60vh] w-auto object-contain rounded-lg shadow-md"
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
+              <a
+                href={selectedProof.url}
+                target="_blank"
+                rel="noreferrer"
+                download={`Bukti-Bayar-${selectedProof.ticketId}.jpg`}
+                className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-1.5 transition-colors shadow-sm"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Unduh Bukti</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => setSelectedProof(null)}
+                className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-semibold text-xs transition-colors cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
