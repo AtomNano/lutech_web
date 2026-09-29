@@ -29,6 +29,7 @@ import { StorageService } from '../services/storage';
 import { initialCompanyInfo } from '../data/initialData';
 import { EmptyState } from './EmptyState';
 import { PortfolioSkeleton } from './Skeletons';
+import { isVideoUrl } from '../utils/media';
 
 interface InstagramPortfolioProps {
   companyInfo?: CompanyInfo;
@@ -238,7 +239,11 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
       {filteredItems.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredItems.map((item) => {
-            const cardImg = item.thumbnailUrl || item.afterImageUrl || item.mediaUrl || item.beforeImageUrl || DEFAULT_IMAGE_FALLBACK;
+            const isVideo = item.mediaType === 'video' || isVideoUrl(item.mediaUrl) || isVideoUrl(item.thumbnailUrl) || isVideoUrl(item.afterImageUrl);
+            const videoSrc = isVideoUrl(item.mediaUrl) ? item.mediaUrl : (isVideoUrl(item.thumbnailUrl) ? item.thumbnailUrl : (isVideoUrl(item.afterImageUrl) ? item.afterImageUrl : (item.mediaType === 'video' ? item.mediaUrl : '')));
+            const posterImg = !isVideoUrl(item.thumbnailUrl) ? item.thumbnailUrl : (!isVideoUrl(item.afterImageUrl) ? item.afterImageUrl : undefined);
+            const photoImg = item.thumbnailUrl || item.afterImageUrl || item.mediaUrl || item.beforeImageUrl || DEFAULT_IMAGE_FALLBACK;
+
             return (
               <div
                 key={item.id}
@@ -247,21 +252,41 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
               >
                 {/* Media Thumbnail Box */}
                 <div className="relative aspect-[4/3] bg-neutral-100 dark:bg-neutral-950 overflow-hidden">
-                  <img
-                    src={cardImg}
-                    alt={item.title}
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
-                    }}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
+                  {isVideo && videoSrc ? (
+                    <video
+                      src={videoSrc}
+                      poster={posterImg}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      loop
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
+                      onMouseLeave={(e) => { e.currentTarget.pause(); }}
+                    />
+                  ) : (
+                    <img
+                      src={photoImg}
+                      alt={item.title}
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
+                      }}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                  )}
                   
                   {/* Overlay Badges */}
-                  <div className="absolute top-3 left-3 flex items-center gap-2">
+                  <div className="absolute top-3 left-3 flex items-center gap-2 pointer-events-none">
                     <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-neutral-900/90 text-neutral-100 border border-neutral-700 flex items-center gap-1 shadow-md">
                       <Instagram className="w-3 h-3 text-amber-400" />
                       {item.category || 'Servis'}
                     </span>
+                    {isVideo && (
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-pink-600/90 text-white border border-pink-500/50 shadow-sm flex items-center gap-1">
+                        <Play className="w-2.5 h-2.5 fill-current" />
+                        <span>Reels</span>
+                      </span>
+                    )}
                     {item.duration && (
                       <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-black/80 text-neutral-300 border border-neutral-800">
                         {item.duration}
@@ -270,9 +295,9 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
                   </div>
 
                   {/* Play Button / Camera Indicator */}
-                  <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-80 group-hover:opacity-100 transition-opacity">
+                  <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-80 group-hover:opacity-100 transition-opacity pointer-events-none">
                     <div className="w-12 h-12 rounded-full bg-amber-500 group-hover:bg-amber-400 text-neutral-950 flex items-center justify-center shadow-lg shadow-amber-500/20 group-hover:scale-110 transition-transform">
-                      {item.mediaType === 'video' && item.mediaUrl && !item.mediaUrl.startsWith('data:image/') && !item.mediaUrl.match(/\.(jpeg|jpg|png|webp|gif|svg)$/i) ? (
+                      {isVideo ? (
                         <Play className="w-5 h-5 fill-neutral-950 ml-0.5" />
                       ) : (
                         <Camera className="w-5 h-5 text-neutral-950" />
@@ -281,7 +306,7 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
                   </div>
 
                   {/* Views and Likes Bottom Bar */}
-                  <div className="absolute bottom-2 right-2 flex items-center gap-2 px-2.5 py-1 rounded-md bg-black/85 backdrop-blur-md text-[11px] text-neutral-200 border border-neutral-800 shadow-md">
+                  <div className="absolute bottom-2 right-2 flex items-center gap-2 px-2.5 py-1 rounded-md bg-black/85 backdrop-blur-md text-[11px] text-neutral-200 border border-neutral-800 shadow-md z-10">
                     <span className="flex items-center gap-1">
                       <Eye className="w-3 h-3 text-neutral-400" />
                       {item.viewsCount}
@@ -390,45 +415,50 @@ export const InstagramPortfolio: React.FC<InstagramPortfolioProps> = ({
               
               {/* Left Column: Video / Image Player */}
               <div className="lg:col-span-7 bg-black flex items-center justify-center relative min-h-[320px] lg:min-h-[480px]">
-                {selectedItem.mediaType === 'video' && 
-                 selectedItem.mediaUrl && 
-                 typeof selectedItem.mediaUrl === 'string' &&
-                 !selectedItem.mediaUrl.startsWith('data:image/') && 
-                 !selectedItem.mediaUrl.match(/\.(jpeg|jpg|png|webp|gif|svg)$/i) &&
-                 (selectedItem.mediaUrl.match(/\.(mp4|webm|ogg|mov)$/i) || selectedItem.mediaUrl.includes('video') || selectedItem.mediaUrl.includes('blob:')) ? (
-                  <video
-                    src={selectedItem.mediaUrl}
-                    poster={selectedItem.thumbnailUrl || selectedItem.afterImageUrl || DEFAULT_IMAGE_FALLBACK}
-                    controls
-                    autoPlay
-                    loop
-                    muted={isMuted}
-                    className="w-full h-full object-contain max-h-[520px]"
-                  />
-                ) : (
-                  <img
-                    src={selectedItem.afterImageUrl || selectedItem.mediaUrl || selectedItem.thumbnailUrl || DEFAULT_IMAGE_FALLBACK}
-                    alt={selectedItem.title}
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
-                    }}
-                    className="w-full h-full object-contain max-h-[520px]"
-                  />
-                )}
+                {(() => {
+                  const isVideo = selectedItem.mediaType === 'video' || isVideoUrl(selectedItem.mediaUrl) || isVideoUrl(selectedItem.thumbnailUrl) || isVideoUrl(selectedItem.afterImageUrl);
+                  const videoSrc = isVideoUrl(selectedItem.mediaUrl) ? selectedItem.mediaUrl : (isVideoUrl(selectedItem.thumbnailUrl) ? selectedItem.thumbnailUrl : (isVideoUrl(selectedItem.afterImageUrl) ? selectedItem.afterImageUrl : (selectedItem.mediaType === 'video' ? selectedItem.mediaUrl : '')));
+                  const posterImg = !isVideoUrl(selectedItem.thumbnailUrl) ? selectedItem.thumbnailUrl : (!isVideoUrl(selectedItem.afterImageUrl) ? selectedItem.afterImageUrl : undefined);
 
-                {/* Mute Toggle for Video */}
-                {selectedItem.mediaType === 'video' && 
-                 selectedItem.mediaUrl && 
-                 typeof selectedItem.mediaUrl === 'string' &&
-                 !selectedItem.mediaUrl.startsWith('data:image/') && 
-                 !selectedItem.mediaUrl.match(/\.(jpeg|jpg|png|webp|gif|svg)$/i) && (
-                  <button
-                    onClick={() => setIsMuted(!isMuted)}
-                    className="absolute bottom-4 right-4 p-2 rounded-full bg-black/80 text-white border border-neutral-700 hover:bg-neutral-800"
-                  >
-                    {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                  </button>
-                )}
+                  if (isVideo && videoSrc) {
+                    return (
+                      <>
+                        <video
+                          src={videoSrc}
+                          poster={posterImg}
+                          controls
+                          autoPlay
+                          loop
+                          playsInline
+                          muted={isMuted}
+                          className="w-full h-full object-contain max-h-[520px]"
+                        />
+                        <button
+                          onClick={() => setIsMuted(!isMuted)}
+                          className="absolute bottom-4 right-4 p-2 rounded-full bg-black/80 text-white border border-neutral-700 hover:bg-neutral-800 z-10 shadow-lg"
+                        >
+                          {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                        </button>
+                      </>
+                    );
+                  }
+
+                  const photoSrc = (!isVideoUrl(selectedItem.afterImageUrl) ? selectedItem.afterImageUrl : '') ||
+                    (!isVideoUrl(selectedItem.mediaUrl) ? selectedItem.mediaUrl : '') ||
+                    (!isVideoUrl(selectedItem.thumbnailUrl) ? selectedItem.thumbnailUrl : '') ||
+                    DEFAULT_IMAGE_FALLBACK;
+
+                  return (
+                    <img
+                      src={photoSrc}
+                      alt={selectedItem.title}
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
+                      }}
+                      className="w-full h-full object-contain max-h-[520px]"
+                    />
+                  );
+                })()}
               </div>
 
               {/* Right Column: Instagram Caption & Details */}

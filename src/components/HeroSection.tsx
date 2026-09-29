@@ -18,6 +18,7 @@ import {
 import { CompanyInfo, PortfolioItem, ServiceTicket } from '../types';
 import { initialCompanyInfo } from '../data/initialData';
 import { LutechLogo } from './LutechLogo';
+import { isVideoUrl } from '../utils/media';
 
 interface HeroSectionProps {
   companyInfo?: CompanyInfo;
@@ -231,11 +232,36 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 }}
                 className="relative rounded-xl overflow-hidden group cursor-pointer border border-neutral-200 dark:border-[#2B2B2B] aspect-video bg-neutral-100 dark:bg-[#0D0D0D] focus:outline-none focus:ring-2 focus:ring-[#FFC107]"
               >
-                <img 
-                  src={latestPortfolio?.thumbnailUrl || "https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?q=80&w=800&auto=format&fit=crop"} 
-                  alt={latestPortfolio?.title || "Workshop LUTECH Padang"}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90"
-                />
+                {(() => {
+                  const isVideo = latestPortfolio && (latestPortfolio.mediaType === 'video' || isVideoUrl(latestPortfolio.mediaUrl) || isVideoUrl(latestPortfolio.thumbnailUrl));
+                  const videoSrc = latestPortfolio ? (isVideoUrl(latestPortfolio.mediaUrl) ? latestPortfolio.mediaUrl : (isVideoUrl(latestPortfolio.thumbnailUrl) ? latestPortfolio.thumbnailUrl : (latestPortfolio.mediaType === 'video' ? latestPortfolio.mediaUrl : ''))) : '';
+                  const posterImg = latestPortfolio && !isVideoUrl(latestPortfolio.thumbnailUrl) ? latestPortfolio.thumbnailUrl : undefined;
+
+                  if (isVideo && videoSrc) {
+                    return (
+                      <video 
+                        src={videoSrc}
+                        poster={posterImg}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        loop
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90"
+                      />
+                    );
+                  }
+
+                  return (
+                    <img 
+                      src={latestPortfolio?.thumbnailUrl || "https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?q=80&w=800&auto=format&fit=crop"} 
+                      alt={latestPortfolio?.title || "Workshop LUTECH Padang"}
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?q=80&w=800&auto=format&fit=crop";
+                      }}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90"
+                    />
+                  );
+                })()}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex flex-col justify-end p-4">
                   <div className="flex items-center gap-2 mb-1.5">
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-900/90 border border-neutral-700 text-white flex items-center gap-1">

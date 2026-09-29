@@ -34,8 +34,10 @@ import {
   CheckCircle2,
   ArrowRight,
   PhoneCall,
-  Laptop
+  Laptop,
+  Play
 } from 'lucide-react';
+import { isVideoUrl } from './utils/media';
 
 export function App() {
   const { loading, companyInfo, tickets, portfolios, services, technicians, refreshAllData } = useAppData();
@@ -318,9 +320,45 @@ export function App() {
                         }}
                         className="group rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-amber-500/50 shadow-none overflow-hidden cursor-pointer transition-all hover:-translate-y-1"
                       >
-                        <div className="relative aspect-[4/3] bg-neutral-100 dark:bg-black overflow-hidden">
-                          <img src={item.thumbnailUrl} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                          <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded text-[10px] font-bold bg-neutral-900/90 text-white border border-neutral-700">
+                        <div className="relative aspect-[4/3] bg-neutral-100 dark:bg-black overflow-hidden group">
+                          {(() => {
+                            const isVideo = item.mediaType === 'video' || isVideoUrl(item.mediaUrl) || isVideoUrl(item.thumbnailUrl) || isVideoUrl(item.afterImageUrl);
+                            const videoSrc = isVideoUrl(item.mediaUrl) ? item.mediaUrl : (isVideoUrl(item.thumbnailUrl) ? item.thumbnailUrl : (isVideoUrl(item.afterImageUrl) ? item.afterImageUrl : (item.mediaType === 'video' ? item.mediaUrl : '')));
+                            const posterImg = !isVideoUrl(item.thumbnailUrl) ? item.thumbnailUrl : (!isVideoUrl(item.afterImageUrl) ? item.afterImageUrl : undefined);
+
+                            if (isVideo && videoSrc) {
+                              return (
+                                <>
+                                  <video
+                                    src={videoSrc}
+                                    poster={posterImg}
+                                    muted
+                                    playsInline
+                                    preload="metadata"
+                                    loop
+                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                  />
+                                  <div className="absolute inset-0 bg-black/25 flex items-center justify-center pointer-events-none">
+                                    <div className="w-8 h-8 rounded-full bg-amber-500 text-neutral-950 flex items-center justify-center shadow-md">
+                                      <Play className="w-3.5 h-3.5 fill-neutral-950 ml-0.5" />
+                                    </div>
+                                  </div>
+                                </>
+                              );
+                            }
+
+                            return (
+                              <img
+                                src={item.thumbnailUrl || item.afterImageUrl || item.mediaUrl || 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?q=80&w=800&auto=format&fit=crop'}
+                                alt={item.title}
+                                onError={(e) => {
+                                  (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?q=80&w=800&auto=format&fit=crop';
+                                }}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                              />
+                            );
+                          })()}
+                          <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded text-[10px] font-bold bg-neutral-900/90 text-white border border-neutral-700 pointer-events-none z-10">
                             {item.category}
                           </span>
                         </div>

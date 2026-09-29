@@ -229,6 +229,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [portTicketId, setPortTicketId] = useState('');
   const [portTechnicianName, setPortTechnicianName] = useState('');
   const [syncSuccessMessage, setSyncSuccessMessage] = useState('');
+  const [portfolioVideoProgress, setPortfolioVideoProgress] = useState<{ loading: boolean; percent: number; message: string }>({ loading: false, percent: 0, message: '' });
 
   // Image compression utility
   const compressImageFile = (file: File, callback: (base64: string) => void) => {
@@ -270,11 +271,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setSelectedTicketIdForPortfolio('');
     setPortTitle(''); setPortCategory('Service Motherboard'); setPortDeviceModel('');
     setPortCustomerInitials(''); setPortProblem(''); setPortSolution('');
-    setPortComponents(''); setPortInstagramUrl(''); setPortMediaType('image');
+    setPortComponents(''); setPortInstagramUrl(''); setPortMediaType('video');
     setPortMediaUrl(''); setPortThumbnailUrl('');
     setPortBeforeImageUrl(''); setPortAfterImageUrl('');
     setPortTicketId(''); setPortTechnicianName('');
     setSyncSuccessMessage('');
+    setPortfolioVideoProgress({ loading: false, percent: 0, message: '' });
     setEditingPortfolioId(null);
   };
 
@@ -304,10 +306,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       ? ticket.replacedComponents.join(', ')
       : (editReplacedComponents || '');
 
+    // Gather all candidate media URLs from this ticket
+    const allCandidates: string[] = [];
+    if (ticket.afterImageUrl) allCandidates.push(ticket.afterImageUrl);
+    if (ticket.progressImageUrl) allCandidates.push(ticket.progressImageUrl);
+    if (ticket.beforeImageUrl) allCandidates.push(ticket.beforeImageUrl);
+    if (Array.isArray(ticket.media)) {
+      ticket.media.forEach(m => {
+        if (m.url) allCandidates.push(m.url);
+      });
+    }
+    if (editAfterImage) allCandidates.push(editAfterImage);
+    if (editProgressImage) allCandidates.push(editProgressImage);
+    if (editBeforeImage) allCandidates.push(editBeforeImage);
+
+    // Detect video vs photo
+    const videoUrl = allCandidates.find(u => isVideoUrl(u)) || 
+      (ticket.media?.find(m => m.type === 'video')?.url) || '';
+    const photoUrl = allCandidates.find(u => u && !isVideoUrl(u)) || '';
+
     const befImg = ticket.beforeImageUrl || (ticket.media?.find(m => m.stage === 'before')?.url) || editBeforeImage || '';
     const progImg = ticket.progressImageUrl || (ticket.media?.find(m => m.stage === 'in_progress')?.url) || editProgressImage || '';
     const aftImg = ticket.afterImageUrl || (ticket.media?.find(m => m.stage === 'result')?.url) || editAfterImage || '';
-    const chosenThumb = aftImg || progImg || befImg || (ticket.media && ticket.media.length > 0 ? ticket.media[0].url : 'https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?q=80&w=800&auto=format&fit=crop');
+    
+    // Choose thumbnail: prefer a real photo for cover/poster, or video URL
+    const chosenThumb = photoUrl || (aftImg && !isVideoUrl(aftImg) ? aftImg : '') || (befImg && !isVideoUrl(befImg) ? befImg : '') || videoUrl || 'https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?q=80&w=800&auto=format&fit=crop';
 
     setPortTitle(cleanTitle);
     setPortCategory(mappedCategory);
@@ -316,13 +339,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setPortProblem(ticket.problemDescription || ticket.issueDescription || '');
     setPortSolution(ticket.diagnosis || ticket.diagnosedProblem || ticket.technicianNotes || 'Pemeriksaan menyeluruh, penggantian komponen rusak, dan running test stabil normal.');
     setPortComponents(compStr);
-    setPortThumbnailUrl(chosenThumb);
+
+    if (videoUrl) {
+      setPortMediaType('video');
+      setPortMediaUrl(videoUrl);
+      setPortThumbnailUrl(chosenThumb);
+    } else {
+      setPortMediaType('image');
+      setPortMediaUrl(photoUrl || chosenThumb);
+      setPortThumbnailUrl(chosenThumb);
+    }
+
     setPortBeforeImageUrl(befImg);
     setPortAfterImageUrl(aftImg);
     setPortTicketId(ticket.id);
     setPortTechnicianName(ticket.assignedTechnician || ticket.technicianName || '');
     setSelectedTicketIdForPortfolio(ticket.id);
-    setSyncSuccessMessage(`✅ Data terhubung dari Tiket ${ticket.id} (${ticket.customerName}): Semua keluhan, diagnosa teknisi, dan foto tersinkron otomatis!`);
+    setSyncSuccessMessage(`✅ Data terhubung dari Tiket ${ticket.id} (${ticket.customerName}): Semua keluhan, diagnosa teknisi, serta ${videoUrl ? 'video pengerjaan' : 'foto pengerjaan'} tersinkron otomatis!`);
   };
 
   const convertTicketToPortfolio = (ticket: ServiceTicket) => {
@@ -406,15 +439,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const fallbackThumb = portThumbnailUrl || portAfterImageUrl || portBeforeImageUrl || 'https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?q=80&w=800&auto=format&fit=crop';
     
     // Check if there is a genuine video file or reels stream
-    const hasValidVideoUrl = Boolean(
-      portMediaUrl &&
-      !portMediaUrl.startsWith('data:image/') &&
-      !portMediaUrl.match(/\.(jpeg|jpg|png|webp|gif|svg)$/i) &&
-      (portMediaUrl.match(/\.(mp4|webm|ogg|mov)$/i) || portMediaUrl.includes('video') || portMediaUrl.includes('blob:'))
-    );
-    const hasInstagramReel = Boolean(portInstagramUrl && portInstagramUrl.includes('/reel/'));
-    const resolvedMediaType: 'image' | 'video' = (portMediaType === 'video' && (hasValidVideoUrl || hasInstagramReel)) ? 'video' : 'image';
-    const resolvedMediaUrl = hasValidVideoUrl ? portMediaUrl : fallbackThumb;
+    const detectedVideoUrl = isVideoUrl(portMediaUrl) 
+      ? portMediaUrl 
+      : (isVideoUrl(portThumbnailUrl) 
+          ? portThumbnailUrl 
+          : (isVideoUrl(portAfterImageUrl) ? portAfterImageUrl : ''));
+
+    const hasInstagramReel = Boolean(portInstagramUrl && (portInstagramUrl.includes('/reel/') || portInstagramUrl.includes('/p/')));
+    const isVideo = portMediaType === 'video' || Boolean(detectedVideoUrl) || hasInstagramReel;
+    const resolvedMediaType: 'image' | 'video' = isVideo ? 'video' : 'image';
+    const resolvedMediaUrl = isVideo ? (detectedVideoUrl || portMediaUrl || fallbackThumb) : (portMediaUrl || fallbackThumb);
+
+    // Resolve thumbnail: prefer real photo, otherwise use detected video URL or fallback
+    let resolvedThumb = portThumbnailUrl;
+    if (!resolvedThumb || isVideoUrl(resolvedThumb)) {
+      if (portAfterImageUrl && !isVideoUrl(portAfterImageUrl)) resolvedThumb = portAfterImageUrl;
+      else if (portBeforeImageUrl && !isVideoUrl(portBeforeImageUrl)) resolvedThumb = portBeforeImageUrl;
+      else resolvedThumb = detectedVideoUrl || fallbackThumb;
+    }
 
     const newPort = {
       title: portTitle,
@@ -427,7 +469,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       instagramUrl: portInstagramUrl,
       mediaType: resolvedMediaType,
       mediaUrl: resolvedMediaUrl,
-      thumbnailUrl: fallbackThumb,
+      thumbnailUrl: resolvedThumb,
       beforeImageUrl: portBeforeImageUrl,
       afterImageUrl: portAfterImageUrl,
       ticketId: portTicketId,
@@ -1852,19 +1894,60 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   className="rounded-2xl bg-neutral-900 border border-neutral-800 overflow-hidden shadow-lg space-y-3 p-4 flex flex-col justify-between"
                 >
                   <div className="space-y-3">
-                    <div className="relative aspect-[4/3] rounded-xl bg-black overflow-hidden border border-neutral-800">
-                      {item.thumbnailUrl ? (
-                        <img
-                          src={item.thumbnailUrl}
-                          alt={item.title}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-neutral-600 bg-neutral-950">
-                          <Image className="w-8 h-8" />
-                        </div>
-                      )}
-                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold bg-black/80 text-amber-400 border border-neutral-700">
+                    <div className="relative aspect-[4/3] rounded-xl bg-black overflow-hidden border border-neutral-800 group">
+                      {(() => {
+                        const isVideo = item.mediaType === 'video' || isVideoUrl(item.mediaUrl) || isVideoUrl(item.thumbnailUrl) || isVideoUrl(item.afterImageUrl);
+                        const videoSrc = isVideoUrl(item.mediaUrl) ? item.mediaUrl : (isVideoUrl(item.thumbnailUrl) ? item.thumbnailUrl : (isVideoUrl(item.afterImageUrl) ? item.afterImageUrl : (item.mediaType === 'video' ? item.mediaUrl : '')));
+                        const posterImg = !isVideoUrl(item.thumbnailUrl) ? item.thumbnailUrl : (!isVideoUrl(item.afterImageUrl) ? item.afterImageUrl : undefined);
+
+                        if (isVideo && videoSrc) {
+                          return (
+                            <div className="relative w-full h-full bg-black">
+                              <video
+                                src={videoSrc}
+                                poster={posterImg}
+                                muted
+                                playsInline
+                                preload="metadata"
+                                loop
+                                className="w-full h-full object-cover"
+                                onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
+                                onMouseLeave={(e) => { e.currentTarget.pause(); e.currentTarget.currentTime = 0; }}
+                              />
+                              <div className="absolute inset-0 bg-black/20 flex items-center justify-center pointer-events-none group-hover:opacity-0 transition-opacity">
+                                <div className="w-9 h-9 rounded-full bg-amber-500 text-neutral-950 flex items-center justify-center shadow-lg">
+                                  <Play className="w-4 h-4 fill-neutral-950 ml-0.5" />
+                                </div>
+                              </div>
+                              <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded text-[9px] font-bold bg-pink-600/90 text-white border border-pink-500/50 shadow-sm flex items-center gap-1 pointer-events-none">
+                                <Play className="w-2.5 h-2.5 fill-current" />
+                                <span>Reels Video</span>
+                              </span>
+                            </div>
+                          );
+                        }
+
+                        const imgSrc = item.thumbnailUrl || item.afterImageUrl || item.mediaUrl;
+                        if (imgSrc) {
+                          return (
+                            <img
+                              src={imgSrc}
+                              alt={item.title}
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?q=80&w=800&auto=format&fit=crop';
+                              }}
+                              className="w-full h-full object-cover"
+                            />
+                          );
+                        }
+
+                        return (
+                          <div className="w-full h-full flex items-center justify-center text-neutral-600 bg-neutral-950">
+                            <Image className="w-8 h-8" />
+                          </div>
+                        );
+                      })()}
+                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold bg-black/80 text-amber-400 border border-neutral-700 pointer-events-none z-10">
                         {item.category}
                       </span>
                     </div>
@@ -2096,11 +2179,105 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     />
                   </div>
 
+                  {/* Video Upload Section for Video Portfolios */}
+                  {portMediaType === 'video' && (
+                    <div className="p-3.5 rounded-xl bg-neutral-950 border border-pink-500/40 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <label className="text-pink-400 font-bold flex items-center gap-1.5 text-xs">
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                          <span>File Video Pengerjaan Servis (MP4 / WebM / MOV):</span>
+                        </label>
+                        <span className="text-[10px] text-neutral-400">Maks. 100MB</span>
+                      </div>
+
+                      {portMediaUrl && isVideoUrl(portMediaUrl) ? (
+                        <div className="relative aspect-video rounded-xl overflow-hidden border border-neutral-800 bg-black group max-h-56 mx-auto">
+                          <video
+                            src={portMediaUrl}
+                            controls
+                            playsInline
+                            className="w-full h-full object-contain"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setPortMediaUrl('')}
+                            className="absolute top-2 right-2 p-1.5 rounded-lg bg-neutral-900/80 text-red-400 hover:bg-red-500 hover:text-white transition-colors"
+                            title="Hapus Video"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <label className="flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-pink-500/40 hover:border-pink-500 bg-neutral-900/50 cursor-pointer text-center transition-colors">
+                            <Upload className="w-5 h-5 text-pink-400 mb-1" />
+                            <span className="text-xs font-semibold text-white">Upload File Video Dari Laptop / HP</span>
+                            <span className="text-[10px] text-neutral-400 mt-0.5">Mendukung MP4, WebM, MOV langsung tampil di portofolio</span>
+                            <input
+                              type="file"
+                              accept="video/mp4,video/webm,video/quicktime,video/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                  handleMediaFileUpload(
+                                    file,
+                                    (uploadedUrl) => {
+                                      setPortMediaUrl(uploadedUrl);
+                                      if (!portThumbnailUrl) setPortThumbnailUrl(uploadedUrl);
+                                      setPortfolioVideoProgress({ loading: false, percent: 100, message: 'Video berhasil diunggah!' });
+                                    },
+                                    (errMsg) => {
+                                      alert(errMsg);
+                                      setPortfolioVideoProgress({ loading: false, percent: 0, message: '' });
+                                    },
+                                    (isLoading, percent, message) => {
+                                      setPortfolioVideoProgress({ loading: isLoading, percent, message });
+                                    }
+                                  );
+                                }
+                              }}
+                            />
+                          </label>
+
+                          {portfolioVideoProgress.loading && (
+                            <div className="p-2.5 rounded-lg bg-neutral-900 border border-neutral-800 space-y-1">
+                              <div className="flex items-center justify-between text-[11px] text-neutral-300">
+                                <span>{portfolioVideoProgress.message}</span>
+                                <span className="font-bold text-pink-400">{portfolioVideoProgress.percent}%</span>
+                              </div>
+                              <div className="w-full bg-neutral-800 rounded-full h-1.5 overflow-hidden">
+                                <div 
+                                  className="bg-pink-500 h-full transition-all duration-200" 
+                                  style={{ width: `${portfolioVideoProgress.percent}%` }}
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="space-y-1">
+                        <span className="text-[10px] text-neutral-400 block">Atau tempel URL video langsung (MP4, YouTube, atau Google Drive):</span>
+                        <input
+                          type="text"
+                          placeholder="https://... atau /uploads/..."
+                          value={portMediaUrl}
+                          onChange={(e) => {
+                            setPortMediaUrl(e.target.value);
+                            if (!portThumbnailUrl && isVideoUrl(e.target.value)) setPortThumbnailUrl(e.target.value);
+                          }}
+                          className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white focus:outline-none focus:border-pink-500 font-mono"
+                        />
+                      </div>
+                    </div>
+                  )}
+
                   {/* Photos Section: Before, After & Thumbnail */}
                   <div className="space-y-2 pt-2 border-t border-neutral-800">
                     <span className="font-bold text-neutral-300 flex items-center gap-1.5">
                       <ImageIcon className="w-3.5 h-3.5 text-amber-500" />
-                      <span>Foto Dokumentasi Pengerjaan:</span>
+                      <span>Dokumentasi Foto / Cover Portofolio:</span>
                     </span>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2108,8 +2285,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-2">
                         <span className="text-[10px] font-bold text-amber-500 uppercase block">1. Foto Kondisi Awal</span>
                         {portBeforeImageUrl ? (
-                          <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-800 group">
-                            <img src={portBeforeImageUrl} alt="Kondisi Awal" className="w-full h-full object-cover" />
+                          <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-800 group bg-black">
+                            {isVideoUrl(portBeforeImageUrl) ? (
+                              <video src={portBeforeImageUrl} controls playsInline className="w-full h-full object-cover" />
+                            ) : (
+                              <img src={portBeforeImageUrl} alt="Kondisi Awal" className="w-full h-full object-cover" />
+                            )}
                             <button
                               type="button"
                               onClick={() => setPortBeforeImageUrl('')}
@@ -2146,8 +2327,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-2">
                         <span className="text-[10px] font-bold text-emerald-400 uppercase block">2. Foto Hasil Akhir</span>
                         {portAfterImageUrl ? (
-                          <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-800 group">
-                            <img src={portAfterImageUrl} alt="Hasil Akhir" className="w-full h-full object-cover" />
+                          <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-800 group bg-black">
+                            {isVideoUrl(portAfterImageUrl) ? (
+                              <video src={portAfterImageUrl} controls playsInline className="w-full h-full object-cover" />
+                            ) : (
+                              <img src={portAfterImageUrl} alt="Hasil Akhir" className="w-full h-full object-cover" />
+                            )}
                             <button
                               type="button"
                               onClick={() => setPortAfterImageUrl('')}
@@ -2192,8 +2377,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-2">
                         <span className="text-[10px] font-bold text-pink-400 uppercase block">3. Thumbnail Utama</span>
                         {portThumbnailUrl ? (
-                          <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-800 group">
-                            <img src={portThumbnailUrl} alt="Thumbnail Utama" className="w-full h-full object-cover" />
+                          <div className="relative aspect-video rounded-lg overflow-hidden border border-neutral-800 group bg-black">
+                            {isVideoUrl(portThumbnailUrl) ? (
+                              <video src={portThumbnailUrl} controls playsInline className="w-full h-full object-cover" />
+                            ) : (
+                              <img src={portThumbnailUrl} alt="Thumbnail Utama" className="w-full h-full object-cover" />
+                            )}
                             <button
                               type="button"
                               onClick={() => setPortThumbnailUrl('')}
@@ -2208,18 +2397,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <span className="text-[10px] text-neutral-400 font-medium">Upload Thumbnail</span>
                             <input
                               type="file"
-                              accept="image/*"
+                              accept="image/*,video/*"
                               className="hidden"
                               onChange={(e) => {
                                 const file = e.target.files?.[0];
-                                if (file) compressImageFile(file, (base64) => setPortThumbnailUrl(base64));
+                                if (file) {
+                                  if (file.type.startsWith('video/')) {
+                                    handleMediaFileUpload(
+                                      file,
+                                      (url) => setPortThumbnailUrl(url),
+                                      (err) => alert(err)
+                                    );
+                                  } else {
+                                    compressImageFile(file, (base64) => setPortThumbnailUrl(base64));
+                                  }
+                                }
                               }}
                             />
                           </label>
                         )}
                         <input
                           type="text"
-                          placeholder="URL Foto Thumbnail..."
+                          placeholder="URL Foto / Video Thumbnail..."
                           value={portThumbnailUrl}
                           onChange={(e) => setPortThumbnailUrl(e.target.value)}
                           className="w-full px-2 py-1 rounded bg-neutral-900 border border-neutral-800 text-[10px] text-neutral-300"

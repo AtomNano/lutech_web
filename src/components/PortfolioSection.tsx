@@ -20,6 +20,7 @@ import {
 import { PortfolioItem } from '../types';
 import { StorageService } from '../services/storage';
 import { EmptyState } from './EmptyState';
+import { isVideoUrl } from '../utils/media';
 
 interface PortfolioSectionProps {
   portfolios: PortfolioItem[];
@@ -122,12 +123,39 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
                 className="group rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-amber-500/50 shadow-sm dark:shadow-xl overflow-hidden cursor-pointer transition-all duration-300 flex flex-col justify-between hover:-translate-y-1"
               >
                 {/* Media Thumbnail Container */}
-                <div className="relative aspect-video bg-neutral-100 dark:bg-neutral-950 overflow-hidden">
-                  <img
-                    src={item.thumbnailUrl}
-                    alt={item.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
+                <div className="relative aspect-video bg-black overflow-hidden">
+                  {(() => {
+                    const isVideo = item.mediaType === 'video' || isVideoUrl(item.mediaUrl) || isVideoUrl(item.thumbnailUrl) || isVideoUrl(item.afterImageUrl);
+                    const videoSrc = isVideoUrl(item.mediaUrl) ? item.mediaUrl : (isVideoUrl(item.thumbnailUrl) ? item.thumbnailUrl : (isVideoUrl(item.afterImageUrl) ? item.afterImageUrl : (item.mediaType === 'video' ? item.mediaUrl : '')));
+                    const posterImg = !isVideoUrl(item.thumbnailUrl) ? item.thumbnailUrl : (!isVideoUrl(item.afterImageUrl) ? item.afterImageUrl : undefined);
+
+                    if (isVideo && videoSrc) {
+                      return (
+                        <video
+                          src={videoSrc}
+                          poster={posterImg}
+                          muted
+                          playsInline
+                          preload="metadata"
+                          loop
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
+                          onMouseLeave={(e) => { e.currentTarget.pause(); }}
+                        />
+                      );
+                    }
+
+                    return (
+                      <img
+                        src={item.thumbnailUrl || item.afterImageUrl || item.mediaUrl || 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?q=80&w=800&auto=format&fit=crop'}
+                        alt={item.title}
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?q=80&w=800&auto=format&fit=crop';
+                        }}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                    );
+                  })()}
 
                   {/* Badge Category */}
                   <div className="absolute top-3 left-3 flex items-center gap-2">
@@ -264,21 +292,35 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
 
             {/* Video Player or Photo Preview */}
             <div className="relative aspect-video bg-black flex items-center justify-center">
-              {activeVideoItem.mediaType === 'video' ? (
-                <video
-                  src={activeVideoItem.mediaUrl}
-                  controls
-                  autoPlay
-                  poster={activeVideoItem.thumbnailUrl}
-                  className="w-full h-full object-contain"
-                />
-              ) : (
-                <img
-                  src={activeVideoItem.mediaUrl}
-                  alt={activeVideoItem.title}
-                  className="w-full h-full object-contain"
-                />
-              )}
+              {(() => {
+                const isVideo = activeVideoItem.mediaType === 'video' || isVideoUrl(activeVideoItem.mediaUrl) || isVideoUrl(activeVideoItem.thumbnailUrl) || isVideoUrl(activeVideoItem.afterImageUrl);
+                const videoSrc = isVideoUrl(activeVideoItem.mediaUrl) ? activeVideoItem.mediaUrl : (isVideoUrl(activeVideoItem.thumbnailUrl) ? activeVideoItem.thumbnailUrl : (isVideoUrl(activeVideoItem.afterImageUrl) ? activeVideoItem.afterImageUrl : (activeVideoItem.mediaType === 'video' ? activeVideoItem.mediaUrl : '')));
+                const posterImg = !isVideoUrl(activeVideoItem.thumbnailUrl) ? activeVideoItem.thumbnailUrl : (!isVideoUrl(activeVideoItem.afterImageUrl) ? activeVideoItem.afterImageUrl : undefined);
+
+                if (isVideo && videoSrc) {
+                  return (
+                    <video
+                      src={videoSrc}
+                      controls
+                      autoPlay
+                      playsInline
+                      poster={posterImg}
+                      className="w-full h-full object-contain"
+                    />
+                  );
+                }
+
+                return (
+                  <img
+                    src={activeVideoItem.mediaUrl || activeVideoItem.thumbnailUrl || 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?q=80&w=800&auto=format&fit=crop'}
+                    alt={activeVideoItem.title}
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?q=80&w=800&auto=format&fit=crop';
+                    }}
+                    className="w-full h-full object-contain"
+                  />
+                );
+              })()}
             </div>
 
             {/* Modal Description */}

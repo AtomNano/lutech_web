@@ -8,11 +8,13 @@ export function isVideoUrl(url?: string): boolean {
   const u = url.toLowerCase().trim();
   return (
     u.startsWith('data:video/') ||
-    /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(u) ||
+    /\.(mp4|webm|ogg|mov|m4v|mkv)(\?.*)?$/i.test(u) ||
     u.includes('youtube.com/') ||
     u.includes('youtu.be/') ||
     u.includes('drive.google.com/file/d/') ||
-    u.includes('vimeo.com/')
+    u.includes('vimeo.com/') ||
+    u.includes('/uploads/video') ||
+    u.includes('/uploads/vid')
   );
 }
 
