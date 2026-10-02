@@ -31,6 +31,39 @@ interface AnalyticsChartsProps {
 type PeriodFilter = '7d' | '30d' | 'month' | 'all';
 type SubTab = 'overview' | 'finance' | 'hardware' | 'technicians';
 
+// Helper to parse dates safely across all browsers (including iOS Safari with space separated timestamps)
+export const safeParseDate = (dateVal?: any): Date | null => {
+  if (!dateVal) return null;
+  if (dateVal instanceof Date) return isNaN(dateVal.getTime()) ? null : dateVal;
+  if (typeof dateVal === 'string') {
+    const normalized = dateVal.trim().replace(' ', 'T');
+    const d = new Date(normalized);
+    if (!isNaN(d.getTime())) return d;
+    // Fallback: match YYYY-MM-DD
+    const match = dateVal.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) {
+      const fallback = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+      if (!isNaN(fallback.getTime())) return fallback;
+    }
+  }
+  return null;
+};
+
+// Formats a Date or date string to local "YYYY-MM-DD"
+export const getLocalDateKey = (val?: any): string => {
+  if (!val) return '';
+  if (typeof val === 'string') {
+    const match = val.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) return `${match[1]}-${match[2]}-${match[3]}`;
+  }
+  const d = safeParseDate(val);
+  if (!d) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
 export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ tickets }) => {
   const [activeSubTab, setActiveSubTab] = useState<SubTab>('overview');
   const [period, setPeriod] = useState<PeriodFilter>('all');
@@ -47,8 +80,10 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ tickets }) => 
 
     if (period === '7d') {
       cutoff.setDate(now.getDate() - 7);
+      cutoff.setHours(0, 0, 0, 0);
     } else if (period === '30d') {
       cutoff.setDate(now.getDate() - 30);
+      cutoff.setHours(0, 0, 0, 0);
     } else if (period === 'month') {
       cutoff.setDate(1);
       cutoff.setHours(0, 0, 0, 0);
@@ -56,8 +91,8 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ tickets }) => 
 
     return tickets.filter(t => {
       if (!t.createdAt) return true;
-      const tDate = new Date(t.createdAt);
-      return !isNaN(tDate.getTime()) && tDate >= cutoff;
+      const d = safeParseDate(t.createdAt);
+      return d ? d >= cutoff : true;
     });
   }, [tickets, period]);
 
@@ -81,27 +116,45 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ tickets }) => 
   // ---------------------------------------------------------------------------
   const dailyTimeSeries = useMemo(() => {
     // Generate dates map
-    const daysMap: { [dateStr: string]: { dateStr: string; label: string; revenue: number; count: number } } = {};
+    const daysMap: { [dateStr: string]: { dateStr: string; label: string; revenue: number; count: number; isToday: boolean } } = {};
+    const now = new Date();
+    const todayStr = getLocalDateKey(now);
     
     // Determine how many days to project
-    const numDays = period === '7d' ? 7 : period === '30d' ? 14 : 10;
-    const now = new Date();
+    let numDays = 10;
+    if (period === '7d') {
+      numDays = 7;
+    } else if (period === '30d') {
+      numDays = 14;
+    } else if (period === 'month') {
+      numDays = Math.max(7, now.getDate());
+    } else {
+      numDays = 10;
+    }
 
     for (let i = numDays - 1; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(now.getDate() - i);
-      const key = d.toISOString().split('T')[0];
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const key = getLocalDateKey(d);
+      const isToday = key === todayStr;
       const dayName = d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
-      daysMap[key] = { dateStr: key, label: dayName, revenue: 0, count: 0 };
+      daysMap[key] = { dateStr: key, label: dayName, revenue: 0, count: 0, isToday };
     }
 
     // Populate with ticket data
     filteredTickets.forEach(t => {
-      if (!t.createdAt) return;
-      const dateKey = t.createdAt.split('T')[0];
-      if (daysMap[dateKey]) {
-        daysMap[dateKey].revenue += (t.totalFee || 0);
-        daysMap[dateKey].count += 1;
+      // 1. Service unit count based on arrival date
+      const createdKey = getLocalDateKey(t.createdAt);
+      if (daysMap[createdKey]) {
+        daysMap[createdKey].count += 1;
+      }
+
+      // 2. Daily revenue based on completion/payment date or creation date
+      const revKey = getLocalDateKey(t.paymentDate || t.completedAt || t.completedDate || t.createdAt);
+      if (daysMap[revKey]) {
+        const rev = (t.paidAmount && t.paidAmount > 0)
+          ? t.paidAmount
+          : (t.totalFee || 0);
+        daysMap[revKey].revenue += rev;
       }
     });
 
@@ -252,8 +305,10 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ tickets }) => 
     let longCount = 0;
 
     completed.forEach(t => {
-      const created = new Date(t.createdAt || Date.now()).getTime();
-      const done = new Date(t.completedAt || t.completedDate || t.updatedAt || Date.now()).getTime();
+      const createdDate = safeParseDate(t.createdAt);
+      const doneDate = safeParseDate(t.completedAt || t.completedDate || t.updatedAt);
+      const created = createdDate ? createdDate.getTime() : Date.now();
+      const done = doneDate ? doneDate.getTime() : Date.now();
       const diffDays = Math.max(0.1, (done - created) / (1000 * 60 * 60 * 24));
       
       totalDurationDays += diffDays;
@@ -534,27 +589,54 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ tickets }) => 
                     >
                       {/* Floating Tooltip */}
                       {isHovered && (
-                        <div className="absolute -top-14 z-30 px-2.5 py-1.5 rounded-lg bg-neutral-950 text-white text-[10px] font-mono shadow-xl border border-neutral-800 whitespace-nowrap pointer-events-none animate-in fade-in zoom-in-95 duration-150">
-                          <p className="font-sans font-bold text-amber-400">{day.label}</p>
-                          <p>{formatRp(day.revenue)}</p>
-                          <p className="text-[9px] text-neutral-400">{day.count} unit masuk</p>
+                        <div className="absolute -top-16 z-30 px-3 py-2 rounded-xl bg-neutral-950 text-white text-[10px] font-mono shadow-xl border border-neutral-800 whitespace-nowrap pointer-events-none animate-in fade-in zoom-in-95 duration-150">
+                          <div className="flex items-center gap-1.5 font-sans font-bold text-amber-400">
+                            <span>{day.label}</span>
+                            {day.isToday && (
+                              <span className="text-[9px] px-1.5 py-0.2 bg-amber-500/20 text-amber-300 rounded font-bold border border-amber-500/30">
+                                Hari Ini
+                              </span>
+                            )}
+                          </div>
+                          <p className="font-bold text-white text-xs">{formatRp(day.revenue)}</p>
+                          <p className="text-[10px] text-neutral-400">{day.count} unit masuk</p>
+                          {day.isToday && day.revenue === 0 && day.count === 0 && (
+                            <p className="text-[9px] text-amber-400/90 font-sans italic mt-0.5 border-t border-neutral-800 pt-1">
+                              Belum ada transaksi servis masuk hari ini
+                            </p>
+                          )}
                         </div>
                       )}
 
                       {/* Bar Pillar */}
                       <div 
-                        className={`w-full max-w-[36px] rounded-t-lg transition-all duration-300 ${
+                        className={`w-full max-w-[36px] rounded-t-lg transition-all duration-300 relative ${
                           day.revenue > 0 
-                            ? 'bg-gradient-to-t from-amber-600 to-amber-400 group-hover:from-amber-500 group-hover:to-amber-300 group-hover:scale-y-105' 
-                            : 'bg-neutral-100 dark:bg-neutral-800/60'
+                            ? 'bg-gradient-to-t from-amber-600 to-amber-400 group-hover:from-amber-500 group-hover:to-amber-300 group-hover:scale-y-105 shadow-xs' 
+                            : day.isToday
+                              ? 'bg-amber-500/10 border border-dashed border-amber-500/40 group-hover:bg-amber-500/20'
+                              : 'bg-neutral-100 dark:bg-neutral-800/60'
                         }`}
                         style={{ height: `${heightPct}%` }}
-                      />
+                      >
+                        {day.isToday && (
+                          <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-amber-500 animate-pulse shadow-sm shadow-amber-500/50" title="Hari Ini" />
+                        )}
+                      </div>
 
                       {/* X-axis Day Label */}
-                      <span className="text-[9px] sm:text-[10px] text-neutral-400 mt-2 truncate max-w-full block">
+                      <span className={`text-[9px] sm:text-[10px] mt-2 truncate max-w-full block text-center ${
+                        day.isToday 
+                          ? 'text-amber-500 font-bold' 
+                          : 'text-neutral-400'
+                      }`}>
                         {day.label.split(' ')[0]} {day.label.split(' ')[1]}
                       </span>
+                      {day.isToday && (
+                        <span className="text-[8px] font-bold text-amber-500 uppercase tracking-tighter -mt-0.5 block text-center">
+                          Hari Ini
+                        </span>
+                      )}
                     </div>
                   );
                 })}
