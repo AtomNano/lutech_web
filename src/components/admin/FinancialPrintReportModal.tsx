@@ -44,7 +44,16 @@ export const FinancialPrintReportModal: React.FC<FinancialPrintReportModalProps>
     const fromItems = (t.repairItems || []).reduce((sum, item) => sum + (item.partBaseCost || 0), 0);
     return acc + (t.sparepartCost || fromItems || 0);
   }, 0);
-  const netProfit = totalRevenue - totalPartsCost;
+  const totalTechCommission = filteredTickets.reduce((acc, t) => {
+    const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
+    const comm = typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
+    return acc + comm;
+  }, 0);
+  const totalWorkshopProfit = filteredTickets.reduce((acc, t) => {
+    const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
+    const comm = typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
+    return acc + Math.max(0, labor - comm);
+  }, 0);
   const completedCount = filteredTickets.filter(t => t.status === 'completed').length;
   const inProgressCount = filteredTickets.filter(t => t.status === 'in_progress' || t.status === 'diagnosing').length;
 
@@ -172,28 +181,34 @@ export const FinancialPrintReportModal: React.FC<FinancialPrintReportModalProps>
             </div>
 
             {/* Financial Summary Box */}
-            <div className="grid grid-cols-4 gap-3 my-6 p-4 rounded-xl bg-neutral-50 border border-neutral-300 text-center">
+            <div className="grid grid-cols-5 gap-2.5 my-6 p-4 rounded-xl bg-neutral-50 border border-neutral-300 text-center">
               <div>
                 <p className="text-[10px] font-bold uppercase text-neutral-500">Total Omset</p>
-                <p className="font-mono font-black text-base text-neutral-900 mt-0.5">
+                <p className="font-mono font-black text-sm sm:text-base text-neutral-900 mt-0.5">
                   Rp {totalRevenue.toLocaleString('id-ID')}
                 </p>
               </div>
               <div>
                 <p className="text-[10px] font-bold uppercase text-neutral-500">Modal Sparepart</p>
-                <p className="font-mono font-black text-base text-red-600 mt-0.5">
+                <p className="font-mono font-black text-sm sm:text-base text-red-600 mt-0.5">
                   Rp {totalPartsCost.toLocaleString('id-ID')}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] font-bold uppercase text-neutral-500">Laba Bersih Jasa</p>
-                <p className="font-mono font-black text-base text-emerald-700 mt-0.5">
-                  Rp {netProfit.toLocaleString('id-ID')}
+                <p className="text-[10px] font-bold uppercase text-neutral-500">Komisi Teknisi</p>
+                <p className="font-mono font-black text-sm sm:text-base text-blue-700 mt-0.5">
+                  Rp {totalTechCommission.toLocaleString('id-ID')}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase text-neutral-500">Laba Bersih Toko</p>
+                <p className="font-mono font-black text-sm sm:text-base text-emerald-700 mt-0.5">
+                  Rp {totalWorkshopProfit.toLocaleString('id-ID')}
                 </p>
               </div>
               <div>
                 <p className="text-[10px] font-bold uppercase text-neutral-500">Total Unit</p>
-                <p className="font-mono font-black text-base text-neutral-900 mt-0.5">
+                <p className="font-mono font-black text-sm sm:text-base text-neutral-900 mt-0.5">
                   {filteredTickets.length} Unit ({completedCount} Selesai)
                 </p>
               </div>
@@ -203,46 +218,58 @@ export const FinancialPrintReportModal: React.FC<FinancialPrintReportModalProps>
             <div className="overflow-x-auto my-6">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="border-b-2 border-neutral-800 text-[11px] font-bold uppercase text-neutral-700 bg-neutral-100">
+                  <tr className="border-b-2 border-neutral-800 text-[10px] font-bold uppercase text-neutral-700 bg-neutral-100">
                     <th className="py-2.5 px-2">No Tiket</th>
-                    <th className="py-2.5 px-2">Customer & Kontak</th>
-                    <th className="py-2.5 px-2">Unit & Kendala</th>
+                    <th className="py-2.5 px-2">Customer</th>
+                    <th className="py-2.5 px-2">Unit</th>
                     <th className="py-2.5 px-2">Teknisi</th>
                     <th className="py-2.5 px-2 text-right">Sparepart</th>
+                    <th className="py-2.5 px-2 text-right">Komisi Teknisi</th>
+                    <th className="py-2.5 px-2 text-right">Laba Toko</th>
                     <th className="py-2.5 px-2 text-right">Total Biaya</th>
                     <th className="py-2.5 px-2 text-center">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-200">
-                  {filteredTickets.map((t) => (
-                    <tr key={t.id} className="text-[11px]">
-                      <td className="py-2.5 px-2 font-mono font-bold text-neutral-950">{t.id}</td>
-                      <td className="py-2.5 px-2">
-                        <p className="font-bold text-neutral-900">{t.customerName}</p>
-                        <p className="text-[10px] text-neutral-500">{t.customerPhone}</p>
-                      </td>
-                      <td className="py-2.5 px-2">
-                        <p className="font-semibold text-neutral-800">{t.deviceBrand} {t.deviceModel}</p>
-                        <p className="text-[10px] text-neutral-500 truncate max-w-[160px]">{t.problemDescription || t.category}</p>
-                      </td>
-                      <td className="py-2.5 px-2 font-medium text-neutral-700">{t.technicianName || '-'}</td>
-                      <td className="py-2.5 px-2 text-right font-mono text-neutral-600">
-                        Rp {(t.sparepartCost || 0).toLocaleString('id-ID')}
-                      </td>
-                      <td className="py-2.5 px-2 text-right font-mono font-bold text-neutral-950">
-                        Rp {(t.totalFee || 0).toLocaleString('id-ID')}
-                      </td>
-                      <td className="py-2.5 px-2 text-center">
-                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
-                          t.paymentStatus === 'paid' 
-                            ? 'bg-emerald-100 text-emerald-800' 
-                            : 'bg-neutral-100 text-neutral-800'
-                        }`}>
-                          {t.paymentStatus === 'paid' ? 'Lunas' : 'Belum'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                  {filteredTickets.map((t) => {
+                    const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
+                    const comm = typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
+                    const profit = Math.max(0, labor - comm);
+                    return (
+                      <tr key={t.id} className="text-[11px]">
+                        <td className="py-2 px-2 font-mono font-bold text-neutral-950">{t.id}</td>
+                        <td className="py-2 px-2">
+                          <p className="font-bold text-neutral-900">{t.customerName}</p>
+                          <p className="text-[10px] text-neutral-500">{t.customerPhone}</p>
+                        </td>
+                        <td className="py-2 px-2">
+                          <p className="font-semibold text-neutral-800">{t.deviceBrand} {t.deviceModel || ''}</p>
+                        </td>
+                        <td className="py-2 px-2 font-medium text-neutral-700">{t.assignedTechnician || t.technicianName || '-'}</td>
+                        <td className="py-2 px-2 text-right font-mono text-neutral-600">
+                          Rp {(t.sparepartCost || 0).toLocaleString('id-ID')}
+                        </td>
+                        <td className="py-2 px-2 text-right font-mono font-bold text-blue-700">
+                          Rp {comm.toLocaleString('id-ID')}
+                        </td>
+                        <td className="py-2 px-2 text-right font-mono font-bold text-emerald-700">
+                          Rp {profit.toLocaleString('id-ID')}
+                        </td>
+                        <td className="py-2 px-2 text-right font-mono font-bold text-neutral-950">
+                          Rp {(t.totalFee || 0).toLocaleString('id-ID')}
+                        </td>
+                        <td className="py-2 px-2 text-center">
+                          <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                            t.paymentStatus === 'paid' 
+                              ? 'bg-emerald-100 text-emerald-800' 
+                              : 'bg-neutral-100 text-neutral-800'
+                          }`}>
+                            {t.paymentStatus === 'paid' ? 'Lunas' : 'Belum'}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

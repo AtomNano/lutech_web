@@ -192,6 +192,9 @@ export const StorageService = {
       partsFee: data.partsFee || 0,
       sparepartCost: data.sparepartCost || 0,
       serviceFee: data.serviceFee || 0,
+      technicianCommission: typeof data.technicianCommission === 'number' 
+        ? data.technicianCommission 
+        : Math.round((data.serviceFee || data.laborFee || 0) * 0.5),
       discount: data.discount || 0,
       totalFee: data.totalFee || 0,
       paidAmount: data.paidAmount || 0,

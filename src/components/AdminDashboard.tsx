@@ -137,6 +137,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editDiagnosis, setEditDiagnosis] = useState<string>('');
   const [editSparepartCost, setEditSparepartCost] = useState<number>(0);
   const [editServiceFee, setEditServiceFee] = useState<number>(0);
+  const [editTechnicianCommission, setEditTechnicianCommission] = useState<number>(0);
   const [editWarranty, setEditWarranty] = useState<string>('');
   const [editPaymentStatus, setEditPaymentStatus] = useState<PaymentStatus>('unpaid');
   const [editPaymentMethod, setEditPaymentMethod] = useState<PaymentMethod>('cash');
@@ -698,7 +699,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setEditTechnician(ticket.assignedTechnician || currentStaffUser?.name || (availableTechnicians[0]?.name || ''));
     setEditDiagnosis(ticket.diagnosis || ticket.diagnosedProblem || '');
     setEditSparepartCost(ticket.sparepartCost || ticket.partsFee || 0);
-    setEditServiceFee(ticket.serviceFee || ticket.laborFee || 0);
+    const initialServiceFee = ticket.serviceFee || ticket.laborFee || 0;
+    setEditServiceFee(initialServiceFee);
+    setEditTechnicianCommission(
+      typeof ticket.technicianCommission === 'number'
+        ? ticket.technicianCommission
+        : Math.round(initialServiceFee * 0.5)
+    );
     setEditWarranty(ticket.warranty || '30 Hari Garansi Resmi LUTECH');
     setEditPaymentStatus(ticket.paymentStatus);
     setEditPaymentMethod(ticket.paymentMethod || 'cash');
@@ -746,6 +753,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         estimatedCompletion: editEstimatedCompletion.trim(),
         sparepartCost: Number(editSparepartCost),
         serviceFee: Number(editServiceFee),
+        laborFee: Number(editServiceFee),
+        technicianCommission: Number(editTechnicianCommission),
         totalFee: total,
         warranty: editWarranty,
         paymentStatus: editPaymentStatus,
@@ -3096,7 +3105,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                     <div className="space-y-1">
                       <label className="block text-neutral-400 font-medium">Biaya Jasa Servis</label>
-                      <RupiahInput value={editServiceFee} onChange={setEditServiceFee} />
+                      <RupiahInput 
+                        value={editServiceFee} 
+                        onChange={(val) => {
+                          setEditServiceFee(val);
+                          if (editTechnicianCommission === 0 || editTechnicianCommission === Math.round(editServiceFee * 0.5)) {
+                            setEditTechnicianCommission(Math.round(val * 0.5));
+                          }
+                        }} 
+                      />
                     </div>
                     <div className="space-y-1">
                       <label className="block text-neutral-400 font-medium">Total Tagihan</label>
@@ -3105,6 +3122,84 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <span className="text-neutral-500 font-semibold text-xs">Rp</span>
                         </div>
                         {(Number(editSparepartCost) + Number(editServiceFee)).toLocaleString('id-ID')}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Alokasi Komisi Teknisi & Laba Bersih Toko */}
+                  <div className="p-4 rounded-xl bg-neutral-950 border border-amber-500/30 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                          <Wrench className="w-4 h-4 text-amber-500" />
+                          <span>Alokasi Komisi Teknisi ({editTechnician || 'Teknisi'})</span>
+                        </h4>
+                        <p className="text-[11px] text-neutral-400">
+                          Bagi hasil jasa servis dari total <strong className="text-white">Rp {Number(editServiceFee).toLocaleString('id-ID')}</strong> (bebas tentukan nominal kustom)
+                        </p>
+                      </div>
+
+                      {/* Shortcut Preset Buttons */}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[10px] text-neutral-500">Preset:</span>
+                        <button
+                          type="button"
+                          onClick={() => setEditTechnicianCommission(Math.round(Number(editServiceFee) * 0.5))}
+                          className="px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 transition-all cursor-pointer"
+                        >
+                          50% Bagi Dua
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditTechnicianCommission(Math.round(Number(editServiceFee) * 0.6))}
+                          className="px-2 py-1 rounded-lg text-[10px] font-bold bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-700 transition-all cursor-pointer"
+                        >
+                          60% Teknisi
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditTechnicianCommission(Math.round(Number(editServiceFee) * 0.4))}
+                          className="px-2 py-1 rounded-lg text-[10px] font-bold bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-700 transition-all cursor-pointer"
+                        >
+                          40% Teknisi
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditTechnicianCommission(Number(editServiceFee))}
+                          className="px-2 py-1 rounded-lg text-[10px] font-bold bg-neutral-900 hover:bg-neutral-800 text-neutral-400 border border-neutral-700 transition-all cursor-pointer"
+                        >
+                          100% Teknisi
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Custom Rupiah Input & Realtime Breakdown */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      <div className="space-y-1">
+                        <label className="block text-[11px] text-neutral-300 font-semibold">
+                          Nominal Hak Teknisi (Kustom Rp)
+                        </label>
+                        <RupiahInput 
+                          value={editTechnicianCommission} 
+                          onChange={(val) => setEditTechnicianCommission(Math.min(val, Number(editServiceFee)))} 
+                        />
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between text-xs">
+                        <div className="space-y-1">
+                          <span className="text-[10px] text-neutral-400 block">Laba Bersih Toko (Kas Workshop)</span>
+                          <span className="font-mono font-black text-sm text-emerald-400">
+                            Rp {Math.max(0, Number(editServiceFee) - Number(editTechnicianCommission)).toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                        <div className="text-right space-y-1">
+                          <span className="text-[10px] text-neutral-400 block">Rasio Jasa</span>
+                          <span className="font-bold text-neutral-300 text-[11px]">
+                            {editServiceFee > 0 
+                              ? `${Math.round((editTechnicianCommission / editServiceFee) * 100)}% Teknisi / ${Math.max(0, 100 - Math.round((editTechnicianCommission / editServiceFee) * 100))}% Toko` 
+                              : '0% / 0%'}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>

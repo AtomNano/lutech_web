@@ -111,6 +111,22 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ tickets }) => 
     filteredTickets.reduce((acc, t) => acc + (t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0))), 0)
   , [filteredTickets]);
 
+  const totalTechCommission = useMemo(() => 
+    filteredTickets.reduce((acc, t) => {
+      const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
+      const comm = typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
+      return acc + comm;
+    }, 0)
+  , [filteredTickets]);
+
+  const totalWorkshopProfit = useMemo(() => 
+    filteredTickets.reduce((acc, t) => {
+      const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
+      const comm = typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
+      return acc + Math.max(0, labor - comm);
+    }, 0)
+  , [filteredTickets]);
+
   // ---------------------------------------------------------------------------
   // 3. CHART 1: DAILY REVENUE & VOLUME TIME SERIES (LAST 7/14 DAYS OR FILTERED)
   // ---------------------------------------------------------------------------
@@ -344,7 +360,8 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ tickets }) => 
       map[tech].count += 1;
       if (t.status === 'completed') map[tech].completedCount += 1;
       const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
-      map[tech].laborFee += labor;
+      const comm = typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
+      map[tech].laborFee += comm;
       map[tech].totalFee += (t.totalFee || 0);
     });
 
@@ -476,11 +493,11 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ tickets }) => 
         </div>
       </div>
 
-      {/* 3 Main Financial Ratio Cards (Visible in Overview & Finance) */}
+      {/* 4 Main Financial Ratio Cards (Visible in Overview & Finance) */}
       {(activeSubTab === 'overview' || activeSubTab === 'finance') && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Total Omset */}
-          <div className="p-5 rounded-2xl bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/30 flex flex-col justify-between">
+          <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/30 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Total Omset Kotor</span>
               <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold text-sm">
@@ -488,7 +505,7 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ tickets }) => 
               </div>
             </div>
             <div className="my-3">
-              <h3 className="font-mono font-black text-2xl text-neutral-950 dark:text-white">
+              <h3 className="font-mono font-black text-xl sm:text-2xl text-neutral-950 dark:text-white">
                 {formatRp(totalRevenue)}
               </h3>
               <p className="text-[11px] text-neutral-500 mt-1">
@@ -501,19 +518,19 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ tickets }) => 
           </div>
 
           {/* Modal Sparepart */}
-          <div className="p-5 rounded-2xl bg-gradient-to-br from-red-500/10 via-red-500/5 to-transparent border border-red-500/30 flex flex-col justify-between">
+          <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-red-500/10 via-red-500/5 to-transparent border border-red-500/30 flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400">Modal Belanja Sparepart</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400">Modal Sparepart Toko</span>
               <div className="w-8 h-8 rounded-xl bg-red-500/20 text-red-600 dark:text-red-400 flex items-center justify-center font-bold text-sm">
                 <Layers className="w-4 h-4" />
               </div>
             </div>
             <div className="my-3">
-              <h3 className="font-mono font-black text-2xl text-red-600 dark:text-red-400">
+              <h3 className="font-mono font-black text-xl sm:text-2xl text-red-600 dark:text-red-400">
                 {formatRp(totalParts)}
               </h3>
               <p className="text-[11px] text-neutral-500 mt-1">
-                {totalRevenue > 0 ? `${Math.round((totalParts / totalRevenue) * 100)}% dari omset kotor (Modal Toko)` : '0% pengeluaran part'}
+                {totalRevenue > 0 ? `${Math.round((totalParts / totalRevenue) * 100)}% dari omset (Kas HPP Toko)` : '0% pengeluaran part'}
               </p>
             </div>
             <div className="h-1.5 w-full bg-red-500/20 rounded-full overflow-hidden">
@@ -524,26 +541,50 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ tickets }) => 
             </div>
           </div>
 
-          {/* Hak Fee Teknisi */}
-          <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent border border-emerald-500/30 flex flex-col justify-between">
+          {/* Hak Komisi Teknisi */}
+          <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-blue-500/10 via-blue-500/5 to-transparent border border-blue-500/30 flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Total Hak Jasa Teknisi</span>
-              <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-sm">
+              <span className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">Hak Komisi Teknisi</span>
+              <div className="w-8 h-8 rounded-xl bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-sm">
                 <Wrench className="w-4 h-4" />
               </div>
             </div>
             <div className="my-3">
-              <h3 className="font-mono font-black text-2xl text-emerald-600 dark:text-emerald-400">
-                {formatRp(totalLabor)}
+              <h3 className="font-mono font-black text-xl sm:text-2xl text-blue-600 dark:text-blue-400">
+                {formatRp(totalTechCommission)}
               </h3>
               <p className="text-[11px] text-neutral-500 mt-1">
-                100% Hak hasil keringat teknisi pelaksana perbaikan
+                {totalLabor > 0 ? `${Math.round((totalTechCommission / totalLabor) * 100)}% dari total jasa servis` : 'Upah pengerjaan'}
+              </p>
+            </div>
+            <div className="h-1.5 w-full bg-blue-500/20 rounded-full overflow-hidden">
+              <div 
+                className="h-full bg-blue-500 rounded-full transition-all duration-500" 
+                style={{ width: `${totalRevenue > 0 ? Math.min(100, Math.round((totalTechCommission / totalRevenue) * 100)) : 0}%` }} 
+              />
+            </div>
+          </div>
+
+          {/* Laba Bersih Toko (Kas Workshop & Owner) */}
+          <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent border border-emerald-500/30 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Laba Bersih Toko / Owner</span>
+              <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-sm">
+                <TrendingUp className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="my-3">
+              <h3 className="font-mono font-black text-xl sm:text-2xl text-emerald-600 dark:text-emerald-400">
+                {formatRp(totalWorkshopProfit)}
+              </h3>
+              <p className="text-[11px] text-neutral-500 mt-1">
+                {totalLabor > 0 ? `${Math.round((totalWorkshopProfit / totalLabor) * 100)}% dari jasa (Kas Bersih Usaha)` : 'Profit toko'}
               </p>
             </div>
             <div className="h-1.5 w-full bg-emerald-500/20 rounded-full overflow-hidden">
               <div 
                 className="h-full bg-emerald-500 rounded-full transition-all duration-500" 
-                style={{ width: `${totalRevenue > 0 ? Math.min(100, Math.round((totalLabor / totalRevenue) * 100)) : 100}%` }} 
+                style={{ width: `${totalRevenue > 0 ? Math.min(100, Math.round((totalWorkshopProfit / totalRevenue) * 100)) : 100}%` }} 
               />
             </div>
           </div>

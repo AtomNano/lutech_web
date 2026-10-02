@@ -185,6 +185,7 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
       sparepartCost: 0,
       laborFee: estimatedCost,
       partsFee: 0,
+      technicianCommission: Math.round(estimatedCost * 0.5),
       totalFee: estimatedCost,
       paidAmount: downPayment,
       paymentStatus: downPayment >= estimatedCost && estimatedCost > 0 ? 'paid' : downPayment > 0 ? 'down_payment' : 'unpaid',

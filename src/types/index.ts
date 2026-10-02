@@ -92,6 +92,7 @@ export interface ServiceTicket {
   partsFee?: number;
   sparepartCost?: number;
   serviceFee?: number;
+  technicianCommission?: number;
   discount?: number;
   estimatedCost?: number;
   totalFee: number;

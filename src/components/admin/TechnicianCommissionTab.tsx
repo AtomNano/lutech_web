@@ -48,6 +48,18 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
     return acc + labor;
   }, 0);
 
+  const totalTechCommission = filteredTickets.reduce((acc, t) => {
+    const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
+    const comm = typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
+    return acc + comm;
+  }, 0);
+
+  const totalWorkshopProfit = filteredTickets.reduce((acc, t) => {
+    const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
+    const comm = typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
+    return acc + Math.max(0, labor - comm);
+  }, 0);
+
   const totalSpareparts = filteredTickets.reduce((acc, t) => {
     return acc + (t.sparepartCost || (t.repairItems || []).reduce((s, i) => s + (i.partBaseCost || 0), 0) || 0);
   }, 0);
@@ -57,6 +69,8 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
   // Group by technician (dynamically bound to registered staff users)
   const techSummary: { [key: string]: { 
     totalLabor: number; 
+    totalCommission: number;
+    totalWorkshopProfit: number;
     totalParts: number; 
     totalGross: number; 
     unitCount: number; 
@@ -66,7 +80,16 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
 
   // Seed with all registered staff accounts
   staffUsers.forEach(s => {
-    techSummary[s.name] = { totalLabor: 0, totalParts: 0, totalGross: 0, unitCount: 0, completedCount: 0, tickets: [] };
+    techSummary[s.name] = { 
+      totalLabor: 0, 
+      totalCommission: 0, 
+      totalWorkshopProfit: 0, 
+      totalParts: 0, 
+      totalGross: 0, 
+      unitCount: 0, 
+      completedCount: 0, 
+      tickets: [] 
+    };
   });
 
   tickets.forEach(t => {
@@ -77,11 +100,25 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
       if (fallback) tech = fallback.name;
     }
     if (!techSummary[tech]) {
-      techSummary[tech] = { totalLabor: 0, totalParts: 0, totalGross: 0, unitCount: 0, completedCount: 0, tickets: [] };
+      techSummary[tech] = { 
+        totalLabor: 0, 
+        totalCommission: 0, 
+        totalWorkshopProfit: 0, 
+        totalParts: 0, 
+        totalGross: 0, 
+        unitCount: 0, 
+        completedCount: 0, 
+        tickets: [] 
+      };
     }
     const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
+    const comm = typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
+    const profit = Math.max(0, labor - comm);
     const parts = t.sparepartCost || 0;
+
     techSummary[tech].totalLabor += labor;
+    techSummary[tech].totalCommission += comm;
+    techSummary[tech].totalWorkshopProfit += profit;
     techSummary[tech].totalParts += parts;
     techSummary[tech].totalGross += (t.totalFee || 0);
     techSummary[tech].unitCount += 1;
@@ -145,12 +182,12 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
         </div>
 
         {/* Business Model Explanation Notice */}
-        <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs flex items-start gap-2.5">
+        <div className="p-3.5 rounded-xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/30 text-xs flex items-start gap-2.5">
           <ShieldCheck className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
           <div className="leading-relaxed">
-            <p className="font-bold">Kebijakan Finansial LUTECH Saat Ini:</p>
+            <p className="font-bold text-amber-800 dark:text-amber-300">Sistem Pemisahan Komisi & Laba Bersih Workshop LUTECH:</p>
             <p className="text-[11px] text-neutral-700 dark:text-neutral-300 mt-0.5">
-              Uang jasa (Labor Fee) otomatis dialokasikan <strong>100% penuh</strong> kepada teknisi penanggung jawab pengerjaan unit laptop. Biaya sparepart disisihkan sebagai kas pengganti modal toko. Super admin/Owner belum mengambil potongan fee (0%), sehingga seluruh rincian laba jasa di bawah ini murni merupakan hak pendapatan tim teknisi.
+              Dari setiap tiket servis, uang dipisahkan secara transparan ke 3 pos keuangan: <strong>Modal Part (HPP)</strong> kembali 100% ke kas toko, <strong>Hak Komisi Teknisi</strong> dialokasikan sesuai nominal kustom per tiket (default 50% jasa servis), dan <strong>Laba Bersih Toko/Owner</strong> otomatis diamankan ke kas usaha untuk operasional dan laba bisnis.
             </p>
           </div>
         </div>
@@ -158,36 +195,36 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
 
       {/* Aggregate Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
-          <span className="text-[10px] font-bold uppercase text-neutral-500">Total Hak Jasa Teknisi</span>
-          <p className="font-mono font-black text-xl text-emerald-600 dark:text-emerald-400 mt-1">
-            {formatRp(totalLaborFee)}
+        <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xs">
+          <span className="text-[10px] font-bold uppercase text-neutral-500">Total Hak Komisi Teknisi</span>
+          <p className="font-mono font-black text-xl text-blue-600 dark:text-blue-400 mt-1">
+            {formatRp(totalTechCommission)}
           </p>
-          <span className="text-[10px] text-neutral-500">100% Jasa Teknisi</span>
+          <span className="text-[10px] text-neutral-500">Upah riil pengerjaan teknisi</span>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+        <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-emerald-500/30 bg-emerald-500/5 shadow-xs">
+          <span className="text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400">Laba Bersih Toko (Kas Usaha)</span>
+          <p className="font-mono font-black text-xl text-emerald-600 dark:text-emerald-400 mt-1">
+            {formatRp(totalWorkshopProfit)}
+          </p>
+          <span className="text-[10px] text-emerald-600 dark:text-emerald-500 font-semibold">Profit owner & operasional toko</span>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xs">
           <span className="text-[10px] font-bold uppercase text-neutral-500">Modal Sparepart Toko</span>
           <p className="font-mono font-black text-xl text-red-600 dark:text-red-400 mt-1">
             {formatRp(totalSpareparts)}
           </p>
-          <span className="text-[10px] text-neutral-500">Pengganti modal toko</span>
+          <span className="text-[10px] text-neutral-500">Pengganti modal belanja toko</span>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+        <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xs">
           <span className="text-[10px] font-bold uppercase text-neutral-500">Total Omset Kotor</span>
           <p className="font-mono font-black text-xl text-neutral-900 dark:text-white mt-1">
             {formatRp(totalGrossRevenue)}
           </p>
           <span className="text-[10px] text-neutral-500">{filteredTickets.length} Unit Terfilter</span>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
-          <span className="text-[10px] font-bold uppercase text-neutral-500">Kas Bersih Toko (Fee Super Admin)</span>
-          <p className="font-mono font-black text-xl text-neutral-500 mt-1">
-            Rp 0
-          </p>
-          <span className="text-[10px] text-amber-500">Belum ada potongan toko</span>
         </div>
       </div>
 
@@ -255,8 +292,12 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
 
               <div className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-1.5 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-neutral-500">Hak Jasa Servis:</span>
-                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">{formatRp(data.totalLabor)}</span>
+                  <span className="text-neutral-500">Hak Komisi Teknisi:</span>
+                  <span className="font-mono font-bold text-blue-600 dark:text-blue-400">{formatRp(data.totalCommission)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-neutral-500">Laba Toko dari Jasa:</span>
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">{formatRp(data.totalWorkshopProfit)}</span>
                 </div>
                 <div className="flex justify-between text-neutral-500">
                   <span>Part Digunakan:</span>
@@ -295,7 +336,9 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
                 <th className="py-2.5 px-3">Perangkat</th>
                 <th className="py-2.5 px-3">Teknisi</th>
                 <th className="py-2.5 px-3 text-right">Sparepart</th>
-                <th className="py-2.5 px-3 text-right">Hak Jasa Teknisi</th>
+                <th className="py-2.5 px-3 text-right">Total Jasa</th>
+                <th className="py-2.5 px-3 text-right">Komisi Teknisi</th>
+                <th className="py-2.5 px-3 text-right">Laba Toko</th>
                 <th className="py-2.5 px-3 text-right">Total Biaya</th>
                 <th className="py-2.5 px-3 text-center">Status</th>
               </tr>
@@ -303,6 +346,8 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
             <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800/60">
               {filteredTickets.map((t) => {
                 const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
+                const comm = typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
+                const profit = Math.max(0, labor - comm);
                 const parts = t.sparepartCost || 0;
                 return (
                   <tr key={t.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition-colors">
@@ -321,8 +366,14 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
                     <td className="py-3 px-3 text-right font-mono text-neutral-500">
                       {formatRp(parts)}
                     </td>
-                    <td className="py-3 px-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                    <td className="py-3 px-3 text-right font-mono text-neutral-700 dark:text-neutral-300">
                       {formatRp(labor)}
+                    </td>
+                    <td className="py-3 px-3 text-right font-mono font-bold text-blue-600 dark:text-blue-400">
+                      {formatRp(comm)}
+                    </td>
+                    <td className="py-3 px-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                      {formatRp(profit)}
                     </td>
                     <td className="py-3 px-3 text-right font-mono font-bold text-neutral-900 dark:text-white">
                       {formatRp(t.totalFee || 0)}
@@ -377,18 +428,22 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
           </div>
 
           {/* Aggregates Box */}
-          <div className="grid grid-cols-3 gap-4 p-4 rounded-xl bg-neutral-50 border border-neutral-300 text-center">
+          <div className="grid grid-cols-4 gap-3 p-4 rounded-xl bg-neutral-50 border border-neutral-300 text-center">
             <div>
-              <span className="text-[10px] uppercase font-bold text-neutral-500">Total Hak Jasa</span>
-              <p className="font-mono font-black text-lg text-emerald-700 mt-0.5">{formatRp(totalLaborFee)}</p>
+              <span className="text-[10px] uppercase font-bold text-neutral-500">Total Komisi Teknisi</span>
+              <p className="font-mono font-black text-base text-blue-700 mt-0.5">{formatRp(totalTechCommission)}</p>
+            </div>
+            <div>
+              <span className="text-[10px] uppercase font-bold text-neutral-500">Laba Bersih Toko</span>
+              <p className="font-mono font-black text-base text-emerald-700 mt-0.5">{formatRp(totalWorkshopProfit)}</p>
             </div>
             <div>
               <span className="text-[10px] uppercase font-bold text-neutral-500">Modal Sparepart</span>
-              <p className="font-mono font-black text-lg text-red-600 mt-0.5">{formatRp(totalSpareparts)}</p>
+              <p className="font-mono font-black text-base text-red-600 mt-0.5">{formatRp(totalSpareparts)}</p>
             </div>
             <div>
-              <span className="text-[10px] uppercase font-bold text-neutral-500">Total Unit</span>
-              <p className="font-mono font-black text-lg text-neutral-900 mt-0.5">{filteredTickets.length} Unit</p>
+              <span className="text-[10px] uppercase font-bold text-neutral-500">Total Omset</span>
+              <p className="font-mono font-black text-base text-neutral-900 mt-0.5">{formatRp(totalGrossRevenue)}</p>
             </div>
           </div>
 
@@ -401,13 +456,17 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
                 <th className="py-2 px-2">Unit</th>
                 <th className="py-2 px-2">Teknisi</th>
                 <th className="py-2 px-2 text-right">Sparepart</th>
-                <th className="py-2 px-2 text-right">Jasa Teknisi</th>
+                <th className="py-2 px-2 text-right">Total Jasa</th>
+                <th className="py-2 px-2 text-right">Komisi Teknisi</th>
+                <th className="py-2 px-2 text-right">Laba Toko</th>
                 <th className="py-2 px-2 text-center">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-200">
               {filteredTickets.map(t => {
                 const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
+                const comm = typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
+                const profit = Math.max(0, labor - comm);
                 const parts = t.sparepartCost || 0;
                 return (
                   <tr key={t.id} className="text-[11px]">
@@ -416,7 +475,9 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
                     <td className="py-2 px-2">{t.deviceBrand} {t.deviceModel || ''}</td>
                     <td className="py-2 px-2 font-semibold">{t.assignedTechnician || t.technicianName}</td>
                     <td className="py-2 px-2 text-right font-mono">{formatRp(parts)}</td>
-                    <td className="py-2 px-2 text-right font-mono font-bold text-emerald-700">{formatRp(labor)}</td>
+                    <td className="py-2 px-2 text-right font-mono">{formatRp(labor)}</td>
+                    <td className="py-2 px-2 text-right font-mono font-bold text-blue-700">{formatRp(comm)}</td>
+                    <td className="py-2 px-2 text-right font-mono font-bold text-emerald-700">{formatRp(profit)}</td>
                     <td className="py-2 px-2 text-center uppercase text-[9px] font-bold">{t.paymentStatus === 'paid' ? 'Lunas' : 'Belum'}</td>
                   </tr>
                 );
@@ -427,9 +488,9 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
           {/* Signatures */}
           <div className="grid grid-cols-2 gap-8 pt-8 mt-6 border-t border-neutral-300 text-xs">
             <div>
-              <p className="font-bold text-neutral-800">Catatan:</p>
+              <p className="font-bold text-neutral-800">Catatan Kebijakan:</p>
               <p className="text-[11px] text-neutral-500 mt-1 leading-relaxed">
-                Biaya jasa teknisi adalah 100% hak teknisi pelaksana perbaikan unit. Pembayaran komisi diserahkan setelah unit diambil dan status pembayaran lunas.
+                Pembagian komisi jasa teknisi dihitung berdasarkan alokasi nominal kustom per tiket servis. Modal sparepart dikembalikan 100% ke kas toko. Pembayaran komisi diserahkan setelah unit diambil dan status pembayaran lunas.
               </p>
             </div>
             <div className="text-right">
