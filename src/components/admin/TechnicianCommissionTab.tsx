@@ -35,12 +35,28 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
 
   // Filter tickets
   const filteredTickets = tickets.filter(t => {
-    const techName = t.assignedTechnician || t.technicianName || 'Belum Ditugaskan';
-    if (selectedTech !== 'all' && techName !== selectedTech) return false;
+    const isTechMatch = selectedTech === 'all' 
+      ? true 
+      : ((t.assignedTechnician || t.technicianName) === selectedTech || 
+         (Array.isArray(t.commissionAllocations) && t.commissionAllocations.some(a => a.technicianName === selectedTech)));
+    if (!isTechMatch) return false;
     if (filterPeriod === 'completed' && t.status !== 'completed') return false;
     if (filterPeriod === 'paid' && t.paymentStatus !== 'paid') return false;
     return true;
   });
+
+  // Calculate technician commission for a specific ticket with selectedTech context
+  const getTicketTechCommission = (t: ServiceTicket) => {
+    const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
+    if (Array.isArray(t.commissionAllocations) && t.commissionAllocations.length > 0) {
+      if (selectedTech === 'all') {
+        return t.commissionAllocations.reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
+      }
+      const match = t.commissionAllocations.find(a => a.technicianName === selectedTech);
+      if (match) return Number(match.amount) || 0;
+    }
+    return typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
+  };
 
   // Calculate aggregations
   const totalLaborFee = filteredTickets.reduce((acc, t) => {
@@ -49,15 +65,15 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
   }, 0);
 
   const totalTechCommission = filteredTickets.reduce((acc, t) => {
-    const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
-    const comm = typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
-    return acc + comm;
+    return acc + getTicketTechCommission(t);
   }, 0);
 
   const totalWorkshopProfit = filteredTickets.reduce((acc, t) => {
     const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
-    const comm = typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
-    return acc + Math.max(0, labor - comm);
+    const allComm = Array.isArray(t.commissionAllocations) && t.commissionAllocations.length > 0
+      ? t.commissionAllocations.reduce((sum, a) => sum + (Number(a.amount) || 0), 0)
+      : (typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5));
+    return acc + Math.max(0, labor - allComm);
   }, 0);
 
   const totalSpareparts = filteredTickets.reduce((acc, t) => {
@@ -69,8 +85,8 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
   // Group by technician (dynamically bound to registered staff users)
   const techSummary: { [key: string]: { 
     totalLabor: number; 
-    totalCommission: number;
-    totalWorkshopProfit: number;
+    totalCommission: number; 
+    totalWorkshopProfit: number; 
     totalParts: number; 
     totalGross: number; 
     unitCount: number; 
@@ -112,18 +128,62 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
       };
     }
     const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
-    const comm = typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
-    const profit = Math.max(0, labor - comm);
     const parts = t.sparepartCost || 0;
 
-    techSummary[tech].totalLabor += labor;
-    techSummary[tech].totalCommission += comm;
-    techSummary[tech].totalWorkshopProfit += profit;
-    techSummary[tech].totalParts += parts;
-    techSummary[tech].totalGross += (t.totalFee || 0);
-    techSummary[tech].unitCount += 1;
-    if (t.status === 'completed') techSummary[tech].completedCount += 1;
-    techSummary[tech].tickets.push(t);
+    if (Array.isArray(t.commissionAllocations) && t.commissionAllocations.length > 0) {
+      // Allocate commission to each designated staff member
+      t.commissionAllocations.forEach(alloc => {
+        let aTech = alloc.technicianName;
+        if (staffUsers.length > 0 && !staffUsers.some(s => s.name === aTech)) {
+          const fallback = staffUsers.find(s => s.role === 'technician') || staffUsers[0];
+          if (fallback) aTech = fallback.name;
+        }
+        if (!techSummary[aTech]) {
+          techSummary[aTech] = { 
+            totalLabor: 0, 
+            totalCommission: 0, 
+            totalWorkshopProfit: 0, 
+            totalParts: 0, 
+            totalGross: 0, 
+            unitCount: 0, 
+            completedCount: 0, 
+            tickets: [] 
+          };
+        }
+        const allocAmt = Number(alloc.amount) || 0;
+        techSummary[aTech].totalCommission += allocAmt;
+        if (!techSummary[aTech].tickets.some(existing => existing.id === t.id)) {
+          techSummary[aTech].tickets.push(t);
+          techSummary[aTech].unitCount += 1;
+          if (t.status === 'completed') techSummary[aTech].completedCount += 1;
+        }
+      });
+
+      // Attribute ticket labor, parts, and net shop profit to primary technician
+      const totalAllocs = t.commissionAllocations.reduce((s, a) => s + (Number(a.amount) || 0), 0);
+      const profit = Math.max(0, labor - totalAllocs);
+      techSummary[tech].totalLabor += labor;
+      techSummary[tech].totalWorkshopProfit += profit;
+      techSummary[tech].totalParts += parts;
+      techSummary[tech].totalGross += (t.totalFee || 0);
+      if (!techSummary[tech].tickets.some(existing => existing.id === t.id)) {
+        techSummary[tech].tickets.push(t);
+        techSummary[tech].unitCount += 1;
+        if (t.status === 'completed') techSummary[tech].completedCount += 1;
+      }
+    } else {
+      const comm = typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
+      const profit = Math.max(0, labor - comm);
+
+      techSummary[tech].totalLabor += labor;
+      techSummary[tech].totalCommission += comm;
+      techSummary[tech].totalWorkshopProfit += profit;
+      techSummary[tech].totalParts += parts;
+      techSummary[tech].totalGross += (t.totalFee || 0);
+      techSummary[tech].unitCount += 1;
+      if (t.status === 'completed') techSummary[tech].completedCount += 1;
+      techSummary[tech].tickets.push(t);
+    }
   });
 
   const techNames = staffUsers.length > 0
@@ -346,8 +406,11 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
             <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800/60">
               {filteredTickets.map((t) => {
                 const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
-                const comm = typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
-                const profit = Math.max(0, labor - comm);
+                const comm = getTicketTechCommission(t);
+                const allComm = Array.isArray(t.commissionAllocations) && t.commissionAllocations.length > 0
+                  ? t.commissionAllocations.reduce((sum, a) => sum + (Number(a.amount) || 0), 0)
+                  : comm;
+                const profit = Math.max(0, labor - allComm);
                 const parts = t.sparepartCost || 0;
                 return (
                   <tr key={t.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition-colors">
@@ -360,8 +423,32 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
                       <p className="font-semibold text-neutral-800 dark:text-neutral-200">{t.deviceBrand} {t.deviceModel || ''}</p>
                       <p className="text-[10px] text-neutral-500 truncate max-w-[180px]">{t.problemDescription || t.category}</p>
                     </td>
-                    <td className="py-3 px-3 font-semibold text-amber-700 dark:text-amber-400">
-                      {t.assignedTechnician || t.technicianName || '-'}
+                    <td className="py-3 px-3">
+                      {Array.isArray(t.commissionAllocations) && t.commissionAllocations.length > 1 ? (
+                        <div className="space-y-1">
+                          <span className="font-semibold text-amber-700 dark:text-amber-400 block">
+                            {t.assignedTechnician || t.technicianName || '-'}
+                          </span>
+                          <div className="flex flex-wrap gap-1">
+                            {t.commissionAllocations.map((a, i) => (
+                              <span 
+                                key={i} 
+                                className={`text-[9px] px-1.5 py-0.5 rounded border ${
+                                  selectedTech === a.technicianName 
+                                    ? 'bg-amber-500/20 text-amber-400 border-amber-500/40 font-bold' 
+                                    : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 border-neutral-200 dark:border-neutral-700'
+                                }`}
+                              >
+                                {a.technicianName}: {a.percentage}%
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="font-semibold text-amber-700 dark:text-amber-400">
+                          {t.assignedTechnician || t.technicianName || '-'}
+                        </span>
+                      )}
                     </td>
                     <td className="py-3 px-3 text-right font-mono text-neutral-500">
                       {formatRp(parts)}
@@ -465,15 +552,25 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
             <tbody className="divide-y divide-neutral-200">
               {filteredTickets.map(t => {
                 const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
-                const comm = typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
-                const profit = Math.max(0, labor - comm);
+                const comm = getTicketTechCommission(t);
+                const allComm = Array.isArray(t.commissionAllocations) && t.commissionAllocations.length > 0
+                  ? t.commissionAllocations.reduce((sum, a) => sum + (Number(a.amount) || 0), 0)
+                  : comm;
+                const profit = Math.max(0, labor - allComm);
                 const parts = t.sparepartCost || 0;
                 return (
                   <tr key={t.id} className="text-[11px]">
                     <td className="py-2 px-2 font-mono font-bold">{t.id}</td>
                     <td className="py-2 px-2">{t.customerName}</td>
                     <td className="py-2 px-2">{t.deviceBrand} {t.deviceModel || ''}</td>
-                    <td className="py-2 px-2 font-semibold">{t.assignedTechnician || t.technicianName}</td>
+                    <td className="py-2 px-2 font-semibold">
+                      {t.assignedTechnician || t.technicianName}
+                      {Array.isArray(t.commissionAllocations) && t.commissionAllocations.length > 1 && (
+                        <span className="block text-[9px] text-neutral-500 font-normal">
+                          {t.commissionAllocations.map(a => `${a.technicianName} (${a.percentage}%)`).join(', ')}
+                        </span>
+                      )}
+                    </td>
                     <td className="py-2 px-2 text-right font-mono">{formatRp(parts)}</td>
                     <td className="py-2 px-2 text-right font-mono">{formatRp(labor)}</td>
                     <td className="py-2 px-2 text-right font-mono font-bold text-blue-700">{formatRp(comm)}</td>

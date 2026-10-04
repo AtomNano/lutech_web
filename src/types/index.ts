@@ -43,6 +43,14 @@ export interface RepairItem {
   isPaid?: boolean;     // true = Barang sudah dibayarkan / dibeli sendiri oleh customer / lunas
 }
 
+export interface CommissionAllocation {
+  id: string;
+  technicianName: string;
+  role?: string;
+  percentage?: number;
+  amount: number;
+}
+
 export interface TicketMedia {
   id: string;
   type: 'image' | 'video';
@@ -95,6 +103,7 @@ export interface ServiceTicket {
   sparepartCost?: number;
   serviceFee?: number;
   technicianCommission?: number;
+  commissionAllocations?: CommissionAllocation[];
   discount?: number;
   estimatedCost?: number;
   totalFee: number;

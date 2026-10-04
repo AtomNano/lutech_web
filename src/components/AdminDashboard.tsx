@@ -64,7 +64,8 @@ import {
   StaffUser,
   NotificationLog,
   PortfolioItem,
-  RepairItem
+  RepairItem,
+  CommissionAllocation
 } from '../types';
 import { StorageService } from '../services/storage';
 import { ApiService } from '../services/apiService';
@@ -142,6 +143,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editDiscount, setEditDiscount] = useState<number>(0);
   const [editPaidAmount, setEditPaidAmount] = useState<number>(0);
   const [editTechnicianCommission, setEditTechnicianCommission] = useState<number>(0);
+  const [editCommissionAllocations, setEditCommissionAllocations] = useState<CommissionAllocation[]>([]);
   const [editWarranty, setEditWarranty] = useState<string>('');
   const [editPaymentStatus, setEditPaymentStatus] = useState<PaymentStatus>('unpaid');
   const [editPaymentMethod, setEditPaymentMethod] = useState<PaymentMethod>('cash');
@@ -755,11 +757,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       : Math.max(0, Number(ticket.paidAmount ?? (ticket.paymentStatus === 'paid' ? (ticket.totalFee || 0) : 0)) - paidPartsSum);
     setEditPaidAmount(initialDp);
 
-    setEditTechnicianCommission(
-      typeof ticket.technicianCommission === 'number'
+    const primaryTech = ticket.assignedTechnician || currentStaffUser?.name || (availableTechnicians[0]?.name || 'Teknisi Utama');
+
+    let initialAllocations: CommissionAllocation[] = [];
+    if (Array.isArray(ticket.commissionAllocations) && ticket.commissionAllocations.length > 0) {
+      initialAllocations = ticket.commissionAllocations.map(a => ({
+        id: a.id || `comm-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+        technicianName: a.technicianName || primaryTech,
+        role: a.role || 'Teknisi Utama',
+        percentage: typeof a.percentage === 'number' ? a.percentage : (initialServiceFee > 0 ? Math.round((Number(a.amount || 0) / initialServiceFee) * 100) : 50),
+        amount: Number(a.amount) || 0
+      }));
+    } else {
+      const initialComm = typeof ticket.technicianCommission === 'number'
         ? ticket.technicianCommission
-        : Math.round(initialServiceFee * 0.5)
-    );
+        : Math.round(initialServiceFee * 0.5);
+      const initialPct = initialServiceFee > 0 ? Math.round((initialComm / initialServiceFee) * 100) : 50;
+      initialAllocations = [{
+        id: `comm-${Date.now()}`,
+        technicianName: primaryTech,
+        role: 'Teknisi Utama',
+        percentage: initialPct,
+        amount: initialComm
+      }];
+    }
+    setEditCommissionAllocations(initialAllocations);
+    const totalComm = initialAllocations.reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
+    setEditTechnicianCommission(totalComm);
     setEditWarranty(ticket.warranty || '30 Hari Garansi Resmi LUTECH');
     setEditPaymentStatus(ticket.paymentStatus);
     setEditPaymentMethod(ticket.paymentMethod || 'cash');
@@ -799,6 +823,120 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const handleRemoveRepairItem = (index: number) => {
     setEditRepairItems(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleAddCommissionAllocation = () => {
+    const existingNames = new Set(editCommissionAllocations.map(a => a.technicianName));
+    const nextTech = availableTechnicians.find(t => !existingNames.has(t.name))?.name || availableTechnicians[0]?.name || 'Teknisi LUTECH';
+    const srvFee = Number(editServiceFee || 0);
+    const newAlloc: CommissionAllocation = {
+      id: `comm-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+      technicianName: nextTech,
+      role: editCommissionAllocations.length === 0 ? 'Teknisi Utama' : 'Asisten Servis',
+      percentage: 25,
+      amount: Math.round(srvFee * 0.25)
+    };
+    setEditCommissionAllocations(prev => {
+      const updated = [...prev, newAlloc];
+      const sum = updated.reduce((s, a) => s + (Number(a.amount) || 0), 0);
+      setEditTechnicianCommission(sum);
+      return updated;
+    });
+  };
+
+  const handleUpdateCommissionAllocation = (index: number, field: keyof CommissionAllocation, value: any) => {
+    setEditCommissionAllocations(prev => {
+      const updated = [...prev];
+      const srvFee = Number(editServiceFee || 0);
+      const current = { ...updated[index], [field]: value };
+
+      if (field === 'percentage') {
+        const pct = Math.max(0, Math.min(100, Number(value) || 0));
+        current.percentage = pct;
+        current.amount = Math.round((srvFee * pct) / 100);
+      } else if (field === 'amount') {
+        const amt = Math.max(0, Number(value) || 0);
+        current.amount = amt;
+        current.percentage = srvFee > 0 ? Math.round((amt / srvFee) * 100) : 0;
+      }
+
+      updated[index] = current;
+      const sum = updated.reduce((s, a) => s + (Number(a.amount) || 0), 0);
+      setEditTechnicianCommission(sum);
+      return updated;
+    });
+  };
+
+  const handleRemoveCommissionAllocation = (index: number) => {
+    setEditCommissionAllocations(prev => {
+      const updated = prev.filter((_, i) => i !== index);
+      const sum = updated.reduce((s, a) => s + (Number(a.amount) || 0), 0);
+      setEditTechnicianCommission(sum);
+      return updated;
+    });
+  };
+
+  const handleApplyCommissionPreset = (type: '50-50' | '60-40' | '40-60' | '100-0' | 'split-equal') => {
+    const srvFee = Number(editServiceFee || 0);
+    const primaryTech = editTechnician || availableTechnicians[0]?.name || 'Teknisi Utama';
+
+    if (type === '50-50') {
+      const amt = Math.round(srvFee * 0.5);
+      const newAllocs: CommissionAllocation[] = [{
+        id: `comm-${Date.now()}`,
+        technicianName: primaryTech,
+        role: 'Teknisi Utama',
+        percentage: 50,
+        amount: amt
+      }];
+      setEditCommissionAllocations(newAllocs);
+      setEditTechnicianCommission(amt);
+    } else if (type === '60-40') {
+      const amt = Math.round(srvFee * 0.6);
+      const newAllocs: CommissionAllocation[] = [{
+        id: `comm-${Date.now()}`,
+        technicianName: primaryTech,
+        role: 'Teknisi Utama',
+        percentage: 60,
+        amount: amt
+      }];
+      setEditCommissionAllocations(newAllocs);
+      setEditTechnicianCommission(amt);
+    } else if (type === '40-60') {
+      const amt = Math.round(srvFee * 0.4);
+      const newAllocs: CommissionAllocation[] = [{
+        id: `comm-${Date.now()}`,
+        technicianName: primaryTech,
+        role: 'Teknisi Utama',
+        percentage: 40,
+        amount: amt
+      }];
+      setEditCommissionAllocations(newAllocs);
+      setEditTechnicianCommission(amt);
+    } else if (type === '100-0') {
+      const amt = srvFee;
+      const newAllocs: CommissionAllocation[] = [{
+        id: `comm-${Date.now()}`,
+        technicianName: primaryTech,
+        role: 'Teknisi Utama',
+        percentage: 100,
+        amount: amt
+      }];
+      setEditCommissionAllocations(newAllocs);
+      setEditTechnicianCommission(amt);
+    } else if (type === 'split-equal') {
+      if (editCommissionAllocations.length === 0) return;
+      const count = editCommissionAllocations.length;
+      const pctEach = Math.floor(100 / count);
+      const amtEach = Math.round((srvFee * pctEach) / 100);
+      const updated = editCommissionAllocations.map(a => ({
+        ...a,
+        percentage: pctEach,
+        amount: amtEach
+      }));
+      setEditCommissionAllocations(updated);
+      setEditTechnicianCommission(updated.reduce((s, a) => s + a.amount, 0));
+    }
   };
 
   const handleSaveTicket = async () => {
@@ -870,7 +1008,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         serviceFee: effectiveLaborFee,
         laborFee: effectiveLaborFee,
         discount: effectiveDiscount,
-        technicianCommission: Number(editTechnicianCommission),
+        technicianCommission: editCommissionAllocations.length > 0
+          ? editCommissionAllocations.reduce((sum, a) => sum + (Number(a.amount) || 0), 0)
+          : Number(editTechnicianCommission || 0),
+        commissionAllocations: editCommissionAllocations,
         totalFee: total,
         warranty: editWarranty,
         paymentStatus: calculatedPaymentStatus,
@@ -3569,8 +3710,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         value={editServiceFee} 
                         onChange={(val) => {
                           setEditServiceFee(val);
-                          if (editTechnicianCommission === 0 || editTechnicianCommission === Math.round(editServiceFee * 0.5)) {
-                            setEditTechnicianCommission(Math.round(val * 0.5));
+                          if (editCommissionAllocations.length > 0) {
+                            const updated = editCommissionAllocations.map(a => {
+                              const pct = typeof a.percentage === 'number' ? a.percentage : 0;
+                              return {
+                                ...a,
+                                amount: Math.round((val * pct) / 100)
+                              };
+                            });
+                            setEditCommissionAllocations(updated);
+                            setEditTechnicianCommission(updated.reduce((sum, a) => sum + (Number(a.amount) || 0), 0));
+                          } else {
+                            if (editTechnicianCommission === 0 || editTechnicianCommission === Math.round(editServiceFee * 0.5)) {
+                              setEditTechnicianCommission(Math.round(val * 0.5));
+                            }
                           }
                         }} 
                       />
@@ -3736,82 +3889,274 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   </div>
 
-                  {/* Alokasi Komisi Teknisi & Laba Bersih Toko */}
-                  <div className="p-4 rounded-xl bg-neutral-950 border border-amber-500/30 space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  {/* Alokasi & Pembagian Komisi Jasa Servis */}
+                  <div className="p-4 rounded-xl bg-neutral-950 border border-amber-500/30 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
-                        <h4 className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
-                          <Wrench className="w-4 h-4 text-amber-500" />
-                          <span>Alokasi Komisi Teknisi ({editTechnician || 'Teknisi'})</span>
-                        </h4>
-                        <p className="text-[11px] text-neutral-400">
-                          Bagi hasil jasa servis dari total <strong className="text-white">Rp {Number(editServiceFee).toLocaleString('id-ID')}</strong> (bebas tentukan nominal kustom)
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                            <Users className="w-4 h-4 text-amber-500" />
+                            <span>Alokasi & Pembagian Komisi Teknisi</span>
+                          </h4>
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30 font-semibold">
+                            {editCommissionAllocations.length} Penerima
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-neutral-400 mt-0.5">
+                          Bagi hasil jasa servis dari total <strong className="text-white font-mono">Rp {Number(editServiceFee).toLocaleString('id-ID')}</strong> (bisa pilih nama staf, peran, porsi %, atau nominal kustom)
                         </p>
                       </div>
 
-                      {/* Shortcut Preset Buttons */}
+                      {/* Shortcut Preset Buttons & Add Button */}
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-[10px] text-neutral-500">Preset:</span>
                         <button
                           type="button"
-                          onClick={() => setEditTechnicianCommission(Math.round(Number(editServiceFee) * 0.5))}
+                          onClick={() => handleApplyCommissionPreset('50-50')}
                           className="px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 transition-all cursor-pointer"
+                          title="50% Teknisi, 50% Kas Toko"
                         >
-                          50% Bagi Dua
+                          50% / 50%
                         </button>
                         <button
                           type="button"
-                          onClick={() => setEditTechnicianCommission(Math.round(Number(editServiceFee) * 0.6))}
+                          onClick={() => handleApplyCommissionPreset('60-40')}
                           className="px-2 py-1 rounded-lg text-[10px] font-bold bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-700 transition-all cursor-pointer"
+                          title="60% Teknisi, 40% Kas Toko"
                         >
-                          60% Teknisi
+                          60% / 40%
                         </button>
                         <button
                           type="button"
-                          onClick={() => setEditTechnicianCommission(Math.round(Number(editServiceFee) * 0.4))}
+                          onClick={() => handleApplyCommissionPreset('40-60')}
                           className="px-2 py-1 rounded-lg text-[10px] font-bold bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-700 transition-all cursor-pointer"
+                          title="40% Teknisi, 60% Kas Toko"
                         >
-                          40% Teknisi
+                          40% / 60%
                         </button>
                         <button
                           type="button"
-                          onClick={() => setEditTechnicianCommission(Number(editServiceFee))}
+                          onClick={() => handleApplyCommissionPreset('100-0')}
                           className="px-2 py-1 rounded-lg text-[10px] font-bold bg-neutral-900 hover:bg-neutral-800 text-neutral-400 border border-neutral-700 transition-all cursor-pointer"
+                          title="100% Hak Teknisi"
                         >
-                          100% Teknisi
+                          100%
+                        </button>
+                        {editCommissionAllocations.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleApplyCommissionPreset('split-equal')}
+                            className="px-2 py-1 rounded-lg text-[10px] font-bold bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/30 transition-all cursor-pointer"
+                            title="Bagi rata porsi ke seluruh penerima komisi"
+                          >
+                            Bagi Rata
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={handleAddCommissionAllocation}
+                          className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-amber-500 hover:bg-amber-600 text-black flex items-center gap-1 transition-all cursor-pointer shadow-xs ml-auto sm:ml-1"
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>Tambah Orang</span>
                         </button>
                       </div>
                     </div>
 
-                    {/* Custom Rupiah Input & Realtime Breakdown */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                      <div className="space-y-1">
-                        <label className="block text-[11px] text-neutral-300 font-semibold">
-                          Nominal Hak Teknisi (Kustom Rp)
-                        </label>
-                        <RupiahInput 
-                          value={editTechnicianCommission} 
-                          onChange={(val) => setEditTechnicianCommission(Math.min(val, Number(editServiceFee)))} 
-                        />
-                      </div>
+                    {/* Daftar Alokasi Komisi */}
+                    <div className="space-y-2.5">
+                      {editCommissionAllocations.length === 0 ? (
+                        <div className="p-4 rounded-xl border border-dashed border-neutral-800 text-center space-y-2">
+                          <p className="text-xs text-neutral-400">Belum ada alokasi komisi teknisi untuk tiket ini.</p>
+                          <button
+                            type="button"
+                            onClick={handleAddCommissionAllocation}
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40 hover:bg-amber-500/30 transition cursor-pointer inline-flex items-center gap-1.5"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            Tambah Teknisi Penerima Komisi
+                          </button>
+                        </div>
+                      ) : (
+                        editCommissionAllocations.map((alloc, idx) => (
+                          <div 
+                            key={alloc.id || idx}
+                            className="p-3 rounded-xl bg-neutral-900/90 border border-neutral-800 hover:border-neutral-700/80 transition-all space-y-2.5"
+                          >
+                            {/* Row 1: Pilih Orang, Peran, dan Tombol Hapus */}
+                            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                              {/* Teknisi Name Select */}
+                              <div className="sm:col-span-6 space-y-1">
+                                <label className="text-[10px] text-neutral-400 font-semibold flex items-center gap-1">
+                                  <User className="w-3 h-3 text-amber-400" />
+                                  <span>Nama Staf / Teknisi #{idx + 1}</span>
+                                </label>
+                                <select
+                                  value={alloc.technicianName}
+                                  onChange={(e) => handleUpdateCommissionAllocation(idx, 'technicianName', e.target.value)}
+                                  className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-neutral-950 border border-neutral-800 text-white font-medium focus:outline-none focus:border-amber-500 cursor-pointer"
+                                >
+                                  {availableTechnicians.map(t => (
+                                    <option key={t.id || t.name} value={t.name}>
+                                      {t.name} ({t.role || 'Staf'})
+                                    </option>
+                                  ))}
+                                  {/* Fallback jika nama teknisi ada di tiket tapi tidak terdaftar di availableTechnicians */}
+                                  {alloc.technicianName && !availableTechnicians.some(t => t.name === alloc.technicianName) && (
+                                    <option value={alloc.technicianName}>
+                                      {alloc.technicianName}
+                                    </option>
+                                  )}
+                                </select>
+                              </div>
 
-                      <div className="p-3 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between text-xs">
-                        <div className="space-y-1">
-                          <span className="text-[10px] text-neutral-400 block">Laba Bersih Toko (Kas Workshop)</span>
-                          <span className="font-mono font-black text-sm text-emerald-400">
-                            Rp {Math.max(0, Number(editServiceFee) - Number(editTechnicianCommission)).toLocaleString('id-ID')}
-                          </span>
-                        </div>
-                        <div className="text-right space-y-1">
-                          <span className="text-[10px] text-neutral-400 block">Rasio Jasa</span>
-                          <span className="font-bold text-neutral-300 text-[11px]">
-                            {editServiceFee > 0 
-                              ? `${Math.round((editTechnicianCommission / editServiceFee) * 100)}% Teknisi / ${Math.max(0, 100 - Math.round((editTechnicianCommission / editServiceFee) * 100))}% Toko` 
-                              : '0% / 0%'}
-                          </span>
-                        </div>
-                      </div>
+                              {/* Role / Peran */}
+                              <div className="sm:col-span-5 space-y-1">
+                                <label className="text-[10px] text-neutral-400 font-semibold flex items-center gap-1">
+                                  <Wrench className="w-3 h-3 text-neutral-400" />
+                                  <span>Tugas / Peran</span>
+                                </label>
+                                <input
+                                  type="text"
+                                  value={alloc.role || ''}
+                                  onChange={(e) => handleUpdateCommissionAllocation(idx, 'role', e.target.value)}
+                                  placeholder="Contoh: Teknisi Utama, Asisten, Analisa"
+                                  list={`roles-list-${idx}`}
+                                  className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-neutral-950 border border-neutral-800 text-neutral-200 focus:outline-none focus:border-amber-500 placeholder-neutral-600"
+                                />
+                                <datalist id={`roles-list-${idx}`}>
+                                  <option value="Teknisi Utama" />
+                                  <option value="Asisten Servis" />
+                                  <option value="Analisa Hardware" />
+                                  <option value="Perbaikan Software" />
+                                  <option value="Quality Control" />
+                                </datalist>
+                              </div>
+
+                              {/* Remove Button */}
+                              <div className="sm:col-span-1 flex justify-end items-end sm:pt-4">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveCommissionAllocation(idx)}
+                                  className="p-1.5 rounded-lg text-neutral-500 hover:text-red-400 hover:bg-red-500/10 transition cursor-pointer"
+                                  title="Hapus penerima komisi ini"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Row 2: Persentase (%), Quick Chips, dan Nominal Rupiah */}
+                            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1 border-t border-neutral-800/60 items-center">
+                              {/* Percentage (%) Input & Quick Chips */}
+                              <div className="sm:col-span-6 space-y-1">
+                                <div className="flex items-center justify-between">
+                                  <label className="text-[10px] text-neutral-400 font-semibold">
+                                    Porsi Komisi (%)
+                                  </label>
+                                  <div className="flex items-center gap-1">
+                                    {[50, 40, 30, 25, 20].map(pct => (
+                                      <button
+                                        key={pct}
+                                        type="button"
+                                        onClick={() => handleUpdateCommissionAllocation(idx, 'percentage', pct)}
+                                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold border transition cursor-pointer ${
+                                          alloc.percentage === pct 
+                                            ? 'bg-amber-500/20 text-amber-400 border-amber-500/40' 
+                                            : 'bg-neutral-950 text-neutral-400 border-neutral-800 hover:text-white'
+                                        }`}
+                                      >
+                                        {pct}%
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                                <div className="relative">
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    value={alloc.percentage ?? ''}
+                                    onChange={(e) => handleUpdateCommissionAllocation(idx, 'percentage', Number(e.target.value))}
+                                    placeholder="0"
+                                    className="w-full px-2.5 py-1.5 pr-7 text-xs font-mono font-bold rounded-lg bg-neutral-950 border border-neutral-800 text-amber-400 focus:outline-none focus:border-amber-500"
+                                  />
+                                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 text-xs font-bold pointer-events-none">
+                                    %
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* Rupiah Amount Input */}
+                              <div className="sm:col-span-6 space-y-1">
+                                <label className="text-[10px] text-neutral-400 font-semibold block">
+                                  Nominal Hak Komisi (Rp)
+                                </label>
+                                <RupiahInput
+                                  value={alloc.amount || 0}
+                                  onChange={(val) => handleUpdateCommissionAllocation(idx, 'amount', val)}
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        ))
+                      )}
                     </div>
+
+                    {/* Realtime Summary Card: Total Komisi & Laba Bersih Toko */}
+                    {(() => {
+                      const totalComm = editCommissionAllocations.reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
+                      const srvFee = Number(editServiceFee || 0);
+                      const storeProfit = Math.max(0, srvFee - totalComm);
+                      const totalPct = srvFee > 0 ? Math.round((totalComm / srvFee) * 100) : 0;
+                      const storePct = srvFee > 0 ? Math.max(0, 100 - totalPct) : 0;
+                      const isOver = totalComm > srvFee;
+
+                      return (
+                        <div className={`p-3 rounded-xl border space-y-2 text-xs ${
+                          isOver 
+                            ? 'bg-red-500/10 border-red-500/40' 
+                            : 'bg-neutral-900 border-neutral-800'
+                        }`}>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div className="space-y-0.5">
+                              <span className="text-[10px] text-neutral-400 block font-medium">
+                                Total Komisi Dibagikan ({editCommissionAllocations.length} Orang):
+                              </span>
+                              <div className="flex items-baseline gap-1.5">
+                                <span className={`font-mono font-black text-sm ${isOver ? 'text-red-400' : 'text-amber-400'}`}>
+                                  Rp {totalComm.toLocaleString('id-ID')}
+                                </span>
+                                <span className="text-[10px] text-neutral-400 font-bold">
+                                  ({totalPct}%)
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="space-y-0.5 sm:text-right">
+                              <span className="text-[10px] text-neutral-400 block font-medium">
+                                Sisa Laba Bersih Kas Toko (Workshop):
+                              </span>
+                              <div className="flex items-baseline sm:justify-end gap-1.5">
+                                <span className="font-mono font-black text-sm text-emerald-400">
+                                  Rp {storeProfit.toLocaleString('id-ID')}
+                                </span>
+                                <span className="text-[10px] text-neutral-400 font-bold">
+                                  ({storePct}%)
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {isOver && (
+                            <div className="pt-2 border-t border-red-500/20 text-[11px] text-red-400 flex items-center gap-1 font-medium">
+                              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                              <span>Perhatian: Total komisi melebihi biaya jasa servis (Selisih -Rp {(totalComm - srvFee).toLocaleString('id-ID')})</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Quick Cashier Action: Terima Tunai di Meja Kasir */}
