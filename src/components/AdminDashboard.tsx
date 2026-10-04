@@ -158,6 +158,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [mediaProcessingText, setMediaProcessingText] = useState<string>('Mengompres foto...');
   const [uploadSlots, setUploadSlots] = useState<{ [key: string]: { loading: boolean; percent: number; text: string } }>({});
   const [isSavingTicket, setIsSavingTicket] = useState<boolean>(false);
+  const [notifyCustomerWa, setNotifyCustomerWa] = useState<boolean>(false);
 
   const isAnyUploading = Object.values(uploadSlots).some(s => s.loading);
 
@@ -700,6 +701,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleOpenEdit = (ticket: ServiceTicket) => {
     setEditingTicket(ticket);
     setEditStatus(ticket.status);
+    setNotifyCustomerWa(ticket.status === 'ready_for_pickup');
     setEditTechnician(ticket.assignedTechnician || currentStaffUser?.name || (availableTechnicians[0]?.name || ''));
     setEditDiagnosis(ticket.diagnosis || ticket.diagnosedProblem || '');
 
@@ -893,8 +895,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         console.warn("Backend MySQL sync notification:", syncResult.error);
       }
 
-      if (savedTicket && editingTicket.status !== editStatus) {
-        // Trigger notification if status changed
+      if (savedTicket && notifyCustomerWa) {
+        // Trigger notification only if explicitly allowed by admin (default for ready_for_pickup)
         fetch('/api/notify-ticket-update', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1048,18 +1050,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     const deviceName = `${ticket.deviceBrand} ${ticket.deviceModel || ''}`.trim() || 'Unit Komputer / Laptop';
     const note = ticket.diagnosis || ticket.diagnosedProblem || 'Sedang dalam penanganan teknisi';
+    const isReadyForPickup = ticket.status === 'ready_for_pickup';
+
+    const headerTitle = isReadyForPickup
+      ? `🎉 *UNIT SELESAI & SIAP DIAMBIL — LUTECH PADANG*`
+      : `🔔 *UPDATE SERVIS — LUTECH PADANG*`;
+
+    const introGreeting = isReadyForPickup
+      ? `Kabar gembira! Perbaikan unit *${deviceName}* Anda telah rampung dan sukses lolos pengujian Quality Control (QC). Unit kini telah *SIAP DIAMBIL* di workshop LUTECH Padang:`
+      : `Berikut kabar perkembangan pengerjaan unit *${deviceName}* di *LUTECH Service & Solution Padang*:`;
+
+    const closingMessage = isReadyForPickup
+      ? `_Silakan datang ke workshop kami untuk pengambilan unit. Mohon tunjukkan nomor tiket atau nota servis ini kepada petugas kasir/teknisi._ 😊🙏`
+      : `_Terima kasih atas kepercayaannya pada LUTECH Padang!_ 🙏`;
 
     const text = encodeURIComponent(
-      `🔔 *UPDATE SERVIS — LUTECH PADANG*\n` +
+      `${headerTitle}\n` +
       `──────────────────────────\n` +
       `Halo Kak *${ticket.customerName}*,\n\n` +
-      `Berikut kabar perkembangan pengerjaan unit *${deviceName}* di *LUTECH Service & Solution Padang*:\n\n` +
+      `${introGreeting}\n\n` +
       `📋 *DETAIL TIKET*\n` +
       `• *No. Tiket:* *${ticket.id}*\n` +
       queueLines +
       `• *Status:* *${statusText}*\n` +
       `• *Teknisi:* ${ticket.assignedTechnician || 'Tim Teknisi LUTECH'}\n` +
-      `• *Diagnosa / Catatan:* ${note}\n` +
+      `• *Catatan / Solusi:* ${note}\n` +
       financialLines +
       `\n──────────────────────────\n` +
       `🔍 *Pantau Foto Komponen, Progres & Nota Digital:*\n` +
@@ -1067,7 +1082,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       `📍 *Workshop LUTECH Padang:*\n` +
       `Jl. Jayapura No. F19, Ulak Karang Sel., Padang Utara\n` +
       `📞 WhatsApp Workshop: 0858-0578-6626\n\n` +
-      `_Terima kasih atas kepercayaannya pada LUTECH Padang!_ 🙏`
+      `${closingMessage}`
     );
     const cleanPhone = formatWhatsAppNumber(ticket.customerPhone);
     window.open(`https://wa.me/${cleanPhone}?text=${text}`, '_blank');
@@ -3127,7 +3142,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <button
                             key={st.value}
                             type="button"
-                            onClick={() => setEditStatus(st.value)}
+                            onClick={() => {
+                              setEditStatus(st.value);
+                              // Auto enable WA notify for ready_for_pickup, disable for other statuses to prevent spam
+                              setNotifyCustomerWa(st.value === 'ready_for_pickup');
+                            }}
                             className={`p-2 sm:p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between relative ${
                               isSelected
                                 ? `${st.activeColor} ring-1 ring-amber-500/30 shadow-sm scale-[1.01]`
@@ -3149,6 +3168,51 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </button>
                         );
                       })}
+                    </div>
+                  </div>
+
+                  {/* WhatsApp Notification Preference Toggle */}
+                  <div className={`p-3.5 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    notifyCustomerWa
+                      ? 'bg-emerald-500/10 border-emerald-500/30 ring-1 ring-emerald-500/15'
+                      : 'bg-neutral-950 border-neutral-800'
+                  }`}>
+                    <label className="flex items-start sm:items-center gap-2.5 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={notifyCustomerWa}
+                        onChange={(e) => setNotifyCustomerWa(e.target.checked)}
+                        className="w-4 h-4 mt-0.5 sm:mt-0 rounded text-amber-500 focus:ring-amber-400 bg-neutral-900 border-neutral-700 cursor-pointer"
+                      />
+                      <div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-xs font-bold text-neutral-200">
+                            Kirim Notifikasi WhatsApp Otomatis ke Pelanggan saat Disimpan
+                          </span>
+                          {editStatus === 'ready_for_pickup' && (
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
+                              UNIT SIAP DIAMBIL
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-neutral-400 block mt-0.5">
+                          {editStatus === 'ready_for_pickup' 
+                            ? 'Otomatis diaktifkan agar pelanggan langsung tahu unitnya telah selesai & siap diambil.'
+                            : 'Dinonaktifkan agar tidak spam chat WhatsApp ke pelanggan setiap kali ada perubahan status. Anda tetap bisa kirim manual kapan saja lewat tombol "Kirim WA".'}
+                        </span>
+                      </div>
+                    </label>
+                    <div className="shrink-0 self-end sm:self-center">
+                      {notifyCustomerWa ? (
+                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                          Kirim Otomatis (n8n/WA)
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-neutral-900 text-neutral-400 border border-neutral-800">
+                          Mode Senyap (Tanpa Spam)
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -4173,6 +4237,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </button>
 
               <div className="flex items-center gap-2">
+                <label className="hidden sm:flex items-center gap-2 cursor-pointer select-none px-2.5 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-[11px] text-neutral-300 hover:border-neutral-700 transition-colors" title={notifyCustomerWa ? 'Pemberitahuan WhatsApp otomatis akan dikirim saat disimpan' : 'Pemberitahuan WhatsApp dinonaktifkan (mode senyap / kirim manual)'}>
+                  <input
+                    type="checkbox"
+                    checked={notifyCustomerWa}
+                    onChange={(e) => setNotifyCustomerWa(e.target.checked)}
+                    className="w-3.5 h-3.5 rounded text-amber-500 focus:ring-amber-400 bg-neutral-950 border-neutral-700 cursor-pointer"
+                  />
+                  <span>
+                    Auto WA {notifyCustomerWa ? '✓' : '(Mati)'}
+                  </span>
+                </label>
                 <button
                   type="button"
                   disabled={isAnyUploading || isSavingTicket}

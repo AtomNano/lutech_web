@@ -2079,16 +2079,29 @@ async function startServer() {
 
       const techName = ticketData?.technicianName || ticketData?.assignedTechnician || 'Tim Teknisi LUTECH';
       const deviceName = `${deviceBrand || ticketData?.deviceBrand || ''} ${ticketData?.deviceModel || ''}`.trim() || 'Unit Komputer / Laptop';
+      const isReadyForPickup = newStatus === 'ready_for_pickup';
 
-      const waMessage = `🔔 *UPDATE SERVIS — LUTECH PADANG*\n` +
+      const headerTitle = isReadyForPickup
+        ? `🎉 *UNIT SELESAI & SIAP DIAMBIL — LUTECH PADANG*`
+        : `🔔 *UPDATE SERVIS — LUTECH PADANG*`;
+
+      const introGreeting = isReadyForPickup
+        ? `Kabar gembira! Perbaikan unit *${deviceName}* Anda telah rampung dan sukses lolos pengujian Quality Control (QC). Unit kini telah *SIAP DIAMBIL* di workshop LUTECH Padang:`
+        : `Berikut kabar perkembangan pengerjaan unit *${deviceName}* di *LUTECH Service & Solution Padang*:`;
+
+      const closingMessage = isReadyForPickup
+        ? `_Silakan datang ke workshop kami untuk pengambilan unit. Mohon tunjukkan nomor tiket atau nota servis ini kepada petugas kasir/teknisi._ 😊🙏`
+        : `_Terima kasih atas kepercayaannya pada LUTECH Padang!_ 🙏`;
+
+      const waMessage = `${headerTitle}\n` +
         `──────────────────────────\n` +
         `Halo Kak *${customerName || 'Pelanggan'}*,\n\n` +
-        `Berikut kabar perkembangan pengerjaan unit *${deviceName}* di *LUTECH Service & Solution Padang*:\n\n` +
+        `${introGreeting}\n\n` +
         `📋 *DETAIL TIKET*\n` +
         `• *No. Tiket:* *${ticketId}*\n` +
         `• *Status:* *${statusText}*\n` +
         `• *Teknisi:* ${techName}\n` +
-        `• *Diagnosa / Catatan:* ${progressNote || ticketData?.diagnosis || '-'}\n` +
+        `• *Catatan / Solusi:* ${progressNote || ticketData?.diagnosis || (isReadyForPickup ? 'Perbaikan selesai & siap diambil' : '-')}\n` +
         financialSection +
         `\n──────────────────────────\n` +
         `🔍 *Pantau Foto Komponen, Progres & Nota Digital:*\n` +
@@ -2096,7 +2109,7 @@ async function startServer() {
         `📍 *Workshop LUTECH Padang:*\n` +
         `Jl. Jayapura No. F19, Ulak Karang Sel., Padang Utara\n` +
         `📞 WhatsApp Workshop: 0858-0578-6626\n\n` +
-        `_Terima kasih atas kepercayaannya pada LUTECH Padang!_ 🙏`;
+        `${closingMessage}`;
 
       const effectiveWebhook = webhookUrl || process.env.WHATSAPP_WEBHOOK_URL;
       const results: { webhookStatus?: string; wahaAdminStatus?: string; wahaCustomerStatus?: string } = {};
@@ -2111,6 +2124,8 @@ async function startServer() {
               ...(webhookToken || process.env.WHATSAPP_API_TOKEN ? { 'Authorization': `Bearer ${webhookToken || process.env.WHATSAPP_API_TOKEN}` } : {})
             },
             body: JSON.stringify({
+              event: isReadyForPickup ? 'ticket_ready_for_pickup' : 'ticket_status_update',
+              isReadyForPickup,
               message: waMessage,
               ticketId,
               customerPhone,
