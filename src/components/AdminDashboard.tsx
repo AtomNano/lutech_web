@@ -3018,7 +3018,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* Quick Edit Ticket Modal */}
       {editingTicket && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 touch-pan-y">
-          <div className="relative w-full max-w-2xl bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col">
+          <div className="relative w-full max-w-3xl sm:max-w-4xl bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col">
             
             {/* Header */}
             <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-neutral-800 bg-neutral-950 shrink-0">
@@ -3289,121 +3289,154 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        {editRepairItems.map((item, idx) => (
-                          <div
-                            key={item.id || idx}
-                            className="p-3 rounded-xl bg-neutral-900 border border-neutral-800 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 text-xs"
-                          >
-                            <span className="w-6 h-6 rounded-full bg-neutral-800 text-neutral-400 flex items-center justify-center font-bold text-[10px] shrink-0">
-                              {idx + 1}
-                            </span>
+                        {editRepairItems.map((item, idx) => {
+                          const qty = item.quantity && item.quantity > 1 ? item.quantity : 1;
+                          const sub = (Number(item.cost) || 0) * qty;
 
-                            {/* Nama Komponen */}
-                            <div className="flex-1 min-w-[140px]">
-                              <label className="text-[10px] text-neutral-500 block sm:hidden">Nama Komponen</label>
-                              <input
-                                type="text"
-                                placeholder="Nama Komponen (misal: Motherboard Foxconn, SSD 512GB)..."
-                                value={item.name}
-                                onChange={(e) => handleUpdateRepairItem(idx, 'name', e.target.value)}
-                                className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white text-xs focus:outline-none focus:border-amber-500"
-                              />
-                            </div>
-
-                            {/* Kategori */}
-                            <div className="w-full sm:w-28 shrink-0">
-                              <label className="text-[10px] text-neutral-500 block sm:hidden">Kategori</label>
-                              <select
-                                value={item.category || 'sparepart'}
-                                onChange={(e) => handleUpdateRepairItem(idx, 'category', e.target.value as any)}
-                                className="w-full px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white text-[11px] focus:outline-none focus:border-amber-500"
-                              >
-                                <option value="sparepart">Sparepart</option>
-                                <option value="labor">Jasa Khusus</option>
-                                <option value="software">Software / OS</option>
-                              </select>
-                            </div>
-
-                            {/* Qty */}
-                            <div className="w-16 shrink-0">
-                              <label className="text-[10px] text-neutral-500 block sm:hidden">Qty</label>
-                              <input
-                                type="number"
-                                min="1"
-                                placeholder="Qty"
-                                value={item.quantity || 1}
-                                onChange={(e) => handleUpdateRepairItem(idx, 'quantity', Math.max(1, parseInt(e.target.value) || 1))}
-                                className="w-full px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white text-xs text-center focus:outline-none focus:border-amber-500"
-                              />
-                            </div>
-
-                            {/* Harga Satuan Customer */}
-                            <div className="w-full sm:w-32 shrink-0">
-                              <label className="text-[10px] text-neutral-500 block sm:hidden">Harga Satuan</label>
-                              <RupiahInput
-                                value={item.cost}
-                                onChange={(val) => handleUpdateRepairItem(idx, 'cost', val)}
-                              />
-                            </div>
-
-                            {/* Garansi Komponen */}
-                            <div className="w-full sm:w-28 shrink-0">
-                              <label className="text-[10px] text-neutral-500 block sm:hidden">Garansi</label>
-                              <input
-                                type="text"
-                                placeholder="Garansi (1 Bulan)"
-                                value={item.warranty || ''}
-                                onChange={(e) => handleUpdateRepairItem(idx, 'warranty', e.target.value)}
-                                className="w-full px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-neutral-300 text-[11px] focus:outline-none focus:border-amber-500"
-                              />
-                            </div>
-
-                            {/* Status Pembayaran Barang */}
-                            <div className="w-full sm:w-36 shrink-0">
-                              <label className="text-[10px] text-neutral-500 block sm:hidden">Status Barang</label>
-                              <button
-                                type="button"
-                                onClick={() => handleUpdateRepairItem(idx, 'isPaid', !item.isPaid)}
-                                className={`w-full px-2 py-1.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 border transition-all cursor-pointer ${
-                                  item.isPaid
-                                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/25'
-                                    : 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20'
-                                }`}
-                                title={item.isPaid ? 'Sudah dibayar / dibeli customer. Klik untuk ubah jadi belum dibayar.' : 'Belum dibayar (ditagihkan). Klik untuk tandai sudah dibayar.'}
-                              >
-                                {item.isPaid ? (
-                                  <>
-                                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                                    <span>Sudah Dibayar</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Clock className="w-3.5 h-3.5 shrink-0" />
-                                    <span>Belum Dibayar</span>
-                                  </>
-                                )}
-                              </button>
-                            </div>
-
-                            {/* Subtotal Item */}
-                            <div className="w-24 text-right shrink-0 hidden md:block">
-                              <span className="text-[10px] text-neutral-500 block">Subtotal</span>
-                              <span className="font-mono font-bold text-amber-400 text-xs">
-                                Rp {((Number(item.cost) || 0) * (item.quantity || 1)).toLocaleString('id-ID')}
-                              </span>
-                            </div>
-
-                            {/* Delete Button */}
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveRepairItem(idx)}
-                              className="p-1.5 rounded-lg text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors shrink-0 self-end sm:self-center cursor-pointer"
-                              title="Hapus Komponen"
+                          return (
+                            <div
+                              key={item.id || idx}
+                              className={`p-3.5 rounded-xl border transition-all space-y-2.5 ${
+                                item.isPaid
+                                  ? 'bg-neutral-900/90 border-emerald-500/30 ring-1 ring-emerald-500/10'
+                                  : 'bg-neutral-900/90 border-neutral-800'
+                              }`}
                             >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        ))}
+                              {/* Baris 1: Header Komponen, Kategori, & Hapus */}
+                              <div className="flex items-center gap-2">
+                                <span className="w-6 h-6 rounded-lg bg-neutral-800 text-amber-500 flex items-center justify-center font-mono font-bold text-xs shrink-0 border border-neutral-700">
+                                  #{idx + 1}
+                                </span>
+
+                                {/* Nama Komponen / Sparepart */}
+                                <div className="flex-1 min-w-0">
+                                  <input
+                                    type="text"
+                                    placeholder="Nama Komponen (misal: Motherboard Foxconn H61, RAM DDR3 4GB, SSD 512GB)..."
+                                    value={item.name}
+                                    onChange={(e) => handleUpdateRepairItem(idx, 'name', e.target.value)}
+                                    className="w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white text-xs font-semibold placeholder:text-neutral-600 focus:outline-none focus:border-amber-500"
+                                  />
+                                </div>
+
+                                {/* Kategori */}
+                                <div className="w-28 sm:w-32 shrink-0">
+                                  <select
+                                    value={item.category || 'sparepart'}
+                                    onChange={(e) => handleUpdateRepairItem(idx, 'category', e.target.value as any)}
+                                    className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-neutral-300 text-xs focus:outline-none focus:border-amber-500"
+                                  >
+                                    <option value="sparepart">⚙️ Sparepart</option>
+                                    <option value="labor">🛠️ Jasa Khusus</option>
+                                    <option value="software">💾 Software/OS</option>
+                                  </select>
+                                </div>
+
+                                {/* Tombol Hapus */}
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveRepairItem(idx)}
+                                  className="p-1.5 rounded-lg text-neutral-500 hover:text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition-all shrink-0 cursor-pointer"
+                                  title="Hapus Komponen"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+
+                              {/* Baris 2: Qty, Harga Satuan, Garansi, & Status Pembayaran */}
+                              <div className="grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end pt-1 border-t border-neutral-800/60">
+                                
+                                {/* Qty */}
+                                <div className="col-span-1 sm:col-span-2">
+                                  <label className="text-[10px] text-neutral-400 font-medium block mb-1">Qty (Jumlah)</label>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    value={item.quantity || 1}
+                                    onChange={(e) => handleUpdateRepairItem(idx, 'quantity', Math.max(1, parseInt(e.target.value) || 1))}
+                                    className="w-full px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white text-xs text-center font-mono font-bold focus:outline-none focus:border-amber-500"
+                                  />
+                                </div>
+
+                                {/* Harga Satuan */}
+                                <div className="col-span-1 sm:col-span-3">
+                                  <label className="text-[10px] text-neutral-400 font-medium block mb-1">Harga Satuan (Rp)</label>
+                                  <RupiahInput
+                                    value={item.cost}
+                                    onChange={(val) => handleUpdateRepairItem(idx, 'cost', val)}
+                                  />
+                                </div>
+
+                                {/* Garansi */}
+                                <div className="col-span-2 sm:col-span-3">
+                                  <label className="text-[10px] text-neutral-400 font-medium block mb-1">Masa Garansi</label>
+                                  <input
+                                    type="text"
+                                    placeholder="misal: 2 Minggu Shopee"
+                                    value={item.warranty || ''}
+                                    onChange={(e) => handleUpdateRepairItem(idx, 'warranty', e.target.value)}
+                                    className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-neutral-200 text-xs focus:outline-none focus:border-amber-500 placeholder:text-neutral-600"
+                                  />
+                                </div>
+
+                                {/* Status Pembayaran Barang: Toggle Segmented */}
+                                <div className="col-span-2 sm:col-span-4">
+                                  <label className="text-[10px] text-neutral-400 font-medium block mb-1">Status Pembayaran Barang</label>
+                                  <div className="grid grid-cols-2 gap-1 bg-neutral-950 p-1 rounded-lg border border-neutral-800">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleUpdateRepairItem(idx, 'isPaid', false)}
+                                      className={`px-2 py-1.5 rounded-md text-[11px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                                        !item.isPaid
+                                          ? 'bg-amber-500 text-neutral-950 shadow-sm'
+                                          : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-900'
+                                      }`}
+                                      title="Barang belum dibayar oleh customer (ditagihkan saat unit diambil)"
+                                    >
+                                      <Clock className="w-3 h-3 shrink-0" />
+                                      <span>Belum Bayar</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleUpdateRepairItem(idx, 'isPaid', true)}
+                                      className={`px-2 py-1.5 rounded-md text-[11px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                                        item.isPaid
+                                          ? 'bg-emerald-500 text-neutral-950 shadow-sm'
+                                          : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-900'
+                                      }`}
+                                      title="Barang sudah dibayar customer / dibeli sendiri (TIDAK digabung ke tagihan sisa)"
+                                    >
+                                      <CheckCircle2 className="w-3 h-3 shrink-0" />
+                                      <span>Sudah Bayar</span>
+                                    </button>
+                                  </div>
+                                </div>
+
+                              </div>
+
+                              {/* Baris 3: Keterangan & Subtotal */}
+                              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pt-1 px-1 text-[11px] gap-1 border-t border-neutral-800/40">
+                                <div className="text-neutral-400">
+                                  {item.isPaid ? (
+                                    <span className="text-emerald-400 font-medium flex items-center gap-1">
+                                      <Check className="w-3 h-3" />
+                                      <span>Lunas / Beli Sendiri (Bebas tagihan saat unit diambil)</span>
+                                    </span>
+                                  ) : (
+                                    <span className="text-amber-400 font-medium flex items-center gap-1">
+                                      <Clock className="w-3 h-3" />
+                                      <span>Ditalangi workshop (Akan ditagihkan saat pelunasan unit)</span>
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="font-mono text-neutral-400 text-right">
+                                  Subtotal: <strong className="text-amber-400 text-xs font-bold font-mono">Rp {sub.toLocaleString('id-ID')}</strong>
+                                </div>
+                              </div>
+
+                            </div>
+                          );
+                        })}
 
                         {/* Subtotal Sparepart info banner */}
                         {(() => {
