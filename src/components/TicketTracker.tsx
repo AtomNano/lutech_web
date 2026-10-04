@@ -55,12 +55,13 @@ interface TicketTrackerProps {
 }
 
 const STATUS_STEPS: { key: TicketStatus; label: string; desc: string }[] = [
-  { key: 'pending', label: '1. Pendaftaran', desc: 'Unit terdaftar' },
-  { key: 'diagnosing', label: '2. Pengecekan', desc: 'Diagnosa teknisi' },
-  { key: 'in_progress', label: '3. Pengerjaan', desc: 'Perbaikan hardware' },
-  { key: 'qc_testing', label: '4. Quality Control', desc: 'Stress test 100%' },
-  { key: 'ready_for_pickup', label: '5. Siap Diambil', desc: 'Selesai & diuji' },
-  { key: 'completed', label: '6. Selesai', desc: 'Unit diserahkan' },
+  { key: 'pending', label: '1. Antrean', desc: 'Unit terdaftar' },
+  { key: 'diagnosing', label: '2. Diagnosa', desc: 'Analisa teknisi' },
+  { key: 'waiting_approval', label: '3. Konfirmasi Biaya', desc: 'Tunggu persetujuan' },
+  { key: 'repairing', label: '4. Dikerjakan', desc: 'Perbaikan unit' },
+  { key: 'testing', label: '5. Quality Test', desc: 'QC & running test' },
+  { key: 'ready_for_pickup', label: '6. Siap Diambil', desc: 'Selesai & diuji' },
+  { key: 'completed', label: '7. Selesai', desc: 'Tuntas diserahkan' },
 ];
 
 export function normalizeTicket(t: any): ServiceTicket {
@@ -125,13 +126,13 @@ function getStatusStepIndex(status: TicketStatus): number {
   switch (status) {
     case 'pending': return 0;
     case 'diagnosing': return 1;
-    case 'waiting_approval': return 1;
+    case 'waiting_approval': return 2;
     case 'in_progress':
-    case 'repairing': return 2;
+    case 'repairing': return 3;
     case 'qc_testing':
-    case 'testing': return 3;
-    case 'ready_for_pickup': return 4;
-    case 'completed': return 5;
+    case 'testing': return 4;
+    case 'ready_for_pickup': return 5;
+    case 'completed': return 6;
     case 'cancelled': return -1;
     default: return 0;
   }
@@ -818,12 +819,54 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                 </div>
               ) : null}
 
+              {/* Alert Banner: Menunggu Persetujuan Biaya */}
+              {ticket.status === 'waiting_approval' && (
+                <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-orange-500/15 via-amber-500/10 to-orange-500/15 border border-orange-500/40 text-orange-900 dark:text-orange-300 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-lg shadow-orange-500/5 animate-pulse">
+                  <div className="flex items-start gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-orange-500/20 border border-orange-500/40 flex items-center justify-center shrink-0 mt-0.5">
+                      <AlertCircle className="w-5 h-5 text-orange-500" />
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-sm text-neutral-950 dark:text-white flex items-center gap-2">
+                        <span>Menunggu Persetujuan Biaya & Sparepart</span>
+                        <span className="px-2 py-0.5 rounded text-[10px] bg-orange-500 text-white font-black uppercase">Wajib Konfirmasi</span>
+                      </h4>
+                      <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-1 leading-relaxed">
+                        Teknisi telah menyelesaikan diagnosa awal dan menentukan estimasi biaya serta suku cadang. Silakan tinjau estimasi biaya dan hubungi teknisi kami untuk konfirmasi pengerjaan.
+                      </p>
+                    </div>
+                  </div>
+                  <a
+                    href={`https://wa.me/${safeCompany.whatsapp || '6285805786626'}?text=${encodeURIComponent(`Halo Tim Teknisi LUTECH Padang, saya ingin konfirmasi persetujuan biaya untuk tiket *${ticket.id}* (${ticket.deviceBrand || 'Unit'}) atas nama *${ticket.customerName}*. Mohon dilanjutkan proses servisnya ya.`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="w-full md:w-auto px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shrink-0 flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer hover:scale-[1.02]"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>Setujui via WhatsApp</span>
+                  </a>
+                </div>
+              )}
+
+              {/* Alert Banner: Dibatalkan */}
+              {ticket.status === 'cancelled' && (
+                <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-800 dark:text-rose-300 flex items-start gap-3">
+                  <AlertCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+                  <div>
+                    <h4 className="font-bold text-sm text-neutral-950 dark:text-white">Tiket Servis Dibatalkan</h4>
+                    <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5">
+                      Proses servis untuk unit ini telah dibatalkan. Jika Anda ingin mengambil unit kembali atau ada pertanyaan, silakan hubungi workshop LUTECH Padang.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Progress Timeline Stepper */}
               <div className="space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
                   Tahapan Pengerjaan Real-Time
                 </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
                   {STATUS_STEPS.map((step, idx) => {
                     const isDone = currentStepIdx > idx;
                     const isCurrent = currentStepIdx === idx;
@@ -911,8 +954,10 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                     {ticket.solutionProvided || ticket.diagnosis || ticket.diagnosedProblem || (
                       ticket.status === 'pending'
                         ? 'Unit berada dalam antrean pengerjaan. Analisa teknis dan catatan tindakan akan diinput teknisi saat proses diagnosa dimulai.'
-                        : (ticket.status === 'diagnosing' || ticket.status === 'waiting_approval')
-                          ? 'Teknisi sedang melakukan pengecekan menyeluruh pada unit. Hasil diagnosa & estimasi tindakan akan diinput teknisi.'
+                        : ticket.status === 'diagnosing'
+                          ? 'Teknisi sedang melakukan pengecekan menyeluruh pada unit untuk menganalisa kerusakan fisik & sistem.'
+                          : ticket.status === 'waiting_approval'
+                            ? 'Teknisi telah menyelesaikan diagnosa awal dan merinci estimasi biaya serta suku cadang yang dibutuhkan. Menunggu persetujuan dari pemilik unit.'
                           : (ticket.status === 'in_progress' || ticket.status === 'repairing')
                             ? 'Unit sedang dalam penanganan teknisi sesuai keluhan yang dilaporkan. Rincian solusi & penggantian komponen akan dicatat teknisi setelah pengerjaan.'
                             : (ticket.status === 'qc_testing' || ticket.status === 'testing')
@@ -1059,50 +1104,125 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
               {/* Itemized Repair Items */}
               <div className="space-y-2.5 text-xs">
                 {Array.isArray(ticket.repairItems) && ticket.repairItems.length > 0 ? (
-                  ticket.repairItems.map((item) => (
-                    <div key={item.id} className="p-2.5 rounded-lg bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800/80 space-y-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="font-semibold text-neutral-800 dark:text-neutral-200">{item.name}</span>
-                        <span className="font-mono text-amber-600 dark:text-amber-400 font-bold shrink-0">
-                          Rp {(Number(item.cost) || 0).toLocaleString('id-ID')}
-                        </span>
+                  ticket.repairItems.map((item, idx) => {
+                    const qty = item.quantity && item.quantity > 1 ? item.quantity : 1;
+                    const sub = (Number(item.cost) || 0) * qty;
+                    return (
+                      <div key={item.id || idx} className="p-2.5 rounded-lg bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800/80 space-y-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-semibold text-neutral-800 dark:text-neutral-200">
+                            {item.name} {qty > 1 ? `(${qty}x @ Rp ${Number(item.cost || 0).toLocaleString('id-ID')})` : ''}
+                          </span>
+                          <span className="font-mono text-amber-600 dark:text-amber-400 font-bold shrink-0">
+                            Rp {sub.toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-[10px] text-neutral-600 dark:text-neutral-400">
+                          <span className="capitalize">{item.category === 'sparepart' ? 'Komponen / Sparepart' : item.category === 'software' ? 'Software / OS' : 'Jasa Khusus'}</span>
+                          <div className="flex items-center gap-1.5">
+                            {item.isPaid ? (
+                              <span className="text-[9px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-300 dark:border-emerald-500/30">
+                                ✓ SUDAH DIBAYAR
+                              </span>
+                            ) : (
+                              <span className="text-[9px] font-bold text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-300 dark:border-amber-500/30">
+                                BELUM DIBAYAR
+                              </span>
+                            )}
+                            <span className="text-amber-700 dark:text-amber-500 font-medium">{item.warranty || 'Garansi Resmi'}</span>
+                          </div>
+                        </div>
                       </div>
-                      <div className="flex items-center justify-between text-[10px] text-neutral-600 dark:text-neutral-400">
-                        <span className="capitalize">{item.category === 'sparepart' ? 'Sparepart Baru' : 'Jasa Servis'}</span>
-                        <span className="text-amber-700 dark:text-amber-500 font-medium">{item.warranty}</span>
-                      </div>
-                    </div>
-                  ))
+                    );
+                  })
                 ) : (
                   <p className="text-neutral-500 dark:text-neutral-400 text-xs italic py-2">
-                    Menunggu diagnosa selesai untuk rincian part pengganti.
+                    {(ticket.sparepartCost || ticket.partsFee || 0) > 0 
+                      ? `Komponen pengganti: ${ticket.replacedComponents && ticket.replacedComponents.length > 0 ? ticket.replacedComponents.join(', ') : 'Penggantian part hardware'}`
+                      : 'Menunggu diagnosa selesai untuk rincian part pengganti.'}
                   </p>
                 )}
               </div>
 
               {/* Price Calculation Summary */}
-              <div className="space-y-2 pt-3 border-t border-neutral-200 dark:border-neutral-800 text-xs">
-                <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
-                  <span>Total Sparepart:</span>
-                  <span className="font-mono">Rp {(Number(ticket.partsFee) || 0).toLocaleString('id-ID')}</span>
-                </div>
-                <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
-                  <span>Jasa Teknisi:</span>
-                  <span className="font-mono">Rp {(Number(ticket.laborFee) || 0).toLocaleString('id-ID')}</span>
-                </div>
-                {(Number(ticket.discount) || 0) > 0 && (
-                  <div className="flex justify-between text-amber-700 dark:text-amber-500">
-                    <span>Diskon Khusus:</span>
-                    <span className="font-mono">- Rp {(Number(ticket.discount) || 0).toLocaleString('id-ID')}</span>
+              {(() => {
+                const labor = Number(ticket.laborFee || ticket.serviceFee || 0);
+                const parts = Number(ticket.partsFee || ticket.sparepartCost || 0);
+                const total = Number(ticket.totalFee || (labor + parts) || 0);
+                const items = Array.isArray(ticket.repairItems) ? ticket.repairItems : [];
+                const paidParts = items.filter(it => it.isPaid === true).reduce((sum, it) => sum + (Number(it.cost) || 0) * (it.quantity || 1), 0);
+                const unpaidParts = Math.max(0, parts - paidParts);
+                const paid = Number(ticket.paidAmount || (ticket.paymentStatus === 'paid' ? total : 0));
+                const unpaid = Math.max(0, total - paid);
+                const discount = Number(ticket.discount || 0);
+                const dpVal = typeof ticket.dpAmount === 'number' ? ticket.dpAmount : Math.max(0, paid - paidParts);
+
+                return (
+                  <div className="space-y-2 pt-3 border-t border-neutral-200 dark:border-neutral-800 text-xs">
+                    {parts > 0 && (
+                      <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
+                        <span>
+                          Total Sparepart:
+                          {paidParts > 0 && (
+                            <span className="text-[10px] text-emerald-600 dark:text-emerald-400 ml-1">
+                              (Lunas: Rp {paidParts.toLocaleString('id-ID')})
+                            </span>
+                          )}
+                        </span>
+                        <span className="font-mono">Rp {parts.toLocaleString('id-ID')}</span>
+                      </div>
+                    )}
+                    {labor > 0 && (
+                      <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
+                        <span>Biaya Jasa Servis:</span>
+                        <span className="font-mono">Rp {labor.toLocaleString('id-ID')}</span>
+                      </div>
+                    )}
+                    {discount > 0 && (
+                      <div className="flex justify-between text-amber-700 dark:text-amber-500">
+                        <span>Diskon Khusus:</span>
+                        <span className="font-mono">- Rp {discount.toLocaleString('id-ID')}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-neutral-950 dark:text-white font-bold text-sm pt-2 border-t border-neutral-200 dark:border-neutral-800">
+                      <span>Total Estimasi Proyek:</span>
+                      <span className="font-mono text-amber-600 dark:text-amber-500 text-base">
+                        Rp {total.toLocaleString('id-ID')}
+                      </span>
+                    </div>
+
+                    {paid > 0 && (
+                      <div className="flex justify-between text-neutral-700 dark:text-neutral-300 font-semibold pt-1">
+                        <span>
+                          Sudah Dibayar:
+                          {dpVal > 0 && paidParts > 0 && (
+                            <span className="text-[10px] text-blue-600 dark:text-blue-400 ml-1">
+                              (DP Jasa Rp {dpVal.toLocaleString('id-ID')})
+                            </span>
+                          )}
+                        </span>
+                        <span className="font-mono text-blue-600 dark:text-blue-400 font-bold">
+                          Rp {paid.toLocaleString('id-ID')}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="flex justify-between items-center text-neutral-950 dark:text-white font-black text-sm pt-1.5 border-t border-dashed border-amber-500/40">
+                      <div>
+                        <span>Sisa yang Harus Dilunasi:</span>
+                        {unpaid > 0 && unpaidParts === 0 && (
+                          <span className="text-[10px] text-neutral-500 dark:text-neutral-400 font-normal block">
+                            (Tinggal sisa jasa servis saja)
+                          </span>
+                        )}
+                      </div>
+                      <span className={`font-mono text-base ${unpaid === 0 && total > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                        {unpaid === 0 && total > 0 ? 'Rp 0 (LUNAS)' : `Rp ${unpaid.toLocaleString('id-ID')}`}
+                      </span>
+                    </div>
                   </div>
-                )}
-                <div className="flex justify-between text-neutral-950 dark:text-white font-bold text-sm pt-2 border-t border-neutral-200 dark:border-neutral-800">
-                  <span>Total Biaya:</span>
-                  <span className="font-mono text-amber-600 dark:text-amber-500 text-base">
-                    Rp {(Number(ticket.totalFee) || 0).toLocaleString('id-ID')}
-                  </span>
-                </div>
-              </div>
+                );
+              })()}
 
               {/* Payment Status & Action */}
               <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-3">
@@ -1155,7 +1275,17 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                         ) : (
                           <DollarSign className="w-4 h-4 text-neutral-950" />
                         )}
-                        <span>{safeCompany.enableQris ? 'Bayar via QRIS / Transfer / Xendit' : 'Bayar Tunai di Kasir / Transfer'}</span>
+                        <span>{
+                          (() => {
+                            const total = Number(ticket.totalFee || 0);
+                            const paid = Number(ticket.paidAmount || 0);
+                            const unpaid = Math.max(0, total - paid);
+                            if (paid > 0 && unpaid > 0) {
+                              return `Bayar Sisa Tagihan (Rp ${unpaid.toLocaleString('id-ID')})`;
+                            }
+                            return safeCompany.enableQris ? 'Bayar via QRIS / Transfer / Xendit' : 'Bayar Tunai di Kasir / Transfer';
+                          })()
+                        }</span>
                       </button>
                     ) : (
                       <div className="text-center p-3 rounded-xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-xs text-neutral-500 dark:text-neutral-400">

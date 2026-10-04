@@ -36,9 +36,11 @@ export interface RepairItem {
   id: string;
   name: string;
   category: 'sparepart' | 'labor' | 'software';
-  cost: number;        // Harga ke customer
-  partBaseCost: number; // Modal harga beli part
-  warranty: string;    // e.g., "30 Hari", "3 Bulan", "1 Tahun"
+  cost: number;        // Harga ke customer (satuan)
+  partBaseCost?: number; // Modal harga beli part (satuan)
+  warranty?: string;    // e.g., "30 Hari", "3 Bulan", "1 Tahun"
+  quantity?: number;    // Jumlah unit / pcs (default: 1)
+  isPaid?: boolean;     // true = Barang sudah dibayarkan / dibeli sendiri oleh customer / lunas
 }
 
 export interface TicketMedia {
@@ -97,6 +99,7 @@ export interface ServiceTicket {
   estimatedCost?: number;
   totalFee: number;
   paidAmount?: number;
+  dpAmount?: number; // Nominal DP / Uang Muka jasa
   warranty?: string;
   
   paymentStatus: PaymentStatus;

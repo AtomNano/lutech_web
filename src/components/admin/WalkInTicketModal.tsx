@@ -209,29 +209,53 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
     const allT = StorageService.getTickets();
     const qInfo = calculateQueueInfo(ticket, allT, companyInfo?.dailyCapacity || 2);
 
-    const queueLines = qInfo.isActive
-      ? `• *Nomor Antrean:* *Ke-${qInfo.queueNumber}* (${qInfo.aheadCount === 0 ? 'Giliran pertama / siap diproses' : `tersisa ${qInfo.aheadCount} unit di depan`})\n` +
-        `• *Estimasi Selesai:* ${qInfo.estimatedDateFormatted} (kapasitas ~${companyInfo?.dailyCapacity || 2} unit/hari)\n`
-      : '';
+    const queueStr = qInfo.isActive
+      ? `Giliran Ke-${qInfo.queueNumber} (${qInfo.aheadCount === 0 ? 'Siap diproses / giliran pertama' : `Tersisa ${qInfo.aheadCount} unit di depan`})`
+      : 'Giliran pertama (Siap diproses)';
+    const estStr = qInfo.isActive && qInfo.estimatedDateFormatted
+      ? `${qInfo.estimatedDateFormatted} (kapasitas ~${companyInfo?.dailyCapacity || 2} unit/hari)`
+      : 'Menunggu Diagnosa Teknisi (~2 unit/hari)';
+
+    const totalFee = Number(ticket.totalFee || 0);
+    const paidAmount = Number(ticket.paidAmount || 0);
+    const unpaid = Math.max(0, totalFee - paidAmount);
+    let costText = '• Menunggu Hasil Pengecekan & Konfirmasi Teknisi';
+    if (totalFee > 0) {
+      costText = `• Estimasi Total: Rp ${totalFee.toLocaleString('id-ID')}` +
+        (paidAmount > 0 
+          ? `\n• Uang Muka (DP): Rp ${paidAmount.toLocaleString('id-ID')}\n• Sisa Pembayaran: Rp ${unpaid.toLocaleString('id-ID')}` 
+          : '');
+    }
+
+    const kelengkapan = ticket.accessories && ticket.accessories.length > 0
+      ? (Array.isArray(ticket.accessories) ? ticket.accessories.join(', ') : ticket.accessories)
+      : 'Unit Utama';
 
     const text = encodeURIComponent(
-      `*TANDA TERIMA SERVIS — LUTECH PADANG*\n` +
-      `━━━━━━━━━━━━━━━━━━━━\n` +
-      `Halo Kak *${ticket.customerName}*,\n\n` +
-      `Unit Anda telah resmi kami terima di meja servis LUTECH Padang:\n\n` +
-      `• *Nomor Tiket:* *${ticket.id}*\n` +
-      queueLines +
+      `*LUTECH PADANG — TANDA TERIMA SERVIS*\n` +
+      `──────────────────────────\n\n` +
+      `Halo Kak *${ticket.customerName}*, terima kasih telah mempercayakan perbaikan unit Anda kepada LUTECH Padang! 🙏\n\n` +
+      `Unit Anda telah resmi kami terima di workshop dengan rincian berikut:\n\n` +
+      `📋 *DETAIL UNIT & KELUHAN*\n` +
+      `• *No. Tiket:* *${ticket.id}*\n` +
       `• *Perangkat:* ${ticket.deviceBrand} ${ticket.deviceModel || ''}\n` +
-      `• *Keluhan:* ${ticket.problemDescription}\n` +
+      `• *Keluhan:* ${ticket.problemDescription || '-'}\n` +
+      `• *Kelengkapan:* ${kelengkapan}\n\n` +
+      `⏱️ *STATUS ANTREAN & ESTIMASI*\n` +
+      `• *Antrean:* ${queueStr}\n` +
+      `• *Estimasi:* ${estStr}\n` +
       `• *Teknisi:* ${ticket.assignedTechnician || 'Tim Teknisi LUTECH'}\n` +
-      `• *Petugas Kasir:* ${ticket.createdByName || currentStaffUser?.name || 'Admin LUTECH'}\n` +
-      `• *Estimasi Biaya:* Rp ${(ticket.totalFee || 0).toLocaleString('id-ID')}\n` +
-      `• *Uang Muka (DP):* Rp ${(ticket.paidAmount || 0).toLocaleString('id-ID')}\n\n` +
-      `━━━━━━━━━━━━━━━━━━━━\n` +
-      `Pantau foto komponen, status pengerjaan, dan detail nota servis Anda secara online:\n` +
-      `${trackingUrl}\n\n` +
-      `Alamat Workshop: Jl. Jayapura No. F19, Ulak Karang Sel., Padang Utara (WA: 0858-0578-6626).\n` +
-      `Terima kasih telah mempercayakan perbaikan komputer Anda kepada LUTECH Padang!`
+      `• *Petugas Kasir:* ${ticket.createdByName || currentStaffUser?.name || 'Admin LUTECH'}\n\n` +
+      `💰 *ESTIMASI BIAYA*\n` +
+      `${costText}\n\n` +
+      `──────────────────────────\n` +
+      `🔍 *Pantau Progres Servis Real-Time:*\n` +
+      `Kakak dapat memantau foto kondisi komponen, perkembangan pengerjaan, dan nota servis kapan saja di link berikut:\n` +
+      `👉 ${trackingUrl}\n\n` +
+      `📍 *Workshop LUTECH Padang:*\n` +
+      `Jl. Jayapura No. F19, Ulak Karang Sel., Padang Utara\n` +
+      `📞 WhatsApp Workshop: 0858-0578-6626\n\n` +
+      `_Unit akan segera kami periksa secara menyeluruh. Tim teknisi kami akan segera mengabari Kakak begitu diagnosa selesai._ 😊`
     );
     const cleanPhone = formatWhatsAppNumber(ticket.customerPhone);
     window.open(`https://wa.me/${cleanPhone}?text=${text}`, '_blank');

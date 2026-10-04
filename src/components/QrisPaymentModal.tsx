@@ -99,13 +99,34 @@ export const QrisPaymentModal: React.FC<QrisPaymentModalProps> = ({
 
   const handleSimulatePayment = () => {
     setIsProcessing(true);
-    setTimeout(() => {
+    const methodStr = paymentTab === 'qris' ? 'QRIS Manual Workshop' : `Transfer Bank (${bank.bankName || 'Manual'})`;
+
+    setTimeout(async () => {
       const updated = StorageService.updateTicket(ticket.id, {
         paymentStatus: 'pending_verification',
         paymentProof: proofImage || undefined,
         paymentMethod: paymentTab === 'qris' ? 'qris' : 'bank_transfer',
         paymentDate: new Date().toISOString().replace('T', ' ').slice(0, 16)
       });
+
+      // Dispatch automated notification to Super Admin WhatsApp
+      try {
+        await fetch('/api/notify-payment-proof', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ticketId: ticket.id,
+            customerName: ticket.customerName,
+            customerPhone: ticket.customerPhone,
+            deviceBrand: ticket.deviceBrand,
+            amount: unpaidAmount,
+            paymentMethod: methodStr,
+            hasProofImage: !!proofImage
+          })
+        });
+      } catch (e) {
+        console.warn('Payment proof notification error:', e);
+      }
 
       confetti({
         particleCount: 100,

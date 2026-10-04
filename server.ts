@@ -711,10 +711,15 @@ async function startServer() {
       const laborFee = Number(ticket.laborFee || ticket.serviceFee || 0);
       const partsFee = Number(ticket.partsFee || ticket.sparepartCost || 0);
       const totalFee = Number(ticket.totalFee || (laborFee + partsFee) || 0);
+      const repairItems = ticket.repairItems || [];
+      const paidPartsFee = repairItems.filter((i: any) => i.isPaid === true).reduce((sum: number, i: any) => sum + (Number(i.cost) || 0) * (i.quantity || 1), 0);
+      const unpaidPartsFee = Math.max(0, partsFee - paidPartsFee);
       const paidAmount = Number(ticket.paidAmount || (ticket.paymentStatus === 'paid' ? totalFee : 0));
       const discount = Number(ticket.discount || 0);
-      const isPaid = ticket.paymentStatus === 'paid';
-      const repairItems = ticket.repairItems || [];
+      const unpaidAmount = Math.max(0, totalFee - paidAmount);
+      const dpAmount = typeof ticket.dpAmount === 'number' ? ticket.dpAmount : Math.max(0, paidAmount - paidPartsFee);
+      const isPaid = ticket.paymentStatus === 'paid' || (unpaidAmount === 0 && totalFee > 0);
+      const isDownPayment = !isPaid && paidAmount > 0;
       const formatRp = (n: number) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 
       const html = `<!DOCTYPE html>
@@ -741,6 +746,7 @@ async function startServer() {
     .ticket-id { font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 800; color: #111827; margin-top: 6px; }
     .payment-tag { display: inline-block; margin-top: 6px; font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 9999px; }
     .payment-tag.paid { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+    .payment-tag.dp { background: #dbeafe; color: #1d4ed8; border: 1px solid #93c5fd; }
     .payment-tag.unpaid { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
     .card { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px; }
@@ -756,7 +762,7 @@ async function startServer() {
     td.mono { font-family: 'JetBrains Mono', monospace; }
     td.text-right, th.text-right { text-align: right; }
     .totals { display: flex; justify-content: flex-end; margin-bottom: 24px; }
-    .totals-box { width: 280px; }
+    .totals-box { width: 320px; }
     .total-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 12px; color: #4b5563; }
     .footer { border-top: 1px solid #e5e7eb; padding-top: 16px; }
     .warranty-section { margin-bottom: 20px; }
@@ -800,8 +806,8 @@ async function startServer() {
         <span class="invoice-badge">NOTA SERVIS RESMI</span>
         <div class="ticket-id">${escapeHtml(ticket.id)}</div>
         <div style="font-size:11px; color:#6b7280; margin-top:2px;">Tgl: ${escapeHtml(ticket.createdAt ? ticket.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10))}</div>
-        <span class="payment-tag ${isPaid ? 'paid' : 'unpaid'}">
-          ${isPaid ? '● LUNAS (PAID)' : '○ BELUM LUNAS'}
+        <span class="payment-tag ${isPaid ? 'paid' : isDownPayment ? 'dp' : 'unpaid'}">
+          ${isPaid ? '● LUNAS (PAID)' : isDownPayment ? `◐ DP TERBAYAR (Sisa: ${formatRp(unpaidAmount)})` : '○ BELUM LUNAS'}
         </span>
       </div>
     </div>
@@ -833,62 +839,103 @@ async function startServer() {
     <table>
       <thead>
         <tr>
-          <th>No</th>
+          <th style="width: 35px;">No</th>
           <th>Rincian Jasa & Komponen</th>
           <th>Kategori</th>
+          <th style="text-align:center; width: 50px;">Qty</th>
           <th>Garansi</th>
-          <th class="text-right">Biaya</th>
+          <th class="text-right">Harga Satuan</th>
+          <th class="text-right">Subtotal</th>
         </tr>
       </thead>
       <tbody>
-        ${repairItems.length > 0 ? repairItems.map((item: any, idx: number) => `
-        <tr>
-          <td>${idx + 1}</td>
-          <td><strong>${escapeHtml(item.name)}</strong></td>
-          <td style="text-transform:capitalize;">${escapeHtml(item.category || 'Jasa')}</td>
-          <td style="color:#d97706; font-weight:700;">${escapeHtml(item.warranty || '30 Hari')}</td>
-          <td class="mono text-right">${formatRp(item.cost)}</td>
-        </tr>`).join('') : `
+        ${repairItems.length > 0 ? (
+          repairItems.map((item: any, idx: number) => {
+            const qty = item.quantity && item.quantity > 1 ? item.quantity : 1;
+            const sub = (Number(item.cost) || 0) * qty;
+            const statusTag = item.isPaid 
+              ? `<span style="display:inline-block; margin-left:6px; padding:2px 6px; font-size:9px; font-weight:700; background:#dcfce7; color:#15803d; border-radius:4px; border:1px solid #bbf7d0;">SUDAH DIBAYAR</span>` 
+              : `<span style="display:inline-block; margin-left:6px; padding:2px 6px; font-size:9px; font-weight:700; background:#fef3c7; color:#b45309; border-radius:4px; border:1px solid #fde68a;">BELUM DIBAYAR</span>`;
+            return `
+            <tr>
+              <td>${idx + 1}</td>
+              <td><strong>${escapeHtml(item.name)}</strong>${statusTag}</td>
+              <td style="text-transform:capitalize;">${escapeHtml(item.category || 'sparepart')}</td>
+              <td style="text-align:center; font-family:'JetBrains Mono';">${qty}</td>
+              <td style="color:#d97706; font-weight:700;">${escapeHtml(item.warranty || '30 Hari')}</td>
+              <td class="mono text-right">${formatRp(item.cost)}</td>
+              <td class="mono text-right"><strong>${formatRp(sub)}</strong></td>
+            </tr>`;
+          }).join('') +
+          (laborFee > 0 && !repairItems.some((i: any) => i.category === 'labor') ? `
+            <tr>
+              <td>${repairItems.length + 1}</td>
+              <td><strong>Biaya Jasa Servis & Analisa Hardware</strong></td>
+              <td>Jasa</td>
+              <td style="text-align:center; font-family:'JetBrains Mono';">1</td>
+              <td style="color:#d97706; font-weight:700;">${escapeHtml(ticket.warranty || '30 Hari')}</td>
+              <td class="mono text-right">${formatRp(laborFee)}</td>
+              <td class="mono text-right"><strong>${formatRp(laborFee)}</strong></td>
+            </tr>` : '')
+        ) : `
         <tr>
           <td>1</td>
           <td><strong>Biaya Jasa Servis & Analisa Hardware</strong></td>
           <td>Jasa</td>
+          <td style="text-align:center; font-family:'JetBrains Mono';">1</td>
           <td style="color:#d97706; font-weight:700;">${escapeHtml(ticket.warranty || '30 Hari')}</td>
           <td class="mono text-right">${formatRp(laborFee || totalFee)}</td>
+          <td class="mono text-right"><strong>${formatRp(laborFee || totalFee)}</strong></td>
         </tr>
         ${partsFee > 0 ? `
         <tr>
           <td>2</td>
           <td><strong>Penggantian Komponen / Sparepart</strong></td>
           <td>Sparepart</td>
+          <td style="text-align:center; font-family:'JetBrains Mono';">1</td>
           <td style="color:#d97706; font-weight:700;">${escapeHtml(ticket.warranty || '30 Hari')}</td>
           <td class="mono text-right">${formatRp(partsFee)}</td>
+          <td class="mono text-right"><strong>${formatRp(partsFee)}</strong></td>
         </tr>` : ''}`}
       </tbody>
     </table>
 
     <div class="totals">
       <div class="totals-box">
+        ${partsFee > 0 ? `
         <div class="total-row">
-          <span>Biaya Jasa:</span>
+          <span>Biaya Sparepart / Komponen:</span>
+          <span style="font-family:'JetBrains Mono';">
+            ${formatRp(partsFee)} ${paidPartsFee > 0 ? `<small style="color:#15803d; font-weight:700;">(Lunas: ${formatRp(paidPartsFee)})</small>` : ''}
+          </span>
+        </div>` : ''}
+        ${laborFee > 0 ? `
+        <div class="total-row">
+          <span>Biaya Jasa Servis:</span>
           <span style="font-family:'JetBrains Mono';">${formatRp(laborFee)}</span>
-        </div>
-        <div class="total-row">
-          <span>Biaya Sparepart:</span>
-          <span style="font-family:'JetBrains Mono';">${formatRp(partsFee)}</span>
-        </div>
+        </div>` : ''}
         ${discount > 0 ? `
         <div class="total-row" style="color:#b45309; font-weight:700;">
           <span>Diskon:</span>
           <span style="font-family:'JetBrains Mono';">-${formatRp(discount)}</span>
         </div>` : ''}
-        <div class="total-row grand">
-          <span>TOTAL BIAYA:</span>
-          <span style="font-family:'JetBrains Mono'; color:#d97706;">${formatRp(totalFee)}</span>
+        <div class="total-row" style="border-top: 2px solid #111827; margin-top: 6px; padding-top: 6px; font-weight: 800; font-size: 13px; color: #111827;">
+          <span>TOTAL ESTIMASI PROYEK:</span>
+          <span style="font-family:'JetBrains Mono'; color:#d97706; font-size: 14px;">${formatRp(totalFee)}</span>
         </div>
-        <div class="total-row" style="font-weight:700; color:#374151;">
+        ${paidAmount > 0 ? `
+        <div class="total-row" style="font-weight: 700; color: #1d4ed8; padding-top: 4px;">
           <span>Sudah Dibayar:</span>
-          <span style="font-family:'JetBrains Mono';">${formatRp(paidAmount)}</span>
+          <span style="font-family:'JetBrains Mono'; font-weight: 800;">
+            ${formatRp(paidAmount)} ${dpAmount > 0 && paidPartsFee > 0 ? `<small style="font-size:10px; color:#2563eb;">(DP Jasa: ${formatRp(dpAmount)})</small>` : ''}
+          </span>
+        </div>` : ''}
+        <div class="total-row" style="border-top: 1px dashed #9ca3af; margin-top: 6px; padding-top: 6px; font-weight: 800; font-size: 13px; color: ${unpaidAmount === 0 && totalFee > 0 ? '#15803d' : '#b45309'};">
+          <span>SISA YANG HARUS DIBAYAR:</span>
+          <span style="font-family:'JetBrains Mono'; font-size: 14px;">
+            ${unpaidAmount === 0 && totalFee > 0 ? 'Rp 0 (LUNAS)' : formatRp(unpaidAmount)}
+            ${unpaidAmount > 0 && unpaidPartsFee === 0 ? `<span style="font-size:10px; font-weight:500; display:block; color:#6b7280; font-family:'Plus Jakarta Sans';">(Tinggal sisa jasa servis)</span>` : ''}
+          </span>
         </div>
       </div>
     </div>
@@ -1058,6 +1105,100 @@ async function startServer() {
           ticketJson
         ]
       );
+
+      // Trigger instant WhatsApp notification to Super Admin if customer uploaded payment proof
+      if (updates.paymentStatus === 'pending_verification' && existingTicket.paymentStatus !== 'pending_verification') {
+        const totalFee = Number(mergedTicket.totalFee || 0);
+        const deviceStr = `${mergedTicket.deviceBrand || ''} ${mergedTicket.deviceModel || mergedTicket.deviceType || ''}`.trim() || 'Unit Servis';
+        const methodStr = updates.paymentMethod || mergedTicket.paymentMethod || 'Transfer Manual / QRIS Workshop';
+        
+        const adminProofMsg = `💰 *BUKTI PEMBAYARAN MASUK — LUTECH PADANG*\n` +
+          `──────────────────────────\n` +
+          `Halo Super Admin, ada bukti pembayaran baru yang diunggah oleh pelanggan:\n\n` +
+          `📋 *DETAIL TIKET*\n` +
+          `• *No. Tiket:* *${id}*\n` +
+          `• *Pelanggan:* ${mergedTicket.customerName || 'Pelanggan'} (${mergedTicket.customerPhone || '-' })\n` +
+          `• *Perangkat:* ${deviceStr}\n\n` +
+          `💵 *RINCIAN PEMBAYARAN*\n` +
+          `• *Nominal:* Rp ${totalFee.toLocaleString('id-ID')}\n` +
+          `• *Metode:* ${methodStr}\n` +
+          `• *Status:* ⏳ Menunggu Verifikasi Kasir / Admin\n\n` +
+          `──────────────────────────\n` +
+          `🔍 *Cek Bukti & Verifikasi di Dashboard:*\n` +
+          `👉 https://lutech.luthfiserver.site/\n\n` +
+          `_Silakan cek mutasi rekening dan konfirmasi status pembayaran tiket menjadi LUNAS._ 🙏`;
+
+        // Direct WAHA dispatch to Super Admin (089620815286)
+        fetch('http://127.0.0.1:3008/api/sendText', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Api-Key': 'lutech_secret_waha_2026'
+          },
+          body: JSON.stringify({
+            chatId: '6289620815286@c.us',
+            text: adminProofMsg,
+            session: 'default'
+          })
+        }).catch(err => console.error('Failed to notify admin of payment proof via WAHA:', err));
+      }
+
+      // Trigger instant WhatsApp notification if status changed
+      if (updates.status && existingTicket.status && existingTicket.status !== updates.status && mergedTicket.customerPhone) {
+        const effectiveWebhook = process.env.WHATSAPP_WEBHOOK_URL;
+        if (effectiveWebhook) {
+          const statusMap: Record<string, string> = {
+            pending: '⏳ Menunggu Antrean',
+            diagnosing: '🔍 Pengecekan & Diagnosa Awal',
+            waiting_approval: '📋 Menunggu Persetujuan Biaya / Sparepart',
+            repairing: '⚙️ Sedang Dikerjakan / Penggantian Part',
+            testing: '🧪 Quality Control & Testing Final',
+            ready_for_pickup: '✅ Selesai & Siap Diambil di Workshop',
+            completed: '🎉 Selesai & Unit Telah Diambil',
+            cancelled: '❌ Dibatalkan'
+          };
+          const statusText = statusMap[updates.status] || updates.status;
+          const noteText = updates.technicianNotes || updates.progressNote || mergedTicket.technicianNotes || 'Tahapan pengerjaan telah diperbarui oleh tim teknisi.';
+          const deviceStr = `${mergedTicket.deviceBrand || ''} ${mergedTicket.deviceModel || mergedTicket.deviceType || ''}`.trim() || 'Unit Komputer / Laptop';
+          const totalFee = Number(mergedTicket.totalFee || 0);
+          const costText = totalFee > 0 ? `Rp ${totalFee.toLocaleString('id-ID')}` : 'Menunggu Konfirmasi Diagnosa';
+
+          const waMsg = `🔔 *UPDATE SERVIS — LUTECH PADANG*\n` +
+            `──────────────────────────\n` +
+            `Halo Kak *${mergedTicket.customerName || 'Pelanggan'}*,\n\n` +
+            `Ada pembaruan status pengerjaan untuk unit servis Anda:\n\n` +
+            `📋 *DETAIL TIKET*\n` +
+            `• *No. Tiket:* *${id}*\n` +
+            `• *Perangkat:* ${deviceStr}\n\n` +
+            `⚙️ *STATUS TERBARU*\n` +
+            `• *Status:* *${statusText}*\n` +
+            `• *Catatan Teknisi:* ${noteText}\n` +
+            `• *Estimasi Biaya:* ${costText}\n\n` +
+            `──────────────────────────\n` +
+            `🔍 *Pantau Progres & Foto Pengerjaan:*\n` +
+            `👉 https://lutech.luthfiserver.site/?track=${id}\n\n` +
+            `📍 *Workshop LUTECH Padang:*\n` +
+            `Jl. Jayapura No. F19, Ulak Karang Sel., Padang Utara\n` +
+            `📞 WhatsApp Workshop: 0858-0578-6626\n\n` +
+            `_Terima kasih atas kesabaran Anda menunggu unit selesai diperbaiki._ 🙏`;
+
+          fetch(effectiveWebhook, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(process.env.WHATSAPP_API_TOKEN ? { 'Authorization': `Bearer ${process.env.WHATSAPP_API_TOKEN}` } : {})
+            },
+            body: JSON.stringify({
+              message: waMsg,
+              ticketId: id,
+              customerPhone: mergedTicket.customerPhone,
+              customerName: mergedTicket.customerName,
+              newStatus: statusText,
+              timestamp: new Date().toISOString()
+            })
+          }).catch(err => console.error('Failed to trigger status update WA webhook:', err));
+        }
+      }
 
       res.json({ success: true, ticket: mergedTicket });
     } catch (error: any) {
@@ -1613,7 +1754,58 @@ async function startServer() {
       const effectiveWebhook = webhookUrl || process.env.WHATSAPP_WEBHOOK_URL;
       if (effectiveWebhook) {
         try {
-          const waMessage = `🔔 *ORDER SERVIS BARU - LUTECH PADANG*\n━━━━━━━━━━━━━━━━━━━━\n🎫 *No. Tiket:* ${ticketId}\n👤 *Customer:* ${customerName}\n📱 *WhatsApp:* ${customerPhone}\n📍 *Alamat:* ${customerAddress || 'Kota Padang'}\n💻 *Unit:* ${deviceBrand}\n⚙️ *Kendala:* ${problemDescription}\n🚚 *Metode:* ${formattedDelivery}\n━━━━━━━━━━━━━━━━━━━━\n_Segera hubungi customer atau update status di dashboard!_`;
+          let rawProblem = problemDescription || (Array.isArray(symptoms) && symptoms.length ? symptoms.join(', ') : '-');
+          let kelengkapan = '-';
+          if (rawProblem.includes('[Kelengkapan:')) {
+            const parts = rawProblem.split('|');
+            for (const p of parts) {
+              if (p.includes('[Kelengkapan:')) {
+                kelengkapan = p.replace('[Kelengkapan:', '').replace(']', '').trim();
+              }
+            }
+            rawProblem = rawProblem.replace(/\|\s*\[Kelengkapan:.*?\]/, '').trim();
+          } else if (req.body.accessories || req.body.includedAccessories) {
+            kelengkapan = Array.isArray(req.body.accessories || req.body.includedAccessories)
+              ? (req.body.accessories || req.body.includedAccessories).join(', ')
+              : String(req.body.accessories || req.body.includedAccessories);
+          }
+
+          const queueStr = req.body.queueNumber ? `Giliran ${req.body.queueNumber}` : 'Giliran ke-1 (Siap diproses)';
+          const estStr = req.body.estimatedCompletion || 'Menunggu Diagnosa Teknisi (~2 unit/hari)';
+          const deviceStr = `${deviceBrand || ''} ${req.body.deviceModel || deviceType || ''}`.trim() || 'Unit Komputer / Laptop';
+          const techStr = req.body.assignedTechnician || 'Tim Teknisi LUTECH';
+
+          const totalFee = Number(req.body.totalFee || 0);
+          const paidAmount = Number(req.body.paidAmount || 0);
+          let costText = '• Menunggu Hasil Pengecekan & Konfirmasi Teknisi';
+          if (totalFee > 0) {
+            costText = `• Estimasi Total: Rp ${totalFee.toLocaleString('id-ID')}` +
+              (paidAmount > 0 ? `\n• Uang Muka (DP): Rp ${paidAmount.toLocaleString('id-ID')}` : '');
+          }
+
+          const waMessage = `*LUTECH PADANG — TANDA TERIMA SERVIS*\n` +
+            `──────────────────────────\n\n` +
+            `Halo Kak *${customerName}*, terima kasih telah mempercayakan perbaikan unit Anda kepada LUTECH Padang! 🙏\n\n` +
+            `Unit Anda telah kami terima di workshop dengan rincian berikut:\n\n` +
+            `📋 *DETAIL UNIT & KELUHAN*\n` +
+            `• *No. Tiket:* *${ticketId}*\n` +
+            `• *Perangkat:* ${deviceStr}\n` +
+            `• *Keluhan:* ${rawProblem}\n` +
+            `• *Kelengkapan:* ${kelengkapan}\n\n` +
+            `⏱️ *STATUS ANTREAN & ESTIMASI*\n` +
+            `• *Antrean:* ${queueStr}\n` +
+            `• *Estimasi:* ${estStr}\n` +
+            `• *Teknisi:* ${techStr}\n\n` +
+            `💰 *ESTIMASI BIAYA*\n` +
+            `${costText}\n\n` +
+            `──────────────────────────\n` +
+            `🔍 *Pantau Progres Servis Real-Time:*\n` +
+            `Kakak dapat memantau foto kondisi komponen, perkembangan pengerjaan, dan nota servis kapan saja di link berikut:\n` +
+            `👉 https://lutech.luthfiserver.site/?track=${ticketId}\n\n` +
+            `📍 *Workshop LUTECH Padang:*\n` +
+            `Jl. Jayapura No. F19, Ulak Karang Sel., Padang Utara\n` +
+            `📞 WhatsApp Workshop: 0858-0578-6626\n\n` +
+            `_Unit akan segera kami periksa secara menyeluruh. Tim teknisi kami akan segera mengabari Kakak begitu diagnosa selesai._ 😊`;
 
           await fetch(effectiveWebhook, {
             method: 'POST',
@@ -1666,6 +1858,97 @@ async function startServer() {
   });
 
   // Notify Ticket Status Update (WhatsApp Webhook)
+  // Dedicated Endpoint: Notify Super Admin of Manual Payment Proof Upload
+  app.post('/api/notify-payment-proof', async (req, res) => {
+    try {
+      const {
+        ticketId,
+        customerName,
+        customerPhone,
+        deviceBrand,
+        amount,
+        paymentMethod
+      } = req.body;
+
+      if (!ticketId) {
+        return res.status(400).json({ error: 'Missing ticketId' });
+      }
+
+      const totalFee = Number(amount || 0);
+      const methodStr = paymentMethod || 'Transfer Manual / QRIS Workshop';
+      const deviceStr = deviceBrand || 'Unit Komputer / Laptop';
+
+      const adminProofMsg = `💰 *BUKTI PEMBAYARAN MASUK — LUTECH PADANG*\n` +
+        `──────────────────────────\n` +
+        `Halo Super Admin, ada bukti pembayaran baru yang diunggah oleh pelanggan:\n\n` +
+        `📋 *DETAIL TIKET*\n` +
+        `• *No. Tiket:* *${ticketId}*\n` +
+        `• *Pelanggan:* ${customerName || 'Pelanggan'} (${customerPhone || '-' })\n` +
+        `• *Perangkat:* ${deviceStr}\n\n` +
+        `💵 *RINCIAN PEMBAYARAN*\n` +
+        `• *Nominal:* Rp ${totalFee.toLocaleString('id-ID')}\n` +
+        `• *Metode:* ${methodStr}\n` +
+        `• *Status:* ⏳ Menunggu Verifikasi Kasir / Admin\n\n` +
+        `──────────────────────────\n` +
+        `🔍 *Cek Bukti & Verifikasi di Dashboard:*\n` +
+        `👉 https://lutech.luthfiserver.site/\n\n` +
+        `_Silakan cek mutasi rekening dan konfirmasi status pembayaran tiket menjadi LUNAS._ 🙏`;
+
+      // 1. Send direct to Super Admin (089620815286) via WAHA
+      fetch('http://127.0.0.1:3008/api/sendText', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Api-Key': 'lutech_secret_waha_2026'
+        },
+        body: JSON.stringify({
+          chatId: '6289620815286@c.us',
+          text: adminProofMsg,
+          session: 'default'
+        })
+      }).catch(err => console.error('Failed to notify admin of payment proof via WAHA:', err));
+
+      // 3. Optional: Send polite acknowledgment to customer if phone available
+      if (customerPhone) {
+        let cleanCustomerPhone = String(customerPhone).replace(/[^0-9]/g, '');
+        if (cleanCustomerPhone.startsWith('0')) cleanCustomerPhone = '62' + cleanCustomerPhone.slice(1);
+        else if (cleanCustomerPhone.startsWith('8')) cleanCustomerPhone = '62' + cleanCustomerPhone;
+
+        const customerAckMsg = `Halo Kak *${customerName || 'Pelanggan'}*, bukti pembayaran untuk tiket *${ticketId}* telah kami terima di sistem LUTECH Padang. 🙏\n\n` +
+          `Tim kasir kami sedang melakukan verifikasi mutasi rekening. Status pembayaran Anda akan otomatis diperbarui menjadi *LUNAS* begitu diverifikasi.\n\n` +
+          `_Pantau nota & progres servis Anda di:_\n` +
+          `👉 https://lutech.luthfiserver.site/?track=${ticketId}\n\n` +
+          `_Terima kasih atas kepercayaannya!_ 😊`;
+
+        fetch('http://127.0.0.1:3008/api/sendText', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Api-Key': 'lutech_secret_waha_2026'
+          },
+          body: JSON.stringify({
+            chatId: `${cleanCustomerPhone}@c.us`,
+            text: customerAckMsg,
+            session: 'default'
+          })
+        }).catch(err => console.warn('Customer payment ack skip/error:', err));
+      }
+
+      addNotificationLog({
+        ticketId,
+        channel: 'whatsapp',
+        recipient: 'Super Admin (089620815286)',
+        status: 'sent',
+        details: `Notifikasi bukti transfer ${ticketId} berhasil dikirim ke WhatsApp Super Admin.`
+      });
+
+      res.json({ success: true, message: 'Notifikasi bukti pembayaran berhasil diteruskan ke Super Admin.' });
+    } catch (error: any) {
+      console.error('Error in notify-payment-proof:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.post('/api/notify-ticket-update', async (req, res) => {
     try {
       const {
@@ -1684,26 +1967,96 @@ async function startServer() {
         return res.status(400).json({ error: 'Missing required ticket data' });
       }
 
-      const effectiveWebhook = webhookUrl || process.env.WHATSAPP_WEBHOOK_URL;
-      const results: { webhookStatus?: string } = {};
+      // Attempt to load full ticket details from database for accurate financial breakdown
+      let ticketData: any = null;
+      try {
+        const [rows]: any = await pool.query(
+          'SELECT data FROM lutech_tickets WHERE UPPER(TRIM(id)) = UPPER(TRIM(?)) LIMIT 1',
+          [ticketId.trim()]
+        );
+        if (rows && rows.length > 0) {
+          ticketData = typeof rows[0].data === 'string' ? JSON.parse(rows[0].data) : rows[0].data;
+        }
+      } catch (dbErr) {
+        console.warn('Could not query ticket details for update notification:', dbErr);
+      }
 
+      const statusMap: Record<string, string> = {
+        pending: '⏳ Menunggu Antrean',
+        diagnosing: '🔍 Pengecekan & Diagnosa Awal',
+        waiting_approval: '📋 Menunggu Persetujuan Biaya',
+        repairing: '⚙️ Sedang Dikerjakan / Penggantian Part',
+        testing: '🧪 Quality Control & Testing',
+        ready_for_pickup: '✅ Selesai & Siap Diambil/Diantar',
+        completed: '🎉 Selesai & Unit Telah Diambil',
+        cancelled: '❌ Dibatalkan'
+      };
+      
+      const statusText = statusMap[newStatus] || newStatus;
+
+      // Build financial breakdown lines if available
+      let financialSection = '';
+      if (ticketData) {
+        const labor = Number(ticketData.laborFee || ticketData.serviceFee || 0);
+        const parts = Number(ticketData.partsFee || ticketData.sparepartCost || 0);
+        const total = Number(ticketData.totalFee || (labor + parts) || 0);
+        const items = Array.isArray(ticketData.repairItems) ? ticketData.repairItems : [];
+        const paidParts = items.filter((it: any) => it.isPaid === true).reduce((sum: number, it: any) => sum + (Number(it.cost) || 0) * (it.quantity || 1), 0);
+        const unpaidParts = Math.max(0, parts - paidParts);
+        const paid = Number(ticketData.paidAmount || (ticketData.paymentStatus === 'paid' ? total : 0));
+        const unpaid = Math.max(0, total - paid);
+        const dpVal = typeof ticketData.dpAmount === 'number' ? ticketData.dpAmount : Math.max(0, paid - paidParts);
+
+        if (total > 0) {
+          let partLines = '';
+          if (items.length > 0) {
+            partLines = items.map((it: any, idx: number) => {
+              const qty = it.quantity && it.quantity > 1 ? ` (${it.quantity}x)` : '';
+              const sub = (Number(it.cost) || 0) * (it.quantity || 1);
+              const statusTag = it.isPaid ? ' ✅ [SUDAH DIBAYAR]' : ' ⏳ [BELUM DIBAYAR]';
+              return `  ${idx + 1}. ${it.name}${qty}: Rp ${sub.toLocaleString('id-ID')}${statusTag}`;
+            }).join('\n');
+          }
+
+          financialSection = `\n💰 *RINCIAN BIAYA & PEMBAYARAN*\n` +
+            (partLines ? `*Komponen / Sparepart:*\n${partLines}\n• *Subtotal Part:* Rp ${parts.toLocaleString('id-ID')}\n` : (parts > 0 ? `• *Biaya Sparepart:* Rp ${parts.toLocaleString('id-ID')}\n` : '')) +
+            (labor > 0 ? `• *Biaya Jasa Servis:* Rp ${labor.toLocaleString('id-ID')}\n` : '') +
+            (ticketData.discount ? `• *Diskon:* -Rp ${Number(ticketData.discount).toLocaleString('id-ID')}\n` : '') +
+            `• *Total Estimasi Proyek:* *Rp ${total.toLocaleString('id-ID')}*\n` +
+            (paidParts > 0 ? `• *Sparepart Sudah Dibayar:* Rp ${paidParts.toLocaleString('id-ID')}\n` : '') +
+            (dpVal > 0 ? `• *Uang Muka / DP Jasa:* Rp ${dpVal.toLocaleString('id-ID')}\n` : '') +
+            (paid > 0 ? `• *Total Pembayaran Masuk:* *Rp ${paid.toLocaleString('id-ID')}*\n` : '') +
+            (unpaid === 0 && total > 0 
+              ? `• *Status Pembayaran:* *LUNAS (Rp 0 sisa)* ✅\n`
+              : `• *SISA YANG HARUS DILUNASI:* *Rp ${unpaid.toLocaleString('id-ID')}* ${unpaidParts === 0 ? '(Tinggal Sisa Biaya Jasa)' : ''}\n`);
+        }
+      }
+
+      const waMessage = `🔔 *UPDATE SERVIS — LUTECH PADANG*\n` +
+        `──────────────────────────\n` +
+        `Halo Kak *${customerName || 'Pelanggan'}*,\n\n` +
+        `Ada pembaruan status pengerjaan untuk unit servis Anda:\n\n` +
+        `📋 *DETAIL TIKET*\n` +
+        `• *No. Tiket:* *${ticketId}*\n` +
+        `• *Perangkat:* ${deviceBrand || 'Unit Komputer / Laptop'}\n\n` +
+        `⚙️ *STATUS TERBARU*\n` +
+        `• *Status:* *${statusText}*\n` +
+        `• *Catatan Teknisi:* ${progressNote || '-'}\n` +
+        financialSection +
+        `\n──────────────────────────\n` +
+        `🔍 *Pantau Progres & Foto Pengerjaan:*\n` +
+        `👉 https://lutech.luthfiserver.site/?track=${ticketId}\n\n` +
+        `📍 *Workshop LUTECH Padang:*\n` +
+        `Jl. Jayapura No. F19, Ulak Karang Sel., Padang Utara\n` +
+        `📞 WhatsApp Workshop: 0858-0578-6626\n\n` +
+        `_Terima kasih atas kesabaran Anda menunggu unit selesai diperbaiki._ 🙏`;
+
+      const effectiveWebhook = webhookUrl || process.env.WHATSAPP_WEBHOOK_URL;
+      const results: { webhookStatus?: string; wahaAdminStatus?: string; wahaCustomerStatus?: string } = {};
+
+      // 1. Dispatch to Webhook (n8n)
       if (effectiveWebhook) {
         try {
-          const statusMap: Record<string, string> = {
-            pending: '⏳ Menunggu Antrean',
-            diagnosing: '🔍 Pengecekan & Diagnosa Awal',
-            waiting_approval: '📋 Menunggu Persetujuan Biaya',
-            repairing: '⚙️ Sedang Dikerjakan / Penggantian Part',
-            testing: '🧪 Quality Control & Testing',
-            ready_for_pickup: '✅ Selesai & Siap Diambil/Diantar',
-            completed: '🎉 Selesai & Unit Telah Diambil',
-            cancelled: '❌ Dibatalkan'
-          };
-          
-          const statusText = statusMap[newStatus] || newStatus;
-
-          const waMessage = `🔔 *UPDATE SERVIS - LUTECH PADANG*\n━━━━━━━━━━━━━━━━━━━━\n🎫 *No. Tiket:* ${ticketId}\n👤 *Customer:* ${customerName}\n💻 *Unit:* ${deviceBrand}\n\n🔄 *Status Terbaru:* ${statusText}\n📝 *Catatan Teknisi:* ${progressNote || '-'}\n━━━━━━━━━━━━━━━━━━━━\n_Cek progres real-time & detail resi di website kami._`;
-
           await fetch(effectiveWebhook, {
             method: 'POST',
             headers: {
@@ -1740,6 +2093,44 @@ async function startServer() {
           results.webhookStatus = 'failed';
         }
       }
+
+      // 2. Direct Dispatch to Customer via WAHA
+      if (customerPhone) {
+        let cleanCustomer = String(customerPhone).replace(/[^0-9]/g, '');
+        if (cleanCustomer.startsWith('0')) cleanCustomer = '62' + cleanCustomer.slice(1);
+        else if (cleanCustomer.startsWith('8')) cleanCustomer = '62' + cleanCustomer;
+
+        fetch('http://127.0.0.1:3008/api/sendText', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Api-Key': 'lutech_secret_waha_2026'
+          },
+          body: JSON.stringify({
+            chatId: `${cleanCustomer}@c.us`,
+            text: waMessage,
+            session: 'default'
+          })
+        }).then(() => {
+          results.wahaCustomerStatus = 'sent';
+        }).catch(err => console.warn('Customer WAHA update send skip/error:', err));
+      }
+
+      // 3. Direct Dispatch to Super Admin via WAHA
+      fetch('http://127.0.0.1:3008/api/sendText', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Api-Key': 'lutech_secret_waha_2026'
+        },
+        body: JSON.stringify({
+          chatId: '6289620815286@c.us',
+          text: `[ADMIN NOTIFIKASI]\n` + waMessage,
+          session: 'default'
+        })
+      }).then(() => {
+        results.wahaAdminStatus = 'sent';
+      }).catch(err => console.warn('Admin WAHA update send skip/error:', err));
 
       res.json({
         success: true,

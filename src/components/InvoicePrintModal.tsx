@@ -178,40 +178,80 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
             <table className="w-full text-left">
               <thead className="bg-neutral-100 border-b border-neutral-200 text-neutral-700">
                 <tr>
-                  <th className="py-2.5 px-4 font-semibold">No</th>
-                  <th className="py-2.5 px-4 font-semibold">Rincian Perbaikan & Sparepart</th>
-                  <th className="py-2.5 px-4 font-semibold">Kategori</th>
-                  <th className="py-2.5 px-4 font-semibold">Garansi</th>
-                  <th className="py-2.5 px-4 font-semibold text-right">Biaya (Rp)</th>
+                  <th className="py-2.5 px-3 font-semibold">No</th>
+                  <th className="py-2.5 px-3 font-semibold">Rincian Perbaikan & Sparepart</th>
+                  <th className="py-2.5 px-3 font-semibold">Kategori</th>
+                  <th className="py-2.5 px-2 font-semibold text-center">Qty</th>
+                  <th className="py-2.5 px-3 font-semibold">Garansi</th>
+                  <th className="py-2.5 px-3 font-semibold text-right">Harga Satuan</th>
+                  <th className="py-2.5 px-3 font-semibold text-right">Subtotal</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
                 {ticket.repairItems && ticket.repairItems.length > 0 ? (
-                  ticket.repairItems.map((item, idx) => (
-                    <tr key={item.id}>
-                      <td className="py-2 px-4 text-neutral-500">{idx + 1}</td>
-                      <td className="py-2 px-4 font-medium text-neutral-900">{item.name}</td>
-                      <td className="py-2 px-4 text-neutral-600 capitalize">{item.category}</td>
-                      <td className="py-2 px-4 font-semibold text-amber-700">{item.warranty || '30 Hari'}</td>
-                      <td className="py-2 px-4 text-right font-mono font-medium">{formatRupiah(item.cost)}</td>
-                    </tr>
-                  ))
+                  <>
+                    {ticket.repairItems.map((item, idx) => {
+                      const qty = item.quantity && item.quantity > 1 ? item.quantity : 1;
+                      const sub = (Number(item.cost) || 0) * qty;
+                      return (
+                        <tr key={item.id || idx}>
+                          <td className="py-2 px-3 text-neutral-500">{idx + 1}</td>
+                          <td className="py-2 px-3 font-medium text-neutral-900">
+                            {item.name}
+                            {item.isPaid ? (
+                              <span className="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                SUDAH DIBAYAR
+                              </span>
+                            ) : (
+                              <span className="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                BELUM DIBAYAR
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2 px-3 text-neutral-600 capitalize">{item.category || 'sparepart'}</td>
+                          <td className="py-2 px-2 text-center font-mono font-medium">{qty}</td>
+                          <td className="py-2 px-3 font-semibold text-amber-700">{item.warranty || '30 Hari'}</td>
+                          <td className="py-2 px-3 text-right font-mono text-neutral-600">{formatRupiah(item.cost)}</td>
+                          <td className="py-2 px-3 text-right font-mono font-bold text-neutral-900">{formatRupiah(sub)}</td>
+                        </tr>
+                      );
+                    })}
+                    {laborFee > 0 && !ticket.repairItems.some(i => i.category === 'labor') && (
+                      <tr>
+                        <td className="py-2 px-3 text-neutral-500">{ticket.repairItems.length + 1}</td>
+                        <td className="py-2 px-3 font-medium text-neutral-900">Jasa Servis & Analisa Hardware</td>
+                        <td className="py-2 px-3 text-neutral-600 capitalize">Jasa</td>
+                        <td className="py-2 px-2 text-center font-mono font-medium">1</td>
+                        <td className="py-2 px-3 font-semibold text-amber-700">{ticket.warranty || '30 Hari'}</td>
+                        <td className="py-2 px-3 text-right font-mono text-neutral-600">{formatRupiah(laborFee)}</td>
+                        <td className="py-2 px-3 text-right font-mono font-bold text-neutral-900">{formatRupiah(laborFee)}</td>
+                      </tr>
+                    )}
+                  </>
                 ) : (
                   <>
                     <tr>
-                      <td className="py-2.5 px-4 text-neutral-500">1</td>
-                      <td className="py-2.5 px-4 font-medium text-neutral-900">Jasa Servis & Analisa Hardware</td>
-                      <td className="py-2.5 px-4 text-neutral-600 capitalize">Jasa</td>
-                      <td className="py-2.5 px-4 font-semibold text-amber-700">{ticket.warranty || '30 Hari'}</td>
-                      <td className="py-2.5 px-4 text-right font-mono font-medium">{formatRupiah(laborFee || totalFee)}</td>
+                      <td className="py-2.5 px-3 text-neutral-500">1</td>
+                      <td className="py-2.5 px-3 font-medium text-neutral-900">Jasa Servis & Analisa Hardware</td>
+                      <td className="py-2.5 px-3 text-neutral-600 capitalize">Jasa</td>
+                      <td className="py-2.5 px-2 text-center font-mono font-medium">1</td>
+                      <td className="py-2.5 px-3 font-semibold text-amber-700">{ticket.warranty || '30 Hari'}</td>
+                      <td className="py-2.5 px-3 text-right font-mono text-neutral-600">{formatRupiah(laborFee || totalFee)}</td>
+                      <td className="py-2.5 px-3 text-right font-mono font-bold text-neutral-900">{formatRupiah(laborFee || totalFee)}</td>
                     </tr>
                     {partsFee > 0 && (
                       <tr>
-                        <td className="py-2.5 px-4 text-neutral-500">2</td>
-                        <td className="py-2.5 px-4 font-medium text-neutral-900">Komponen / Sparepart Pengganti</td>
-                        <td className="py-2.5 px-4 text-neutral-600 capitalize">Sparepart</td>
-                        <td className="py-2.5 px-4 font-semibold text-amber-700">{ticket.warranty || '30 Hari'}</td>
-                        <td className="py-2.5 px-4 text-right font-mono font-medium">{formatRupiah(partsFee)}</td>
+                        <td className="py-2.5 px-3 text-neutral-500">2</td>
+                        <td className="py-2.5 px-3 font-medium text-neutral-900">
+                          {ticket.replacedComponents && ticket.replacedComponents.length > 0
+                            ? ticket.replacedComponents.join(', ')
+                            : 'Komponen / Sparepart Pengganti'}
+                        </td>
+                        <td className="py-2.5 px-3 text-neutral-600 capitalize">Sparepart</td>
+                        <td className="py-2.5 px-2 text-center font-mono font-medium">1</td>
+                        <td className="py-2.5 px-3 font-semibold text-amber-700">{ticket.warranty || '30 Hari'}</td>
+                        <td className="py-2.5 px-3 text-right font-mono text-neutral-600">{formatRupiah(partsFee)}</td>
+                        <td className="py-2.5 px-3 text-right font-mono font-bold text-neutral-900">{formatRupiah(partsFee)}</td>
                       </tr>
                     )}
                   </>
@@ -221,32 +261,75 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
           </div>
 
           {/* Financial Totals */}
-          <div className="flex justify-end pt-2">
-            <div className="w-64 space-y-1.5">
-              <div className="flex justify-between text-neutral-600">
-                <span>Biaya Jasa:</span>
-                <span className="font-mono">{formatRupiah(laborFee)}</span>
-              </div>
-              <div className="flex justify-between text-neutral-600">
-                <span>Total Sparepart:</span>
-                <span className="font-mono">{formatRupiah(partsFee)}</span>
-              </div>
-              {discount > 0 && (
-                <div className="flex justify-between text-amber-700 font-semibold">
-                  <span>Diskon:</span>
-                  <span className="font-mono">-{formatRupiah(discount)}</span>
+          {(() => {
+            const items = ticket.repairItems || [];
+            const paidParts = items.filter(it => it.isPaid === true).reduce((sum, it) => sum + (Number(it.cost) || 0) * (it.quantity || 1), 0);
+            const unpaidParts = Math.max(0, partsFee - paidParts);
+            const unpaid = Math.max(0, totalFee - paidAmount);
+            const dpVal = typeof ticket.dpAmount === 'number' ? ticket.dpAmount : Math.max(0, paidAmount - paidParts);
+
+            return (
+              <div className="flex justify-end pt-2">
+                <div className="w-80 space-y-1.5 text-xs">
+                  {partsFee > 0 && (
+                    <div className="flex justify-between text-neutral-600">
+                      <span>
+                        Total Sparepart:
+                        {paidParts > 0 && (
+                          <span className="text-[10px] text-emerald-700 ml-1">
+                            (Lunas: {formatRupiah(paidParts)})
+                          </span>
+                        )}
+                      </span>
+                      <span className="font-mono">{formatRupiah(partsFee)}</span>
+                    </div>
+                  )}
+                  {laborFee > 0 && (
+                    <div className="flex justify-between text-neutral-600">
+                      <span>Biaya Jasa Servis:</span>
+                      <span className="font-mono">{formatRupiah(laborFee)}</span>
+                    </div>
+                  )}
+                  {discount > 0 && (
+                    <div className="flex justify-between text-amber-700 font-semibold">
+                      <span>Diskon:</span>
+                      <span className="font-mono">-{formatRupiah(discount)}</span>
+                    </div>
+                  )}
+                  <div className="pt-2 border-t-2 border-neutral-900 flex justify-between font-bold text-neutral-950 text-sm">
+                    <span>Total Estimasi Proyek:</span>
+                    <span className="font-mono">{formatRupiah(totalFee)}</span>
+                  </div>
+                  {paidAmount > 0 && (
+                    <div className="flex justify-between text-neutral-700">
+                      <span>
+                        Sudah Dibayar:
+                        {dpVal > 0 && paidParts > 0 && (
+                          <span className="text-[10px] text-blue-700 ml-1">
+                            (DP Jasa: {formatRupiah(dpVal)})
+                          </span>
+                        )}
+                      </span>
+                      <span className="font-mono font-bold text-blue-700">{formatRupiah(paidAmount)}</span>
+                    </div>
+                  )}
+                  <div className="pt-1.5 border-t border-dashed border-neutral-400 flex justify-between items-center font-extrabold text-sm">
+                    <div>
+                      <span>Sisa yang Harus Dilunasi:</span>
+                      {unpaid > 0 && unpaidParts === 0 && (
+                        <span className="text-[10px] text-neutral-500 font-normal block">
+                          (Tinggal sisa biaya jasa)
+                        </span>
+                      )}
+                    </div>
+                    <span className={`font-mono ${unpaid === 0 && totalFee > 0 ? 'text-emerald-700' : 'text-amber-700'}`}>
+                      {unpaid === 0 && totalFee > 0 ? 'Rp 0 (LUNAS)' : formatRupiah(unpaid)}
+                    </span>
+                  </div>
                 </div>
-              )}
-              <div className="pt-2 border-t-2 border-neutral-900 flex justify-between font-bold text-neutral-950 text-sm">
-                <span>Total Akhir:</span>
-                <span className="font-mono">{formatRupiah(totalFee)}</span>
               </div>
-              <div className="flex justify-between text-neutral-700">
-                <span>Sudah Dibayar:</span>
-                <span className="font-mono font-bold text-amber-700">{formatRupiah(paidAmount)}</span>
-              </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {/* Terms & Signatures */}
           <div className="space-y-4 pt-4 border-t border-neutral-200 text-[10px] text-neutral-600">

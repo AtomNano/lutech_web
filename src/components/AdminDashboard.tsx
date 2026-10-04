@@ -63,7 +63,8 @@ import {
   ServiceCategory,
   StaffUser,
   NotificationLog,
-  PortfolioItem
+  PortfolioItem,
+  RepairItem
 } from '../types';
 import { StorageService } from '../services/storage';
 import { ApiService } from '../services/apiService';
@@ -136,7 +137,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editTechnician, setEditTechnician] = useState<string>('');
   const [editDiagnosis, setEditDiagnosis] = useState<string>('');
   const [editSparepartCost, setEditSparepartCost] = useState<number>(0);
+  const [editRepairItems, setEditRepairItems] = useState<RepairItem[]>([]);
   const [editServiceFee, setEditServiceFee] = useState<number>(0);
+  const [editDiscount, setEditDiscount] = useState<number>(0);
+  const [editPaidAmount, setEditPaidAmount] = useState<number>(0);
   const [editTechnicianCommission, setEditTechnicianCommission] = useState<number>(0);
   const [editWarranty, setEditWarranty] = useState<string>('');
   const [editPaymentStatus, setEditPaymentStatus] = useState<PaymentStatus>('unpaid');
@@ -698,9 +702,57 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setEditStatus(ticket.status);
     setEditTechnician(ticket.assignedTechnician || currentStaffUser?.name || (availableTechnicians[0]?.name || ''));
     setEditDiagnosis(ticket.diagnosis || ticket.diagnosedProblem || '');
-    setEditSparepartCost(ticket.sparepartCost || ticket.partsFee || 0);
-    const initialServiceFee = ticket.serviceFee || ticket.laborFee || 0;
+
+    // Initialize itemized repair items
+    let initialItems: RepairItem[] = [];
+    if (Array.isArray(ticket.repairItems) && ticket.repairItems.length > 0) {
+      initialItems = ticket.repairItems.map(item => ({
+        id: item.id || `item-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+        name: item.name || '',
+        category: item.category || 'sparepart',
+        cost: Number(item.cost) || 0,
+        partBaseCost: Number(item.partBaseCost ?? item.cost ?? 0),
+        warranty: item.warranty || '30 Hari',
+        quantity: Number(item.quantity) || 1,
+        isPaid: item.isPaid === true
+      }));
+    } else if ((ticket.sparepartCost || ticket.partsFee || 0) > 0) {
+      const compName = (ticket.replacedComponents && ticket.replacedComponents.length > 0)
+        ? ticket.replacedComponents.join(', ')
+        : 'Komponen / Suku Cadang Pengganti';
+      initialItems = [{
+        id: `item-${Date.now()}`,
+        name: compName,
+        category: 'sparepart',
+        cost: Number(ticket.sparepartCost || ticket.partsFee || 0),
+        partBaseCost: Number(ticket.sparepartCost || ticket.partsFee || 0),
+        warranty: ticket.warranty || '30 Hari',
+        quantity: 1,
+        isPaid: false
+      }];
+    }
+    setEditRepairItems(initialItems);
+
+    const itemsSum = initialItems
+      .filter(i => (i.category || 'sparepart') === 'sparepart')
+      .reduce((sum, i) => sum + (Number(i.cost) || 0) * (Number(i.quantity) || 1), 0);
+    const partsCost = itemsSum > 0 ? itemsSum : Number(ticket.sparepartCost || ticket.partsFee || 0);
+    setEditSparepartCost(partsCost);
+
+    const initialServiceFee = Number(ticket.serviceFee || ticket.laborFee || 0);
     setEditServiceFee(initialServiceFee);
+    setEditDiscount(Number(ticket.discount || 0));
+
+    // Calculate initial DP for service fee
+    const paidPartsSum = initialItems
+      .filter(i => (i.category || 'sparepart') === 'sparepart' && i.isPaid === true)
+      .reduce((sum, i) => sum + (Number(i.cost) || 0) * (Number(i.quantity) || 1), 0);
+
+    const initialDp = typeof ticket.dpAmount === 'number'
+      ? ticket.dpAmount
+      : Math.max(0, Number(ticket.paidAmount ?? (ticket.paymentStatus === 'paid' ? (ticket.totalFee || 0) : 0)) - paidPartsSum);
+    setEditPaidAmount(initialDp);
+
     setEditTechnicianCommission(
       typeof ticket.technicianCommission === 'number'
         ? ticket.technicianCommission
@@ -721,12 +773,67 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setEditReplacedComponents(ticket.replacedComponents ? ticket.replacedComponents.join(', ') : '');
   };
 
+  const handleAddRepairItem = () => {
+    const newItem: RepairItem = {
+      id: `item-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+      name: '',
+      category: 'sparepart',
+      cost: 0,
+      partBaseCost: 0,
+      warranty: '30 Hari Garansi',
+      quantity: 1,
+      isPaid: false
+    };
+    setEditRepairItems(prev => [...prev, newItem]);
+  };
+
+  const handleUpdateRepairItem = (index: number, field: keyof RepairItem, value: any) => {
+    setEditRepairItems(prev => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], [field]: value };
+      return updated;
+    });
+  };
+
+  const handleRemoveRepairItem = (index: number) => {
+    setEditRepairItems(prev => prev.filter((_, i) => i !== index));
+  };
+
   const handleSaveTicket = async () => {
     if (!editingTicket) return;
     setIsSavingTicket(true);
 
     try {
-      const total = Number(editSparepartCost) + Number(editServiceFee);
+      // Calculate parts fee from itemized list
+      const calculatedPartsFee = editRepairItems.length > 0
+        ? editRepairItems
+            .filter(i => (i.category || 'sparepart') === 'sparepart')
+            .reduce((sum, i) => sum + (Number(i.cost) || 0) * (Number(i.quantity) || 1), 0)
+        : Number(editSparepartCost || 0);
+
+      const paidPartsFee = editRepairItems.length > 0
+        ? editRepairItems
+            .filter(i => (i.category || 'sparepart') === 'sparepart' && i.isPaid === true)
+            .reduce((sum, i) => sum + (Number(i.cost) || 0) * (Number(i.quantity) || 1), 0)
+        : 0;
+
+      const effectiveLaborFee = Number(editServiceFee || 0);
+      const effectiveDiscount = Number(editDiscount || 0);
+      const subtotal = calculatedPartsFee + effectiveLaborFee;
+      const total = Math.max(0, subtotal - effectiveDiscount);
+
+      const dpService = Number(editPaidAmount || 0);
+      const totalPaid = Math.min(total, paidPartsFee + dpService);
+      const remaining = Math.max(0, total - totalPaid);
+
+      let calculatedPaymentStatus = editPaymentStatus;
+      if (remaining === 0 && total > 0) {
+        calculatedPaymentStatus = 'paid';
+      } else if (totalPaid > 0) {
+        calculatedPaymentStatus = 'down_payment';
+      } else {
+        calculatedPaymentStatus = 'unpaid';
+      }
 
       let updatedLogs = [...editingTicket.progressLog];
       if (newProgressNote.trim()) {
@@ -740,7 +847,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         });
       }
 
-      const replacedList = editReplacedComponents.split(',').map(s => s.trim()).filter(Boolean);
+      // Replaced components sync
+      let replacedList = editReplacedComponents.split(',').map(s => s.trim()).filter(Boolean);
+      if (replacedList.length === 0 && editRepairItems.length > 0) {
+        replacedList = editRepairItems.filter(i => (i.category || 'sparepart') === 'sparepart' && i.name.trim()).map(i => i.name.trim());
+      }
 
       const updatePayload: Partial<ServiceTicket> = {
         status: editStatus,
@@ -751,16 +862,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         diagnosis: editDiagnosis,
         solutionProvided: editDiagnosis,
         estimatedCompletion: editEstimatedCompletion.trim(),
-        sparepartCost: Number(editSparepartCost),
-        serviceFee: Number(editServiceFee),
-        laborFee: Number(editServiceFee),
+        repairItems: editRepairItems,
+        sparepartCost: calculatedPartsFee,
+        partsFee: calculatedPartsFee,
+        serviceFee: effectiveLaborFee,
+        laborFee: effectiveLaborFee,
+        discount: effectiveDiscount,
         technicianCommission: Number(editTechnicianCommission),
         totalFee: total,
         warranty: editWarranty,
-        paymentStatus: editPaymentStatus,
-        paymentMethod: editPaymentStatus === 'paid' ? editPaymentMethod : (editingTicket.paymentMethod || 'cash'),
-        paidAmount: editPaymentStatus === 'paid' ? total : 0,
-        paymentDate: editPaymentStatus === 'paid' ? (editingTicket.paymentDate || new Date().toISOString()) : editingTicket.paymentDate,
+        paymentStatus: calculatedPaymentStatus,
+        paymentMethod: editPaymentMethod,
+        paidAmount: totalPaid,
+        dpAmount: dpService,
+        paymentDate: (calculatedPaymentStatus === 'paid' || totalPaid > 0) ? (editingTicket.paymentDate || new Date().toISOString()) : editingTicket.paymentDate,
         beforeImageUrl: editBeforeImage,
         progressImageUrl: editProgressImage,
         afterImageUrl: editAfterImage,
@@ -867,21 +982,59 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         : `• *Status Unit:* *SELESAI & DISERAHKAN*\n`;
     }
 
+    const labor = Number(ticket.laborFee || ticket.serviceFee || 0);
+    const parts = Number(ticket.partsFee || ticket.sparepartCost || 0);
+    const total = Number(ticket.totalFee || (labor + parts) || 0);
+    const items = Array.isArray(ticket.repairItems) ? ticket.repairItems : [];
+    const paidPartsSum = items.filter(it => it.isPaid === true).reduce((sum, it) => sum + (Number(it.cost) || 0) * (it.quantity || 1), 0);
+    const unpaidPartsSum = items.filter(it => it.isPaid !== true).reduce((sum, it) => sum + (Number(it.cost) || 0) * (it.quantity || 1), 0);
+    const paid = Number(ticket.paidAmount || (ticket.paymentStatus === 'paid' ? total : 0));
+    const unpaid = Math.max(0, total - paid);
+    const dpService = typeof ticket.dpAmount === 'number' ? ticket.dpAmount : Math.max(0, paid - paidPartsSum);
+
+    let financialLines = '';
+    if (total > 0) {
+      let partLines = '';
+      if (items.length > 0) {
+        partLines = items.map((it, idx) => {
+          const qty = it.quantity && it.quantity > 1 ? ` (${it.quantity}x)` : '';
+          const sub = (Number(it.cost) || 0) * (it.quantity || 1);
+          const statusTag = it.isPaid ? ' ✅ [SUDAH DIBAYAR]' : ' ⏳ [BELUM DIBAYAR]';
+          return `  ${idx + 1}. ${it.name}${qty}: Rp ${sub.toLocaleString('id-ID')}${statusTag}`;
+        }).join('\n');
+      }
+
+      financialLines = `\n💰 *RINCIAN BIAYA & PEMBAYARAN:*\n` +
+        (partLines ? `*Komponen / Sparepart:*\n${partLines}\n• *Subtotal Part:* Rp ${parts.toLocaleString('id-ID')}\n` : (parts > 0 ? `• *Biaya Sparepart:* Rp ${parts.toLocaleString('id-ID')}\n` : '')) +
+        (labor > 0 ? `• *Biaya Jasa Servis:* Rp ${labor.toLocaleString('id-ID')}\n` : '') +
+        (ticket.discount ? `• *Diskon:* -Rp ${Number(ticket.discount).toLocaleString('id-ID')}\n` : '') +
+        `• *Total Estimasi Proyek:* *Rp ${total.toLocaleString('id-ID')}*\n` +
+        (paidPartsSum > 0 ? `• *Sparepart Sudah Dibayar:* Rp ${paidPartsSum.toLocaleString('id-ID')}\n` : '') +
+        (dpService > 0 ? `• *Uang Muka / DP Jasa:* Rp ${dpService.toLocaleString('id-ID')}\n` : '') +
+        (paid > 0 ? `• *Total Pembayaran Masuk:* *Rp ${paid.toLocaleString('id-ID')}*\n` : '') +
+        (unpaid === 0 && total > 0 
+          ? `• *Status Pelunasan:* *LUNAS (Rp 0 sisa)* ✅\n`
+          : `• *SISA YANG HARUS DILUNASI:* *Rp ${unpaid.toLocaleString('id-ID')}* ${unpaidPartsSum === 0 ? '(Tinggal Sisa Biaya Jasa)' : ''}\n`);
+    }
+
     const text = encodeURIComponent(
       `*UPDATE SERVIS — LUTECH PADANG*\n` +
-      `━━━━━━━━━━━━━━━━━━━━\n` +
+      `──────────────────────────\n` +
       `Halo Kak *${ticket.customerName}*,\n\n` +
       `Berikut kabar perkembangan pengerjaan unit *${ticket.deviceBrand} ${ticket.deviceModel || ''}* di *LUTECH Service & Solution Padang*:\n\n` +
+      `📋 *DETAIL TIKET:*\n` +
       `• *Nomor Tiket:* *${ticket.id}*\n` +
       queueLines +
       `• *Status Terkini:* *${ticket.status.toUpperCase()}*\n` +
       `• *Teknisi:* ${ticket.assignedTechnician || 'Tim Teknisi LUTECH'}\n` +
-      `• *Diagnosa / Catatan:* ${ticket.diagnosis || 'Sedang dalam penanganan teknisi'}\n` +
-      `• *Total Biaya:* Rp ${(ticket.totalFee || 0).toLocaleString('id-ID')}\n` +
-      `• *Status Pembayaran:* *${ticket.paymentStatus.toUpperCase()}*\n\n` +
-      `━━━━━━━━━━━━━━━━━━━━\n` +
-      `Pantau foto komponen, status pengerjaan, dan detail servis Anda di link resmi:\n` +
-      `${trackingUrl}\n\n` +
+      `• *Diagnosa / Catatan:* ${ticket.diagnosis || ticket.diagnosedProblem || 'Sedang dalam penanganan teknisi'}\n` +
+      financialLines +
+      `\n──────────────────────────\n` +
+      `🔍 *Pantau foto komponen, status pengerjaan, dan nota digital di:*\n` +
+      `👉 ${trackingUrl}\n\n` +
+      `📍 *Workshop LUTECH Padang:*\n` +
+      `Jl. Jayapura No. F19, Ulak Karang Sel., Padang Utara\n` +
+      `📞 WhatsApp: 0858-0578-6626\n\n` +
       `Terima kasih atas kepercayaannya pada LUTECH!`
     );
     const cleanPhone = formatWhatsAppNumber(ticket.customerPhone);
@@ -3097,12 +3250,190 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {/* ── TAB 2: BIAYA & BAYAR ── */}
               {editModalTab === 'billing' && (
                 <div className="space-y-4">
-                  {/* Cost inputs */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-neutral-950 border border-neutral-800">
-                    <div className="space-y-1">
-                      <label className="block text-neutral-400 font-medium">Biaya Sparepart</label>
-                      <RupiahInput value={editSparepartCost} onChange={setEditSparepartCost} />
+                  {/* 1. Itemized Spareparts & Components Manager */}
+                  <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                          <Layers className="w-4 h-4 text-amber-500" />
+                          <span>Daftar Komponen & Suku Cadang (Sparepart Diganti / Dibeli)</span>
+                        </h4>
+                        <p className="text-[11px] text-neutral-400">
+                          Rincikan setiap komponen yang dibeli & dipasang agar tercetak jelas pada nota servis & rincian pelanggan.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleAddRepairItem}
+                        className="px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 text-xs font-bold flex items-center gap-1 self-start sm:self-auto transition-all cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5 stroke-[3]" />
+                        <span>+ Tambah Komponen</span>
+                      </button>
                     </div>
+
+                    {/* Table / List of items */}
+                    {editRepairItems.length === 0 ? (
+                      <div className="p-4 rounded-lg bg-neutral-900 border border-neutral-800/80 text-center space-y-2">
+                        <p className="text-xs text-neutral-400 italic">
+                          Belum ada komponen sparepart yang ditambahkan (servis murni jasa atau belum ada part).
+                        </p>
+                        <button
+                          type="button"
+                          onClick={handleAddRepairItem}
+                          className="px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>+ Tambah Komponen Pertama</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {editRepairItems.map((item, idx) => (
+                          <div
+                            key={item.id || idx}
+                            className="p-3 rounded-xl bg-neutral-900 border border-neutral-800 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 text-xs"
+                          >
+                            <span className="w-6 h-6 rounded-full bg-neutral-800 text-neutral-400 flex items-center justify-center font-bold text-[10px] shrink-0">
+                              {idx + 1}
+                            </span>
+
+                            {/* Nama Komponen */}
+                            <div className="flex-1 min-w-[140px]">
+                              <label className="text-[10px] text-neutral-500 block sm:hidden">Nama Komponen</label>
+                              <input
+                                type="text"
+                                placeholder="Nama Komponen (misal: Motherboard Foxconn, SSD 512GB)..."
+                                value={item.name}
+                                onChange={(e) => handleUpdateRepairItem(idx, 'name', e.target.value)}
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white text-xs focus:outline-none focus:border-amber-500"
+                              />
+                            </div>
+
+                            {/* Kategori */}
+                            <div className="w-full sm:w-28 shrink-0">
+                              <label className="text-[10px] text-neutral-500 block sm:hidden">Kategori</label>
+                              <select
+                                value={item.category || 'sparepart'}
+                                onChange={(e) => handleUpdateRepairItem(idx, 'category', e.target.value as any)}
+                                className="w-full px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white text-[11px] focus:outline-none focus:border-amber-500"
+                              >
+                                <option value="sparepart">Sparepart</option>
+                                <option value="labor">Jasa Khusus</option>
+                                <option value="software">Software / OS</option>
+                              </select>
+                            </div>
+
+                            {/* Qty */}
+                            <div className="w-16 shrink-0">
+                              <label className="text-[10px] text-neutral-500 block sm:hidden">Qty</label>
+                              <input
+                                type="number"
+                                min="1"
+                                placeholder="Qty"
+                                value={item.quantity || 1}
+                                onChange={(e) => handleUpdateRepairItem(idx, 'quantity', Math.max(1, parseInt(e.target.value) || 1))}
+                                className="w-full px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white text-xs text-center focus:outline-none focus:border-amber-500"
+                              />
+                            </div>
+
+                            {/* Harga Satuan Customer */}
+                            <div className="w-full sm:w-32 shrink-0">
+                              <label className="text-[10px] text-neutral-500 block sm:hidden">Harga Satuan</label>
+                              <RupiahInput
+                                value={item.cost}
+                                onChange={(val) => handleUpdateRepairItem(idx, 'cost', val)}
+                              />
+                            </div>
+
+                            {/* Garansi Komponen */}
+                            <div className="w-full sm:w-28 shrink-0">
+                              <label className="text-[10px] text-neutral-500 block sm:hidden">Garansi</label>
+                              <input
+                                type="text"
+                                placeholder="Garansi (1 Bulan)"
+                                value={item.warranty || ''}
+                                onChange={(e) => handleUpdateRepairItem(idx, 'warranty', e.target.value)}
+                                className="w-full px-2 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-neutral-300 text-[11px] focus:outline-none focus:border-amber-500"
+                              />
+                            </div>
+
+                            {/* Status Pembayaran Barang */}
+                            <div className="w-full sm:w-36 shrink-0">
+                              <label className="text-[10px] text-neutral-500 block sm:hidden">Status Barang</label>
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateRepairItem(idx, 'isPaid', !item.isPaid)}
+                                className={`w-full px-2 py-1.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 border transition-all cursor-pointer ${
+                                  item.isPaid
+                                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/25'
+                                    : 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20'
+                                }`}
+                                title={item.isPaid ? 'Sudah dibayar / dibeli customer. Klik untuk ubah jadi belum dibayar.' : 'Belum dibayar (ditagihkan). Klik untuk tandai sudah dibayar.'}
+                              >
+                                {item.isPaid ? (
+                                  <>
+                                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                    <span>Sudah Dibayar</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                                    <span>Belum Dibayar</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+
+                            {/* Subtotal Item */}
+                            <div className="w-24 text-right shrink-0 hidden md:block">
+                              <span className="text-[10px] text-neutral-500 block">Subtotal</span>
+                              <span className="font-mono font-bold text-amber-400 text-xs">
+                                Rp {((Number(item.cost) || 0) * (item.quantity || 1)).toLocaleString('id-ID')}
+                              </span>
+                            </div>
+
+                            {/* Delete Button */}
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveRepairItem(idx)}
+                              className="p-1.5 rounded-lg text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors shrink-0 self-end sm:self-center cursor-pointer"
+                              title="Hapus Komponen"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ))}
+
+                        {/* Subtotal Sparepart info banner */}
+                        {(() => {
+                          const parts = editRepairItems.filter(i => (i.category || 'sparepart') === 'sparepart');
+                          const totalParts = parts.reduce((sum, i) => sum + (Number(i.cost) || 0) * (i.quantity || 1), 0);
+                          const paidParts = parts.filter(i => i.isPaid === true).reduce((sum, i) => sum + (Number(i.cost) || 0) * (i.quantity || 1), 0);
+                          const unpaidParts = Math.max(0, totalParts - paidParts);
+                          return (
+                            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center px-3 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs gap-2">
+                              <span className="text-neutral-400 font-medium">Status Pembayaran Sparepart:</span>
+                              <div className="flex items-center gap-3 flex-wrap">
+                                <span className="text-emerald-400 font-medium">
+                                  Sudah Dibayar: <strong className="font-mono font-bold text-white">Rp {paidParts.toLocaleString('id-ID')}</strong>
+                                </span>
+                                <span className="text-amber-400 font-medium">
+                                  Belum Dibayar: <strong className="font-mono font-bold text-white">Rp {unpaidParts.toLocaleString('id-ID')}</strong>
+                                </span>
+                                <span className="text-neutral-400 font-medium border-l border-neutral-700 pl-3">
+                                  Total Seluruh Part: <strong className="font-mono font-bold text-white">Rp {totalParts.toLocaleString('id-ID')}</strong>
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 2. Jasa Servis, Diskon & Kalkulasi Total */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-neutral-950 border border-neutral-800">
                     <div className="space-y-1">
                       <label className="block text-neutral-400 font-medium">Biaya Jasa Servis</label>
                       <RupiahInput 
@@ -3115,14 +3446,164 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         }} 
                       />
                     </div>
+
                     <div className="space-y-1">
-                      <label className="block text-neutral-400 font-medium">Total Tagihan</label>
+                      <label className="block text-neutral-400 font-medium">Potongan / Diskon (Opsional)</label>
+                      <RupiahInput 
+                        value={editDiscount} 
+                        onChange={(val) => setEditDiscount(val)} 
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block text-neutral-400 font-medium">Total Nilai Servis (Proyek)</label>
                       <div className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-amber-500 font-mono font-bold text-xs flex items-center relative">
                         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                           <span className="text-neutral-500 font-semibold text-xs">Rp</span>
                         </div>
-                        {(Number(editSparepartCost) + Number(editServiceFee)).toLocaleString('id-ID')}
+                        {Math.max(0, (
+                          (editRepairItems.length > 0
+                            ? editRepairItems.filter(i => (i.category || 'sparepart') === 'sparepart').reduce((sum, i) => sum + (Number(i.cost) || 0) * (i.quantity || 1), 0)
+                            : Number(editSparepartCost)) +
+                          Number(editServiceFee) -
+                          Number(editDiscount)
+                        )).toLocaleString('id-ID')}
                       </div>
+                    </div>
+                  </div>
+
+                  {/* 3. Pembayaran Uang Muka (DP) & Pelunasan */}
+                  <div className="p-4 rounded-xl bg-neutral-950 border border-blue-500/30 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-bold text-blue-400 flex items-center gap-1.5">
+                          <DollarSign className="w-4 h-4 text-blue-400" />
+                          <span>Status Uang Muka (DP) Jasa & Pelunasan</span>
+                        </h4>
+                        <p className="text-[11px] text-neutral-400">
+                          Catat nominal DP / uang muka jasa yang dibayarkan customer. Barang yang sudah ditandai "Sudah Dibayar" di atas otomatis tidak digabung ke sisa tagihan.
+                        </p>
+                      </div>
+
+                      {/* Quick Shortcut Buttons for DP */}
+                      {(() => {
+                        const allParts = editRepairItems.filter(i => (i.category || 'sparepart') === 'sparepart');
+                        const labor = Number(editServiceFee || 0);
+                        const discount = Number(editDiscount || 0);
+                        const effectiveLabor = Math.max(0, labor - discount);
+                        const unpaidParts = allParts.filter(i => i.isPaid !== true).reduce((sum, i) => sum + (Number(i.cost) || 0) * (i.quantity || 1), 0);
+                        return (
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-[10px] text-neutral-500">Shortcut DP:</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditPaidAmount(effectiveLabor);
+                                setEditPaymentStatus(unpaidParts === 0 ? 'paid' : 'down_payment');
+                              }}
+                              className="px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 transition-all cursor-pointer"
+                            >
+                              Lunas Jasa
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditPaidAmount(75000);
+                                setEditPaymentStatus('down_payment');
+                              }}
+                              className="px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 transition-all cursor-pointer"
+                            >
+                              DP Rp 75.000
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditPaidAmount(0);
+                                setEditPaymentStatus(unpaidParts === 0 && effectiveLabor === 0 ? 'paid' : 'unpaid');
+                              }}
+                              className="px-2 py-1 rounded-lg text-[10px] font-bold bg-neutral-900 hover:bg-neutral-800 text-neutral-400 border border-neutral-700 transition-all cursor-pointer"
+                            >
+                              Reset DP (0)
+                            </button>
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      <div className="space-y-1">
+                        <label className="block text-[11px] text-neutral-300 font-semibold">
+                          Nominal DP / Uang Muka Jasa Diterima (Rp)
+                        </label>
+                        <RupiahInput 
+                          value={editPaidAmount} 
+                          onChange={(val) => {
+                            setEditPaidAmount(val);
+                            const allParts = editRepairItems.filter(i => (i.category || 'sparepart') === 'sparepart');
+                            const unpaidParts = allParts.filter(i => i.isPaid !== true).reduce((sum, i) => sum + (Number(i.cost) || 0) * (i.quantity || 1), 0);
+                            const labor = Number(editServiceFee || 0);
+                            const discount = Number(editDiscount || 0);
+                            const remainingLabor = Math.max(0, labor - discount - val);
+                            const totalRemaining = unpaidParts + remainingLabor;
+                            if (totalRemaining === 0) {
+                              setEditPaymentStatus('paid');
+                            } else if (val > 0) {
+                              setEditPaymentStatus('down_payment');
+                            } else {
+                              setEditPaymentStatus('unpaid');
+                            }
+                          }} 
+                        />
+                      </div>
+
+                      {/* Realtime Sisa Tagihan Box */}
+                      {(() => {
+                        const allParts = editRepairItems.filter(i => (i.category || 'sparepart') === 'sparepart');
+                        const unpaidParts = allParts.filter(i => i.isPaid !== true).reduce((sum, i) => sum + (Number(i.cost) || 0) * (i.quantity || 1), 0);
+                        const paidParts = allParts.filter(i => i.isPaid === true).reduce((sum, i) => sum + (Number(i.cost) || 0) * (i.quantity || 1), 0);
+                        const labor = Number(editServiceFee || 0);
+                        const discount = Number(editDiscount || 0);
+                        const dpVal = Number(editPaidAmount || 0);
+                        const remainingLabor = Math.max(0, labor - discount - dpVal);
+                        const totalRemaining = unpaidParts + remainingLabor;
+                        const totalCost = (allParts.length > 0 ? (unpaidParts + paidParts) : Number(editSparepartCost || 0)) + labor - discount;
+
+                        return (
+                          <div className={`p-3 rounded-xl border flex flex-col justify-between text-xs gap-1.5 ${
+                            totalRemaining === 0 && totalCost > 0
+                              ? 'bg-emerald-500/10 border-emerald-500/30'
+                              : 'bg-neutral-900 border-neutral-800'
+                          }`}>
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] text-neutral-400">Sisa Jasa Servis:</span>
+                              <span className="font-mono text-neutral-300 font-bold">
+                                Rp {remainingLabor.toLocaleString('id-ID')}
+                              </span>
+                            </div>
+                            {unpaidParts > 0 && (
+                              <div className="flex items-center justify-between text-amber-400">
+                                <span className="text-[10px]">Sparepart Belum Terbayar:</span>
+                                <span className="font-mono font-bold">
+                                  + Rp {unpaidParts.toLocaleString('id-ID')}
+                                </span>
+                              </div>
+                            )}
+                            <div className="pt-1 border-t border-neutral-700/60 flex items-center justify-between">
+                              <div>
+                                <span className="text-[10px] text-neutral-400 block font-semibold">Total Sisa yang Harus Dilunasi:</span>
+                                <span className="text-[9px] text-neutral-500">
+                                  {unpaidParts === 0 ? '(Tinggal sisa jasa saja)' : '(Sisa jasa + sparepart)'}
+                                </span>
+                              </div>
+                              <span className={`font-mono font-black text-sm ${
+                                totalRemaining === 0 && totalCost > 0 ? 'text-emerald-400' : 'text-amber-400'
+                              }`}>
+                                {totalRemaining === 0 && totalCost > 0 ? 'Rp 0 (LUNAS)' : `Rp ${totalRemaining.toLocaleString('id-ID')}`}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
 
@@ -3218,6 +3699,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => {
+                        const calculatedParts = editRepairItems.length > 0
+                          ? editRepairItems.filter(i => (i.category || 'sparepart') === 'sparepart').reduce((sum, i) => sum + (Number(i.cost) || 0) * (i.quantity || 1), 0)
+                          : Number(editSparepartCost);
+                        const calculatedTotal = Math.max(0, calculatedParts + Number(editServiceFee) - Number(editDiscount));
+                        setEditPaidAmount(calculatedTotal);
                         setEditPaymentStatus('paid');
                         setEditPaymentMethod('cash');
                       }}
@@ -3271,23 +3757,58 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
 
                   {/* Quick payment summary card */}
-                  <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 flex items-center justify-between">
-                    <div>
-                      <div className="text-[11px] text-neutral-400">Total Tagihan Customer</div>
-                      <div className="text-xl font-mono font-black text-amber-500">
-                        Rp {(Number(editSparepartCost) + Number(editServiceFee)).toLocaleString('id-ID')}
+                  {(() => {
+                    const allParts = editRepairItems.filter(i => (i.category || 'sparepart') === 'sparepart');
+                    const totalParts = allParts.length > 0
+                      ? allParts.reduce((sum, i) => sum + (Number(i.cost) || 0) * (i.quantity || 1), 0)
+                      : Number(editSparepartCost || 0);
+                    const paidParts = allParts.filter(i => i.isPaid === true).reduce((sum, i) => sum + (Number(i.cost) || 0) * (i.quantity || 1), 0);
+                    const unpaidParts = Math.max(0, totalParts - paidParts);
+                    const labor = Number(editServiceFee || 0);
+                    const discount = Number(editDiscount || 0);
+                    const dpVal = Number(editPaidAmount || 0);
+                    const remainingLabor = Math.max(0, labor - discount - dpVal);
+                    const totalRemaining = unpaidParts + remainingLabor;
+                    const calculatedTotal = Math.max(0, totalParts + labor - discount);
+                    const totalPaid = paidParts + dpVal;
+
+                    return (
+                      <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="text-[11px] text-neutral-400">
+                            Total Estimasi Servis: <strong className="text-white font-mono">Rp {calculatedTotal.toLocaleString('id-ID')}</strong>
+                            {totalPaid > 0 && (
+                              <span className="text-blue-400 ml-2">
+                                (Terbayar: <strong className="font-mono">Rp {totalPaid.toLocaleString('id-ID')}</strong> [Part: {paidParts.toLocaleString('id-ID')}, DP: {dpVal.toLocaleString('id-ID')}])
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xl font-mono font-black text-amber-500 flex items-center gap-2">
+                            <span>Sisa: Rp {totalRemaining.toLocaleString('id-ID')}</span>
+                            {totalRemaining === 0 && calculatedTotal > 0 && (
+                              <span className="text-xs text-emerald-400 font-sans font-bold bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/30">
+                                LUNAS
+                              </span>
+                            )}
+                            {unpaidParts === 0 && totalRemaining > 0 && (
+                              <span className="text-[10px] text-neutral-400 font-sans font-normal">
+                                (Sisa jasa servis saja)
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className={`px-3 py-1.5 rounded-full text-xs font-bold border self-start sm:self-auto ${
+                          editPaymentStatus === 'paid' || totalRemaining === 0
+                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                            : editPaymentStatus === 'down_payment' || totalPaid > 0
+                            ? 'bg-blue-500/10 text-blue-400 border-blue-500/30'
+                            : 'bg-orange-500/10 text-orange-400 border-orange-500/30'
+                        }`}>
+                          {editPaymentStatus === 'paid' || totalRemaining === 0 ? '● LUNAS' : totalPaid > 0 ? `◐ Terbayar Rp ${totalPaid.toLocaleString('id-ID')}` : '○ BELUM BAYAR'}
+                        </div>
                       </div>
-                    </div>
-                    <div className={`px-3 py-1.5 rounded-full text-xs font-bold border ${
-                      editPaymentStatus === 'paid'
-                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                        : editPaymentStatus === 'down_payment'
-                        ? 'bg-blue-500/10 text-blue-400 border-blue-500/30'
-                        : 'bg-orange-500/10 text-orange-400 border-orange-500/30'
-                    }`}>
-                      {editPaymentStatus === 'paid' ? '● LUNAS' : editPaymentStatus === 'down_payment' ? '◐ DP' : '○ BELUM BAYAR'}
-                    </div>
-                  </div>
+                    );
+                  })()}
 
                   {/* Customer Payment Proof Preview (if uploaded by customer) */}
                   {editingTicket.paymentProof && (
@@ -3873,37 +4394,106 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               )}
 
               {/* Pricing & Bill breakdown */}
-              <div className="p-4 rounded-2xl bg-amber-500/5 dark:bg-amber-500/10 border border-amber-500/20 space-y-2">
+              <div className="p-4 rounded-2xl bg-amber-500/5 dark:bg-amber-500/10 border border-amber-500/20 space-y-2.5">
                 <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">Rincian Biaya & Pembayaran</span>
+                
+                {/* Itemized Parts if available */}
+                {Array.isArray(viewingDetailTicket.repairItems) && viewingDetailTicket.repairItems.length > 0 && (
+                  <div className="p-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 space-y-1.5 mb-2">
+                    <span className="text-[10px] font-bold text-neutral-500 dark:text-neutral-400 block uppercase">Daftar Komponen Digunakan:</span>
+                    {viewingDetailTicket.repairItems.map((item, idx) => (
+                      <div key={item.id || idx} className="flex justify-between items-center text-xs py-0.5 border-b border-neutral-200/50 dark:border-neutral-800/50 last:border-0">
+                        <span className="text-neutral-800 dark:text-neutral-200 font-medium">
+                          {idx + 1}. {item.name} {item.quantity && item.quantity > 1 ? `(${item.quantity}x)` : ''}
+                          <span className="text-[10px] text-neutral-500 ml-1">[{item.category || 'sparepart'}]</span>
+                          {item.isPaid ? (
+                            <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-bold ml-1.5 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
+                              ✓ SUDAH DIBAYAR
+                            </span>
+                          ) : (
+                            <span className="text-[9px] text-amber-600 dark:text-amber-400 font-bold ml-1.5 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">
+                              BELUM DIBAYAR
+                            </span>
+                          )}
+                        </span>
+                        <span className="font-mono text-neutral-900 dark:text-neutral-100 font-bold">
+                          Rp {((Number(item.cost) || 0) * (item.quantity || 1)).toLocaleString('id-ID')}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <div className="space-y-1 text-xs">
                   <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
-                    <span>Estimasi Biaya Awal:</span>
-                    <span className="font-mono">Rp {(viewingDetailTicket.estimatedCost || 0).toLocaleString('id-ID')}</span>
-                  </div>
-                  <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
-                    <span>Biaya Sparepart / Komponen:</span>
-                    <span className="font-mono">Rp {(viewingDetailTicket.sparepartCost || 0).toLocaleString('id-ID')}</span>
+                    <span>Total Sparepart:</span>
+                    <span className="font-mono">Rp {(viewingDetailTicket.sparepartCost || viewingDetailTicket.partsFee || 0).toLocaleString('id-ID')}</span>
                   </div>
                   <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
                     <span>Biaya Jasa Servis:</span>
-                    <span className="font-mono">Rp {(viewingDetailTicket.serviceFee || 0).toLocaleString('id-ID')}</span>
+                    <span className="font-mono">Rp {(viewingDetailTicket.serviceFee || viewingDetailTicket.laborFee || 0).toLocaleString('id-ID')}</span>
                   </div>
+                  {(Number(viewingDetailTicket.discount) || 0) > 0 && (
+                    <div className="flex justify-between text-amber-600 dark:text-amber-400 font-semibold">
+                      <span>Diskon:</span>
+                      <span className="font-mono">- Rp {Number(viewingDetailTicket.discount).toLocaleString('id-ID')}</span>
+                    </div>
+                  )}
                   <div className="pt-2 border-t border-amber-500/20 flex justify-between font-bold text-sm text-neutral-900 dark:text-white">
-                    <span>Total Tagihan:</span>
+                    <span>Total Estimasi Tagihan:</span>
                     <span className="font-mono text-amber-600 dark:text-amber-400">
-                      Rp {(viewingDetailTicket.totalFee || viewingDetailTicket.estimatedCost || 0).toLocaleString('id-ID')}
+                      Rp {(viewingDetailTicket.totalFee || 0).toLocaleString('id-ID')}
                     </span>
                   </div>
-                  <div className="flex justify-between items-center pt-1 text-[11px]">
+
+                  <div className="flex justify-between text-neutral-700 dark:text-neutral-300 font-semibold pt-1">
+                    <span>Sudah Dibayar (DP & Sparepart):</span>
+                    <span className="font-mono text-blue-600 dark:text-blue-400 font-bold">
+                      Rp {(viewingDetailTicket.paidAmount || (viewingDetailTicket.paymentStatus === 'paid' ? viewingDetailTicket.totalFee : 0) || 0).toLocaleString('id-ID')}
+                    </span>
+                  </div>
+
+                  {(() => {
+                    const total = Number(viewingDetailTicket.totalFee || 0);
+                    const paid = Number(viewingDetailTicket.paidAmount || (viewingDetailTicket.paymentStatus === 'paid' ? total : 0) || 0);
+                    const remaining = Math.max(0, total - paid);
+                    const items = viewingDetailTicket.repairItems || [];
+                    const unpaidParts = items.filter(it => it.isPaid !== true).length;
+                    return (
+                      <div className="flex justify-between items-center text-neutral-900 dark:text-white font-black text-sm pt-1 border-t border-dashed border-amber-500/30">
+                        <div>
+                          <span>Sisa yang Harus Dilunasi:</span>
+                          {remaining > 0 && unpaidParts === 0 && (
+                            <span className="text-[10px] text-neutral-400 font-normal block">
+                              (Tinggal sisa jasa servis saja)
+                            </span>
+                          )}
+                        </div>
+                        <span className={`font-mono text-base ${remaining === 0 && total > 0 ? 'text-emerald-500' : 'text-amber-500'}`}>
+                          {remaining === 0 && total > 0 ? 'Rp 0 (LUNAS)' : `Rp ${remaining.toLocaleString('id-ID')}`}
+                        </span>
+                      </div>
+                    );
+                  })()}
+
+                  <div className="flex justify-between items-center pt-2">
                     <span className="text-neutral-500">Status Pembayaran:</span>
                     <span className={`font-bold px-2 py-0.5 rounded-md ${
                       viewingDetailTicket.paymentStatus === 'paid'
                         ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
                         : viewingDetailTicket.paymentStatus === 'pending_verification'
                         ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-500/30'
-                        : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-500/30'
+                        : viewingDetailTicket.paymentStatus === 'down_payment'
+                        ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-500/30'
+                        : 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 border border-rose-500/30'
                     }`}>
-                      {viewingDetailTicket.paymentStatus === 'paid' ? 'LUNAS' : viewingDetailTicket.paymentStatus === 'pending_verification' ? 'MENUNGGU VERIFIKASI' : 'BELUM BAYAR'}
+                      {viewingDetailTicket.paymentStatus === 'paid' 
+                        ? '● LUNAS' 
+                        : viewingDetailTicket.paymentStatus === 'pending_verification' 
+                        ? '⏳ MENUNGGU VERIFIKASI' 
+                        : viewingDetailTicket.paymentStatus === 'down_payment' 
+                        ? '◐ UANG MUKA (DP)' 
+                        : '○ BELUM BAYAR'}
                     </span>
                   </div>
                   {viewingDetailTicket.paymentProof && (
