@@ -35,12 +35,28 @@ export type DeliveryType = 'dropoff' | 'pickup' | 'onsite';
 export interface RepairItem {
   id: string;
   name: string;
-  category: 'sparepart' | 'labor' | 'software';
+  category: 'sparepart' | 'labor' | 'software' | 'consumable';
   cost: number;        // Harga ke customer (satuan)
   partBaseCost?: number; // Modal harga beli part (satuan)
   warranty?: string;    // e.g., "30 Hari", "3 Bulan", "1 Tahun"
   quantity?: number;    // Jumlah unit / pcs (default: 1)
   isPaid?: boolean;     // true = Barang sudah dibayarkan / dibeli sendiri oleh customer / lunas
+}
+
+export interface DirectTransaction {
+  id: string; // e.g. "TRX-202610-0012"
+  type: 'income' | 'expense'; // kas masuk / kas keluar
+  category: 'consumable' | 'quick_service' | 'accessory' | 'parts_direct' | 'other';
+  title: string; // e.g. "Termaplastik yang kepakai"
+  amount: number; // e.g. 20000
+  paymentMethod: 'cash' | 'qris' | 'bank_transfer';
+  customerName?: string; // e.g. "Pelanggan Meja Kasir"
+  customerPhone?: string;
+  relatedTicketId?: string; // nomor tiket jika terkait tiket servis
+  receivedByName: string; // Staf penerima kas
+  receivedById?: string;
+  notes?: string;
+  createdAt: string; // ISO string
 }
 
 export interface CommissionAllocation {

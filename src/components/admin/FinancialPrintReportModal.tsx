@@ -10,13 +10,14 @@ import {
   Building2,
   ExternalLink
 } from 'lucide-react';
-import { CompanyInfo, ServiceTicket, StaffUser } from '../../types';
+import { CompanyInfo, DirectTransaction, ServiceTicket, StaffUser } from '../../types';
 import { printElement, openElementInNewTab } from '../../utils/printHelper';
 
 interface FinancialPrintReportModalProps {
   isOpen: boolean;
   onClose: () => void;
   tickets: ServiceTicket[];
+  directTransactions?: DirectTransaction[];
   companyInfo: CompanyInfo;
   currentStaffUser: StaffUser | null;
 }
@@ -25,6 +26,7 @@ export const FinancialPrintReportModal: React.FC<FinancialPrintReportModalProps>
   isOpen,
   onClose,
   tickets,
+  directTransactions = [],
   companyInfo,
   currentStaffUser
 }) => {
@@ -39,7 +41,10 @@ export const FinancialPrintReportModal: React.FC<FinancialPrintReportModalProps>
     return true;
   });
 
-  const totalRevenue = filteredTickets.reduce((acc, t) => acc + (t.totalFee || 0), 0);
+  const directRevenue = directTransactions.reduce((acc, tx) => acc + (Number(tx.amount) || 0), 0);
+  const totalTicketRevenue = filteredTickets.reduce((acc, t) => acc + (t.totalFee || 0), 0);
+  const totalRevenue = totalTicketRevenue + directRevenue;
+
   const totalPartsCost = filteredTickets.reduce((acc, t) => {
     const fromItems = (t.repairItems || []).reduce((sum, item) => sum + (item.partBaseCost || 0), 0);
     return acc + (t.sparepartCost || fromItems || 0);
@@ -53,7 +58,7 @@ export const FinancialPrintReportModal: React.FC<FinancialPrintReportModalProps>
     const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
     const comm = typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
     return acc + Math.max(0, labor - comm);
-  }, 0);
+  }, 0) + directRevenue;
   const completedCount = filteredTickets.filter(t => t.status === 'completed').length;
   const inProgressCount = filteredTickets.filter(t => t.status === 'in_progress' || t.status === 'diagnosing').length;
 

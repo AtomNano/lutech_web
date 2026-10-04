@@ -2,6 +2,7 @@ import { FirebaseService } from './firebaseService';
 import { isVideoUrl } from '../utils/media';
 import { 
   CompanyInfo, 
+  DirectTransaction,
   FaqItem,
   PortfolioItem, 
   RepairItem, 
@@ -32,6 +33,7 @@ const STORAGE_KEYS = {
   TECHNICIANS: 'lutek_technicians_v2',
   VISITS: 'lutek_visits_v2',
   STAFF_USERS: 'lutek_staff_users_v2',
+  DIRECT_TRANSACTIONS: 'lutek_direct_transactions_v1',
   AUTH_SESSION: 'lutek_auth_session_v1',
   AUTH_TOKEN: 'lutek_auth_jwt_v1',
   LOGIN_ATTEMPTS: 'lutek_login_attempts_v1',
@@ -752,6 +754,31 @@ export const StorageService = {
     localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
   },
 
+  // Direct Non-Ticket Transactions (Kas Masuk / Penjualan Langsung / Consumables)
+  getDirectTransactions(): DirectTransaction[] {
+    return getFromStorage<DirectTransaction[]>(STORAGE_KEYS.DIRECT_TRANSACTIONS, []);
+  },
+
+  saveDirectTransaction(tx: DirectTransaction): DirectTransaction {
+    const list = this.getDirectTransactions();
+    const existingIndex = list.findIndex(t => t.id === tx.id);
+    let updated: DirectTransaction[];
+    if (existingIndex >= 0) {
+      updated = [...list];
+      updated[existingIndex] = tx;
+    } else {
+      updated = [tx, ...list];
+    }
+    saveToStorage(STORAGE_KEYS.DIRECT_TRANSACTIONS, updated);
+    return tx;
+  },
+
+  deleteDirectTransaction(id: string): void {
+    const list = this.getDirectTransactions();
+    const updated = list.filter(t => t.id !== id);
+    saveToStorage(STORAGE_KEYS.DIRECT_TRANSACTIONS, updated);
+  },
+
   resetToDefault(): void {
     localStorage.removeItem(STORAGE_KEYS.TICKETS);
     localStorage.removeItem(STORAGE_KEYS.PORTFOLIO);
@@ -760,6 +787,7 @@ export const StorageService = {
     localStorage.removeItem(STORAGE_KEYS.TECHNICIANS);
     localStorage.removeItem(STORAGE_KEYS.VISITS);
     localStorage.removeItem(STORAGE_KEYS.STAFF_USERS);
+    localStorage.removeItem(STORAGE_KEYS.DIRECT_TRANSACTIONS);
     localStorage.removeItem(STORAGE_KEYS.AUTH_SESSION);
     localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
     localStorage.removeItem(STORAGE_KEYS.LOGIN_ATTEMPTS);

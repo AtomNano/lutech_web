@@ -1,5 +1,6 @@
 import { 
   CompanyInfo, 
+  DirectTransaction,
   FaqItem, 
   PortfolioItem, 
   ServicePackage, 
@@ -515,5 +516,48 @@ export const ApiService = {
       active = false;
       clearInterval(timer);
     };
+  },
+
+  // Direct Non-Ticket Transactions (Kas Masuk / Pembayaran Cepat)
+  async getDirectTransactions(): Promise<DirectTransaction[]> {
+    try {
+      const res = await fetch(`${API_BASE}/direct-transactions`);
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch (e) {
+      console.warn('API getDirectTransactions warning:', e);
+    }
+    return [];
+  },
+
+  async saveDirectTransaction(tx: DirectTransaction): Promise<{ success: boolean; transaction?: DirectTransaction }> {
+    try {
+      const res = await fetch(`${API_BASE}/direct-transactions`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(tx)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        return { success: true, transaction: data.transaction || tx };
+      }
+    } catch (e) {
+      console.error('Failed to save direct transaction to MySQL:', e);
+    }
+    return { success: false };
+  },
+
+  async deleteDirectTransaction(id: string): Promise<boolean> {
+    try {
+      const res = await fetch(`${API_BASE}/direct-transactions/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders()
+      });
+      return res.ok;
+    } catch (e) {
+      console.error('Failed to delete direct transaction from MySQL:', e);
+      return false;
+    }
   }
 };

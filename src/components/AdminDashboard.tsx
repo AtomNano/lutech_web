@@ -65,7 +65,8 @@ import {
   NotificationLog,
   PortfolioItem,
   RepairItem,
-  CommissionAllocation
+  CommissionAllocation,
+  DirectTransaction
 } from '../types';
 import { StorageService } from '../services/storage';
 import { ApiService } from '../services/apiService';
@@ -81,6 +82,7 @@ import { AnalyticsCharts } from './admin/AnalyticsCharts';
 import { TechnicianCommissionTab } from './admin/TechnicianCommissionTab';
 import { FinancialPrintReportModal } from './admin/FinancialPrintReportModal';
 import { WalkInTicketModal } from './admin/WalkInTicketModal';
+import { QuickCashTransactionModal } from './admin/QuickCashTransactionModal';
 import { QrisUploadField } from './admin/QrisUploadField';
 import { LutechLogo } from './LutechLogo';
 import { ThemeToggle } from './ThemeToggle';
@@ -131,6 +133,48 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Walk-In POS Modal
   const [isWalkInModalOpen, setIsWalkInModalOpen] = useState(false);
+
+  // Quick Cash & Direct Transactions (Bahan Habis Pakai / Termaplastik / Jasa Kilat Non-Tiket)
+  const [isQuickCashModalOpen, setIsQuickCashModalOpen] = useState(false);
+  const [directTransactions, setDirectTransactions] = useState<DirectTransaction[]>(() => {
+    return StorageService.getDirectTransactions();
+  });
+
+  // Sync direct transactions from MySQL backend
+  useEffect(() => {
+    const fetchDirect = async () => {
+      try {
+        const fromServer = await ApiService.getDirectTransactions();
+        if (Array.isArray(fromServer) && fromServer.length > 0) {
+          setDirectTransactions(fromServer);
+          fromServer.forEach(tx => StorageService.saveDirectTransaction(tx));
+        }
+      } catch (err) {
+        console.warn('Could not sync direct transactions from server:', err);
+      }
+    };
+    fetchDirect();
+  }, []);
+
+  const handleSaveDirectTransaction = async (tx: DirectTransaction) => {
+    StorageService.saveDirectTransaction(tx);
+    setDirectTransactions(prev => [tx, ...prev.filter(t => t.id !== tx.id)]);
+    try {
+      await ApiService.saveDirectTransaction(tx);
+    } catch (e) {
+      console.warn('Sync direct transaction to server failed, stored locally:', e);
+    }
+  };
+
+  const handleDeleteDirectTransaction = async (id: string) => {
+    StorageService.deleteDirectTransaction(id);
+    setDirectTransactions(prev => prev.filter(t => t.id !== id));
+    try {
+      await ApiService.deleteDirectTransaction(id);
+    } catch (e) {
+      console.warn('Delete direct transaction from server failed, deleted locally:', e);
+    }
+  };
   
   // Quick Edit Modal
   const [editingTicket, setEditingTicket] = useState<ServiceTicket | null>(null);
@@ -944,16 +988,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setIsSavingTicket(true);
 
     try {
-      // Calculate parts fee from itemized list
+      // Calculate parts fee from itemized list (sparepart & consumables)
       const calculatedPartsFee = editRepairItems.length > 0
         ? editRepairItems
-            .filter(i => (i.category || 'sparepart') === 'sparepart')
+            .filter(i => (i.category || 'sparepart') === 'sparepart' || i.category === 'consumable')
             .reduce((sum, i) => sum + (Number(i.cost) || 0) * (Number(i.quantity) || 1), 0)
         : Number(editSparepartCost || 0);
 
       const paidPartsFee = editRepairItems.length > 0
         ? editRepairItems
-            .filter(i => (i.category || 'sparepart') === 'sparepart' && i.isPaid === true)
+            .filter(i => ((i.category || 'sparepart') === 'sparepart' || i.category === 'consumable') && i.isPaid === true)
             .reduce((sum, i) => sum + (Number(i.cost) || 0) * (Number(i.quantity) || 1), 0)
         : 0;
 
@@ -1371,7 +1415,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>+ Intake Unit (Walk-In)</span>
+              <span>+ Intake Unit</span>
+            </button>
+
+            <button
+              onClick={() => setIsQuickCashModalOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+              title="Catat kas masuk cepat (termaplastik, pasta, atau jasa kilat meja tanpa tiket)"
+            >
+              <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
+              <span>+ Kas Masuk Cepat</span>
             </button>
 
             <button
@@ -1504,6 +1557,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                   <span className="font-bold text-xs text-neutral-900 dark:text-white block leading-tight">+ Intake</span>
                   <span className="text-[10px] text-neutral-500 dark:text-neutral-400 hidden sm:block">Walk-In</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsQuickCashModalOpen(true)}
+                  className="p-3 sm:p-4 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/40 text-left transition-all group cursor-pointer"
+                  title="Catat kas masuk cepat seperti termaplastik, pasta thermal, dsb."
+                >
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-500 text-neutral-950 flex items-center justify-center font-bold mb-2 group-hover:scale-105 transition-transform">
+                    <DollarSign className="w-4 h-4 sm:w-5 sm:h-5" />
+                  </div>
+                  <span className="font-bold text-xs text-neutral-900 dark:text-white block leading-tight">+ Kas Cepat</span>
+                  <span className="text-[10px] text-neutral-500 dark:text-neutral-400 hidden sm:block">Bahan/Termaplastik</span>
                 </button>
 
                 <button
@@ -2127,7 +2193,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* Tab: Riwayat Transaksi & Pembukuan Kas (Super Admin / Owner Only) */}
       {activeTab === 'payments' && !isTechnician && (
-        <PaymentHistoryTab tickets={tickets} />
+        <PaymentHistoryTab 
+          tickets={tickets} 
+          directTransactions={directTransactions}
+          onOpenQuickCashModal={() => setIsQuickCashModalOpen(true)}
+          onDeleteDirectTransaction={handleDeleteDirectTransaction}
+        />
       )}
 
       {/* Tab: Services Catalog Management (CRUD) */}
@@ -3561,9 +3632,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   <select
                                     value={item.category || 'sparepart'}
                                     onChange={(e) => handleUpdateRepairItem(idx, 'category', e.target.value as any)}
-                                    className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-neutral-300 text-xs focus:outline-none focus:border-amber-500"
+                                    className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-neutral-300 text-xs focus:outline-none focus:border-amber-500 cursor-pointer"
                                   >
                                     <option value="sparepart">⚙️ Sparepart</option>
+                                    <option value="consumable">🧪 Bahan (Termaplastik/Pasta)</option>
                                     <option value="labor">🛠️ Jasa Khusus</option>
                                     <option value="software">💾 Software/OS</option>
                                   </select>
@@ -3675,9 +3747,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           );
                         })}
 
-                        {/* Subtotal Sparepart info banner */}
+                        {/* Subtotal Sparepart & Bahan info banner */}
                         {(() => {
-                          const parts = editRepairItems.filter(i => (i.category || 'sparepart') === 'sparepart');
+                          const parts = editRepairItems.filter(i => (i.category || 'sparepart') === 'sparepart' || i.category === 'consumable');
                           const totalParts = parts.reduce((sum, i) => sum + (Number(i.cost) || 0) * (i.quantity || 1), 0);
                           const paidParts = parts.filter(i => i.isPaid === true).reduce((sum, i) => sum + (Number(i.cost) || 0) * (i.quantity || 1), 0);
                           const unpaidParts = Math.max(0, totalParts - paidParts);
@@ -3769,7 +3841,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                       {/* Quick Shortcut Buttons for DP */}
                       {(() => {
-                        const allParts = editRepairItems.filter(i => (i.category || 'sparepart') === 'sparepart');
+                        const allParts = editRepairItems.filter(i => (i.category || 'sparepart') === 'sparepart' || i.category === 'consumable');
                         const labor = Number(editServiceFee || 0);
                         const discount = Number(editDiscount || 0);
                         const effectiveLabor = Math.max(0, labor - discount);
@@ -3821,7 +3893,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           value={editPaidAmount} 
                           onChange={(val) => {
                             setEditPaidAmount(val);
-                            const allParts = editRepairItems.filter(i => (i.category || 'sparepart') === 'sparepart');
+                            const allParts = editRepairItems.filter(i => (i.category || 'sparepart') === 'sparepart' || i.category === 'consumable');
                             const unpaidParts = allParts.filter(i => i.isPaid !== true).reduce((sum, i) => sum + (Number(i.cost) || 0) * (i.quantity || 1), 0);
                             const labor = Number(editServiceFee || 0);
                             const discount = Number(editDiscount || 0);
@@ -3840,7 +3912,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                       {/* Realtime Sisa Tagihan Box */}
                       {(() => {
-                        const allParts = editRepairItems.filter(i => (i.category || 'sparepart') === 'sparepart');
+                        const allParts = editRepairItems.filter(i => (i.category || 'sparepart') === 'sparepart' || i.category === 'consumable');
                         const unpaidParts = allParts.filter(i => i.isPaid !== true).reduce((sum, i) => sum + (Number(i.cost) || 0) * (i.quantity || 1), 0);
                         const paidParts = allParts.filter(i => i.isPaid === true).reduce((sum, i) => sum + (Number(i.cost) || 0) * (i.quantity || 1), 0);
                         const labor = Number(editServiceFee || 0);
@@ -5126,8 +5198,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         isOpen={isPrintModalOpen}
         onClose={() => setIsPrintModalOpen(false)}
         tickets={tickets}
+        directTransactions={directTransactions}
         companyInfo={safeCompany}
         currentStaffUser={currentStaffUser}
+      />
+
+      {/* Quick Cash & Non-Ticket Transaction Modal (Bahan Habis Pakai / Termaplastik / Jasa Kilat) */}
+      <QuickCashTransactionModal
+        isOpen={isQuickCashModalOpen}
+        onClose={() => setIsQuickCashModalOpen(false)}
+        onSave={handleSaveDirectTransaction}
+        currentStaff={currentStaffUser}
+        activeTickets={tickets.filter(t => !t.isDeleted && t.status !== 'completed')}
       />
 
         </div>

@@ -195,9 +195,32 @@ async function startServer() {
     standardHeaders: true,
     legacyHeaders: false
   });
-  app.use('/api/', generalApiLimiter);
-
   await testDbConnection();
+
+  // Initialize essential tables if not exists
+  async function initDbTables() {
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS lutech_direct_transactions (
+          id VARCHAR(64) PRIMARY KEY,
+          type VARCHAR(32) NOT NULL DEFAULT 'income',
+          category VARCHAR(64) NOT NULL DEFAULT 'consumable',
+          title VARCHAR(255) NOT NULL,
+          amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+          payment_method VARCHAR(50) NOT NULL DEFAULT 'cash',
+          customer_name VARCHAR(255) NULL,
+          related_ticket_id VARCHAR(64) NULL,
+          received_by VARCHAR(255) NULL,
+          created_at VARCHAR(100) NULL,
+          data JSON NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+      `);
+      console.log('[DB] Table lutech_direct_transactions initialized/verified successfully.');
+    } catch (err: any) {
+      console.error('[DB Error] Failed to initialize lutech_direct_transactions table:', err?.message);
+    }
+  }
+  await initDbTables();
 
   app.use(express.json({ limit: '100mb' }));
   app.use(express.urlencoded({ limit: '100mb', extended: true }));
@@ -1248,6 +1271,74 @@ async function startServer() {
       res.json({ success: true });
     } catch (error: any) {
       console.error('Error deleting ticket:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // =========================================================================
+  // 4.1 DIRECT NON-TICKET TRANSACTIONS (KAS MASUK MEJA KASIR & CONSUMABLES)
+  // =========================================================================
+  app.get('/api/direct-transactions', async (req, res) => {
+    try {
+      const [rows]: any = await pool.query('SELECT data FROM lutech_direct_transactions ORDER BY created_at DESC LIMIT 500');
+      const list = rows.map((r: any) => typeof r.data === 'string' ? JSON.parse(r.data) : r.data);
+      res.json(list);
+    } catch (error: any) {
+      console.error('Error fetching direct transactions:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/direct-transactions', requireAuth, async (req, res) => {
+    try {
+      const tx = req.body;
+      if (!tx.id) {
+        tx.id = `TRX-${Date.now().toString().slice(-8)}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+      }
+      tx.createdAt = tx.createdAt || new Date().toISOString();
+      const txJson = JSON.stringify(tx);
+      await pool.query(
+        `INSERT INTO lutech_direct_transactions (
+          id, type, category, title, amount, payment_method, customer_name, related_ticket_id, received_by, created_at, data
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          type = VALUES(type),
+          category = VALUES(category),
+          title = VALUES(title),
+          amount = VALUES(amount),
+          payment_method = VALUES(payment_method),
+          customer_name = VALUES(customer_name),
+          related_ticket_id = VALUES(related_ticket_id),
+          received_by = VALUES(received_by),
+          data = VALUES(data)`,
+        [
+          tx.id,
+          tx.type || 'income',
+          tx.category || 'consumable',
+          tx.title || 'Transaksi Kas Masuk',
+          Number(tx.amount || 0),
+          tx.paymentMethod || 'cash',
+          tx.customerName || 'Pelanggan Meja Kasir',
+          tx.relatedTicketId || null,
+          tx.receivedByName || 'Staf LUTECH',
+          tx.createdAt,
+          txJson
+        ]
+      );
+      res.json({ success: true, transaction: tx });
+    } catch (error: any) {
+      console.error('Error saving direct transaction:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete('/api/direct-transactions/:id', requireAuth, async (req, res) => {
+    try {
+      const { id } = req.params;
+      await pool.query('DELETE FROM lutech_direct_transactions WHERE id = ?', [id]);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error('Error deleting direct transaction:', error);
       res.status(500).json({ error: error.message });
     }
   });
