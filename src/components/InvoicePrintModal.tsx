@@ -270,61 +270,72 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
 
             return (
               <div className="flex justify-end pt-2">
-                <div className="w-80 space-y-1.5 text-xs">
-                  {partsFee > 0 && (
-                    <div className="flex justify-between text-neutral-600">
-                      <span>
-                        Total Sparepart:
-                        {paidParts > 0 && (
-                          <span className="text-[10px] text-emerald-700 ml-1">
-                            (Lunas: {formatRupiah(paidParts)})
-                          </span>
-                        )}
-                      </span>
-                      <span className="font-mono">{formatRupiah(partsFee)}</span>
+                <div className="w-88 sm:w-96 space-y-2 text-xs bg-neutral-50/70 p-3.5 rounded-xl border border-neutral-200">
+                  {/* Section 1: Estimasi Proyek */}
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-extrabold uppercase text-neutral-500 tracking-wider">1. Estimasi Biaya Proyek</p>
+                    {partsFee > 0 && (
+                      <div className="flex justify-between text-neutral-600">
+                        <span>Subtotal Komponen / Sparepart:</span>
+                        <span className="font-mono">{formatRupiah(partsFee)}</span>
+                      </div>
+                    )}
+                    {laborFee > 0 && (
+                      <div className="flex justify-between text-neutral-600">
+                        <span>Biaya Jasa Servis:</span>
+                        <span className="font-mono">{formatRupiah(laborFee)}</span>
+                      </div>
+                    )}
+                    {discount > 0 && (
+                      <div className="flex justify-between text-amber-700 font-semibold">
+                        <span>Diskon Promosi / Voucher:</span>
+                        <span className="font-mono">-{formatRupiah(discount)}</span>
+                      </div>
+                    )}
+                    <div className="pt-1.5 border-t border-neutral-900 flex justify-between font-extrabold text-neutral-950 text-xs sm:text-sm">
+                      <span>TOTAL ESTIMASI PROYEK:</span>
+                      <span className="font-mono text-amber-600">{formatRupiah(totalFee)}</span>
                     </div>
-                  )}
-                  {laborFee > 0 && (
-                    <div className="flex justify-between text-neutral-600">
-                      <span>Biaya Jasa Servis:</span>
-                      <span className="font-mono">{formatRupiah(laborFee)}</span>
-                    </div>
-                  )}
-                  {discount > 0 && (
-                    <div className="flex justify-between text-amber-700 font-semibold">
-                      <span>Diskon:</span>
-                      <span className="font-mono">-{formatRupiah(discount)}</span>
-                    </div>
-                  )}
-                  <div className="pt-2 border-t-2 border-neutral-900 flex justify-between font-bold text-neutral-950 text-sm">
-                    <span>Total Estimasi Proyek:</span>
-                    <span className="font-mono">{formatRupiah(totalFee)}</span>
                   </div>
-                  {paidAmount > 0 && (
-                    <div className="flex justify-between text-neutral-700">
-                      <span>
-                        Sudah Dibayar:
-                        {dpVal > 0 && paidParts > 0 && (
-                          <span className="text-[10px] text-blue-700 ml-1">
-                            (DP Jasa: {formatRupiah(dpVal)})
-                          </span>
-                        )}
+
+                  {/* Section 2: Pembayaran Diterima */}
+                  <div className="space-y-1 pt-2 border-t border-dashed border-neutral-300">
+                    <p className="text-[10px] font-extrabold uppercase text-neutral-500 tracking-wider">2. Pembayaran Diterima</p>
+                    {paidParts > 0 && (
+                      <div className="flex justify-between text-emerald-700 font-medium">
+                        <span>• Sparepart Telah Dibayar:</span>
+                        <span className="font-mono font-bold">{formatRupiah(paidParts)}</span>
+                      </div>
+                    )}
+                    {dpVal > 0 && (
+                      <div className="flex justify-between text-blue-700 font-medium">
+                        <span>• Uang Muka / DP Jasa:</span>
+                        <span className="font-mono font-bold">{formatRupiah(dpVal)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-blue-800 font-bold border-t border-blue-100 pt-1">
+                      <span>Total Pembayaran Masuk:</span>
+                      <span className="font-mono font-extrabold">{formatRupiah(paidAmount)}</span>
+                    </div>
+                  </div>
+
+                  {/* Section 3: Sisa Pelunasan */}
+                  <div className="pt-2 border-t-2 border-neutral-900">
+                    <div className="flex justify-between items-center font-black text-xs sm:text-sm">
+                      <span className="text-neutral-950">SISA YANG HARUS DILUNASI:</span>
+                      <span className={`font-mono ${unpaid === 0 && totalFee > 0 ? 'text-emerald-700' : 'text-amber-700'}`}>
+                        {unpaid === 0 && totalFee > 0 ? 'Rp 0 (LUNAS)' : formatRupiah(unpaid)}
                       </span>
-                      <span className="font-mono font-bold text-blue-700">{formatRupiah(paidAmount)}</span>
                     </div>
-                  )}
-                  <div className="pt-1.5 border-t border-dashed border-neutral-400 flex justify-between items-center font-extrabold text-sm">
-                    <div>
-                      <span>Sisa yang Harus Dilunasi:</span>
-                      {unpaid > 0 && unpaidParts === 0 && (
-                        <span className="text-[10px] text-neutral-500 font-normal block">
-                          (Tinggal sisa biaya jasa)
-                        </span>
-                      )}
-                    </div>
-                    <span className={`font-mono ${unpaid === 0 && totalFee > 0 ? 'text-emerald-700' : 'text-amber-700'}`}>
-                      {unpaid === 0 && totalFee > 0 ? 'Rp 0 (LUNAS)' : formatRupiah(unpaid)}
-                    </span>
+                    {unpaid > 0 && unpaidParts === 0 ? (
+                      <p className="text-right text-[11px] font-bold text-emerald-700 mt-1">
+                        ✓ Semua sparepart sudah lunas, tinggal sisa jasa servis
+                      </p>
+                    ) : unpaid > 0 && unpaidParts > 0 ? (
+                      <p className="text-right text-[10px] text-neutral-500 mt-0.5">
+                        (Termasuk part belum lunas: {formatRupiah(unpaidParts)})
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               </div>

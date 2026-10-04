@@ -762,7 +762,7 @@ async function startServer() {
     td.mono { font-family: 'JetBrains Mono', monospace; }
     td.text-right, th.text-right { text-align: right; }
     .totals { display: flex; justify-content: flex-end; margin-bottom: 24px; }
-    .totals-box { width: 320px; }
+    .totals-box { width: 360px; max-width: 100%; }
     .total-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 12px; color: #4b5563; }
     .footer { border-top: 1px solid #e5e7eb; padding-top: 16px; }
     .warranty-section { margin-bottom: 20px; }
@@ -902,12 +902,11 @@ async function startServer() {
 
     <div class="totals">
       <div class="totals-box">
+        <div style="font-size:10px; font-weight:800; text-transform:uppercase; color:#6b7280; margin-bottom:5px; letter-spacing:0.5px;">1. Estimasi Biaya Proyek</div>
         ${partsFee > 0 ? `
         <div class="total-row">
-          <span>Biaya Sparepart / Komponen:</span>
-          <span style="font-family:'JetBrains Mono';">
-            ${formatRp(partsFee)} ${paidPartsFee > 0 ? `<small style="color:#15803d; font-weight:700;">(Lunas: ${formatRp(paidPartsFee)})</small>` : ''}
-          </span>
+          <span>Subtotal Komponen / Sparepart:</span>
+          <span style="font-family:'JetBrains Mono';">${formatRp(partsFee)}</span>
         </div>` : ''}
         ${laborFee > 0 ? `
         <div class="total-row">
@@ -916,26 +915,44 @@ async function startServer() {
         </div>` : ''}
         ${discount > 0 ? `
         <div class="total-row" style="color:#b45309; font-weight:700;">
-          <span>Diskon:</span>
+          <span>Diskon Promosi / Voucher:</span>
           <span style="font-family:'JetBrains Mono';">-${formatRp(discount)}</span>
         </div>` : ''}
-        <div class="total-row" style="border-top: 2px solid #111827; margin-top: 6px; padding-top: 6px; font-weight: 800; font-size: 13px; color: #111827;">
+        <div class="total-row" style="border-top: 1.5px solid #111827; margin-top: 4px; padding-top: 4px; font-weight: 800; font-size: 13px; color: #111827;">
           <span>TOTAL ESTIMASI PROYEK:</span>
-          <span style="font-family:'JetBrains Mono'; color:#d97706; font-size: 14px;">${formatRp(totalFee)}</span>
+          <span style="font-family:'JetBrains Mono'; color:#d97706; font-size: 13px;">${formatRp(totalFee)}</span>
         </div>
-        ${paidAmount > 0 ? `
-        <div class="total-row" style="font-weight: 700; color: #1d4ed8; padding-top: 4px;">
-          <span>Sudah Dibayar:</span>
-          <span style="font-family:'JetBrains Mono'; font-weight: 800;">
-            ${formatRp(paidAmount)} ${dpAmount > 0 && paidPartsFee > 0 ? `<small style="font-size:10px; color:#2563eb;">(DP Jasa: ${formatRp(dpAmount)})</small>` : ''}
-          </span>
+
+        <div style="font-size:10px; font-weight:800; text-transform:uppercase; color:#6b7280; margin-top:10px; margin-bottom:5px; letter-spacing:0.5px; border-top:1px dashed #d1d5db; padding-top:6px;">2. Pembayaran Diterima</div>
+        ${paidPartsFee > 0 ? `
+        <div class="total-row" style="color:#15803d;">
+          <span>• Sparepart Telah Dibayar:</span>
+          <span style="font-family:'JetBrains Mono'; font-weight:700;">${formatRp(paidPartsFee)}</span>
         </div>` : ''}
-        <div class="total-row" style="border-top: 1px dashed #9ca3af; margin-top: 6px; padding-top: 6px; font-weight: 800; font-size: 13px; color: ${unpaidAmount === 0 && totalFee > 0 ? '#15803d' : '#b45309'};">
-          <span>SISA YANG HARUS DIBAYAR:</span>
-          <span style="font-family:'JetBrains Mono'; font-size: 14px;">
-            ${unpaidAmount === 0 && totalFee > 0 ? 'Rp 0 (LUNAS)' : formatRp(unpaidAmount)}
-            ${unpaidAmount > 0 && unpaidPartsFee === 0 ? `<span style="font-size:10px; font-weight:500; display:block; color:#6b7280; font-family:'Plus Jakarta Sans';">(Tinggal sisa jasa servis)</span>` : ''}
-          </span>
+        ${dpAmount > 0 ? `
+        <div class="total-row" style="color:#1d4ed8;">
+          <span>• Uang Muka / DP Jasa:</span>
+          <span style="font-family:'JetBrains Mono'; font-weight:700;">${formatRp(dpAmount)}</span>
+        </div>` : ''}
+        <div class="total-row" style="font-weight: 800; color: #1e40af; border-top: 1px solid #bfdbfe; padding-top: 3px; margin-top: 2px;">
+          <span>Total Pembayaran Masuk:</span>
+          <span style="font-family:'JetBrains Mono'; font-weight: 800;">${formatRp(paidAmount)}</span>
+        </div>
+
+        <div style="border-top: 2px solid #111827; margin-top: 10px; padding-top: 8px;">
+          <div class="total-row" style="font-weight: 900; font-size: 13px; color: ${unpaidAmount === 0 && totalFee > 0 ? '#15803d' : '#b45309'};">
+            <span>SISA YANG HARUS DILUNASI:</span>
+            <span style="font-family:'JetBrains Mono'; font-size: 14px;">
+              ${unpaidAmount === 0 && totalFee > 0 ? 'Rp 0 (LUNAS)' : formatRp(unpaidAmount)}
+            </span>
+          </div>
+          ${unpaidAmount > 0 && unpaidPartsFee === 0 ? `
+          <div style="text-align:right; font-size:11px; font-weight:700; color:#15803d; margin-top:3px;">
+            ✓ Semua sparepart sudah lunas, tinggal sisa jasa servis
+          </div>` : (unpaidAmount > 0 && unpaidPartsFee > 0 ? `
+          <div style="text-align:right; font-size:10px; color:#6b7280; margin-top:3px;">
+            (Termasuk part belum lunas: ${formatRp(unpaidPartsFee)})
+          </div>` : '')}
         </div>
       </div>
     </div>
@@ -1996,16 +2013,28 @@ async function startServer() {
 
       // Build financial breakdown lines if available
       let financialSection = '';
+      let labor = 0;
+      let parts = 0;
+      let discountVal = 0;
+      let total = 0;
+      let items: any[] = [];
+      let paidParts = 0;
+      let unpaidParts = 0;
+      let paid = 0;
+      let unpaid = 0;
+      let dpVal = 0;
+
       if (ticketData) {
-        const labor = Number(ticketData.laborFee || ticketData.serviceFee || 0);
-        const parts = Number(ticketData.partsFee || ticketData.sparepartCost || 0);
-        const total = Number(ticketData.totalFee || (labor + parts) || 0);
-        const items = Array.isArray(ticketData.repairItems) ? ticketData.repairItems : [];
-        const paidParts = items.filter((it: any) => it.isPaid === true).reduce((sum: number, it: any) => sum + (Number(it.cost) || 0) * (it.quantity || 1), 0);
-        const unpaidParts = Math.max(0, parts - paidParts);
-        const paid = Number(ticketData.paidAmount || (ticketData.paymentStatus === 'paid' ? total : 0));
-        const unpaid = Math.max(0, total - paid);
-        const dpVal = typeof ticketData.dpAmount === 'number' ? ticketData.dpAmount : Math.max(0, paid - paidParts);
+        labor = Number(ticketData.laborFee || ticketData.serviceFee || 0);
+        parts = Number(ticketData.partsFee || ticketData.sparepartCost || 0);
+        discountVal = Number(ticketData.discount || 0);
+        total = Number(ticketData.totalFee || (labor + parts - discountVal) || 0);
+        items = Array.isArray(ticketData.repairItems) ? ticketData.repairItems : [];
+        paidParts = items.filter((it: any) => it.isPaid === true).reduce((sum: number, it: any) => sum + (Number(it.cost) || 0) * (it.quantity || 1), 0);
+        unpaidParts = Math.max(0, parts - paidParts);
+        paid = Number(ticketData.paidAmount || (ticketData.paymentStatus === 'paid' ? total : 0));
+        unpaid = Math.max(0, total - paid);
+        dpVal = typeof ticketData.dpAmount === 'number' ? ticketData.dpAmount : Math.max(0, paid - paidParts);
 
         if (total > 0) {
           let partLines = '';
@@ -2018,43 +2047,61 @@ async function startServer() {
             }).join('\n');
           }
 
-          financialSection = `\n💰 *RINCIAN BIAYA & PEMBAYARAN*\n` +
-            (partLines ? `*Komponen / Sparepart:*\n${partLines}\n• *Subtotal Part:* Rp ${parts.toLocaleString('id-ID')}\n` : (parts > 0 ? `• *Biaya Sparepart:* Rp ${parts.toLocaleString('id-ID')}\n` : '')) +
+          let paymentReceivedLines = '';
+          if (paid > 0) {
+            paymentReceivedLines = `\n💵 *PEMBAYARAN DITERIMA:*\n` +
+              (paidParts > 0 ? `• *Sparepart Sudah Dibayar:* Rp ${paidParts.toLocaleString('id-ID')}\n` : '') +
+              (dpVal > 0 ? `• *Uang Muka / DP Jasa:* Rp ${dpVal.toLocaleString('id-ID')}\n` : '') +
+              `• *Total Sudah Masuk:* *Rp ${paid.toLocaleString('id-ID')}*\n`;
+          } else {
+            paymentReceivedLines = `\n💵 *PEMBAYARAN DITERIMA:*\n• *Status:* Belum ada pembayaran masuk (Rp 0)\n`;
+          }
+
+          let remainingSection = '';
+          if (unpaid === 0) {
+            remainingSection = `\n🏷️ *STATUS PELUNASAN:*\n👉 *LUNAS (Rp 0 — Tidak ada sisa tagihan)* ✅\n`;
+          } else {
+            const noteSisa = unpaidParts === 0 ? ' (Tinggal sisa jasa servis saja)' : '';
+            remainingSection = `\n🏷️ *SISA YANG HARUS DILUNASI SAAT DIAMBIL:*\n👉 *Rp ${unpaid.toLocaleString('id-ID')}*${noteSisa}\n`;
+          }
+
+          financialSection = `\n💰 *RINCIAN BIAYA & KOMPONEN:*\n` +
+            (partLines ? `*Komponen / Sparepart:*\n${partLines}\n• *Subtotal Sparepart:* Rp ${parts.toLocaleString('id-ID')}\n` : (parts > 0 ? `• *Biaya Sparepart:* Rp ${parts.toLocaleString('id-ID')}\n` : '')) +
             (labor > 0 ? `• *Biaya Jasa Servis:* Rp ${labor.toLocaleString('id-ID')}\n` : '') +
-            (ticketData.discount ? `• *Diskon:* -Rp ${Number(ticketData.discount).toLocaleString('id-ID')}\n` : '') +
+            (discountVal > 0 ? `• *Diskon Promosi:* -Rp ${discountVal.toLocaleString('id-ID')}\n` : '') +
             `• *Total Estimasi Proyek:* *Rp ${total.toLocaleString('id-ID')}*\n` +
-            (paidParts > 0 ? `• *Sparepart Sudah Dibayar:* Rp ${paidParts.toLocaleString('id-ID')}\n` : '') +
-            (dpVal > 0 ? `• *Uang Muka / DP Jasa:* Rp ${dpVal.toLocaleString('id-ID')}\n` : '') +
-            (paid > 0 ? `• *Total Pembayaran Masuk:* *Rp ${paid.toLocaleString('id-ID')}*\n` : '') +
-            (unpaid === 0 && total > 0 
-              ? `• *Status Pembayaran:* *LUNAS (Rp 0 sisa)* ✅\n`
-              : `• *SISA YANG HARUS DILUNASI:* *Rp ${unpaid.toLocaleString('id-ID')}* ${unpaidParts === 0 ? '(Tinggal Sisa Biaya Jasa)' : ''}\n`);
+            paymentReceivedLines +
+            remainingSection;
+        } else {
+          financialSection = `\n💰 *ESTIMASI BIAYA:*\n• *Status:* Menunggu hasil analisa & konfirmasi teknisi\n`;
         }
       }
+
+      const techName = ticketData?.technicianName || ticketData?.assignedTechnician || 'Tim Teknisi LUTECH';
+      const deviceName = `${deviceBrand || ticketData?.deviceBrand || ''} ${ticketData?.deviceModel || ''}`.trim() || 'Unit Komputer / Laptop';
 
       const waMessage = `🔔 *UPDATE SERVIS — LUTECH PADANG*\n` +
         `──────────────────────────\n` +
         `Halo Kak *${customerName || 'Pelanggan'}*,\n\n` +
-        `Ada pembaruan status pengerjaan untuk unit servis Anda:\n\n` +
+        `Berikut kabar perkembangan pengerjaan unit *${deviceName}* di *LUTECH Service & Solution Padang*:\n\n` +
         `📋 *DETAIL TIKET*\n` +
         `• *No. Tiket:* *${ticketId}*\n` +
-        `• *Perangkat:* ${deviceBrand || 'Unit Komputer / Laptop'}\n\n` +
-        `⚙️ *STATUS TERBARU*\n` +
         `• *Status:* *${statusText}*\n` +
-        `• *Catatan Teknisi:* ${progressNote || '-'}\n` +
+        `• *Teknisi:* ${techName}\n` +
+        `• *Diagnosa / Catatan:* ${progressNote || ticketData?.diagnosis || '-'}\n` +
         financialSection +
         `\n──────────────────────────\n` +
-        `🔍 *Pantau Progres & Foto Pengerjaan:*\n` +
-        `👉 https://lutech.luthfiserver.site/?track=${ticketId}\n\n` +
+        `🔍 *Pantau Foto Komponen, Progres & Nota Digital:*\n` +
+        `👉 https://lutech.luthfiserver.site/?track=${encodeURIComponent(ticketId)}\n\n` +
         `📍 *Workshop LUTECH Padang:*\n` +
         `Jl. Jayapura No. F19, Ulak Karang Sel., Padang Utara\n` +
         `📞 WhatsApp Workshop: 0858-0578-6626\n\n` +
-        `_Terima kasih atas kesabaran Anda menunggu unit selesai diperbaiki._ 🙏`;
+        `_Terima kasih atas kepercayaannya pada LUTECH Padang!_ 🙏`;
 
       const effectiveWebhook = webhookUrl || process.env.WHATSAPP_WEBHOOK_URL;
       const results: { webhookStatus?: string; wahaAdminStatus?: string; wahaCustomerStatus?: string } = {};
 
-      // 1. Dispatch to Webhook (n8n)
+      // 1. Dispatch to Webhook (n8n / Automation Gateway)
       if (effectiveWebhook) {
         try {
           await fetch(effectiveWebhook, {
@@ -2068,7 +2115,23 @@ async function startServer() {
               ticketId,
               customerPhone,
               customerName,
+              deviceBrand: deviceName,
               newStatus,
+              statusText,
+              progressNote: progressNote || ticketData?.diagnosis || '-',
+              trackingUrl: `https://lutech.luthfiserver.site/?track=${encodeURIComponent(ticketId)}`,
+              technician: techName,
+              laborFee: labor,
+              serviceFee: labor,
+              partsFee: parts,
+              paidPartsFee: paidParts,
+              unpaidPartsFee: unpaidParts,
+              discount: discountVal,
+              totalFee: total,
+              paidAmount: paid,
+              dpAmount: dpVal,
+              remainingBalance: unpaid,
+              repairItems: items,
               timestamp: new Date().toISOString()
             })
           });

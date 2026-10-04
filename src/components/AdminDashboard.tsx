@@ -982,12 +982,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         : `• *Status Unit:* *SELESAI & DISERAHKAN*\n`;
     }
 
+    const statusMap: Record<string, string> = {
+      pending: '⏳ Menunggu Antrean',
+      diagnosing: '🔍 Pengecekan & Diagnosa Awal',
+      waiting_approval: '📋 Menunggu Persetujuan Biaya',
+      repairing: '⚙️ Sedang Dikerjakan / Penggantian Part',
+      testing: '🧪 Quality Control & Testing',
+      ready_for_pickup: '✅ Selesai & Siap Diambil/Diantar',
+      completed: '🎉 Selesai & Unit Telah Diambil',
+      cancelled: '❌ Dibatalkan'
+    };
+    const statusText = statusMap[ticket.status] || ticket.status.replace(/_/g, ' ').toUpperCase();
+
     const labor = Number(ticket.laborFee || ticket.serviceFee || 0);
     const parts = Number(ticket.partsFee || ticket.sparepartCost || 0);
-    const total = Number(ticket.totalFee || (labor + parts) || 0);
+    const discountVal = Number(ticket.discount || 0);
+    const total = Number(ticket.totalFee || (labor + parts - discountVal) || 0);
     const items = Array.isArray(ticket.repairItems) ? ticket.repairItems : [];
     const paidPartsSum = items.filter(it => it.isPaid === true).reduce((sum, it) => sum + (Number(it.cost) || 0) * (it.quantity || 1), 0);
-    const unpaidPartsSum = items.filter(it => it.isPaid !== true).reduce((sum, it) => sum + (Number(it.cost) || 0) * (it.quantity || 1), 0);
+    const unpaidPartsSum = Math.max(0, parts - paidPartsSum);
     const paid = Number(ticket.paidAmount || (ticket.paymentStatus === 'paid' ? total : 0));
     const unpaid = Math.max(0, total - paid);
     const dpService = typeof ticket.dpAmount === 'number' ? ticket.dpAmount : Math.max(0, paid - paidPartsSum);
@@ -1004,38 +1017,57 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         }).join('\n');
       }
 
-      financialLines = `\n💰 *RINCIAN BIAYA & PEMBAYARAN:*\n` +
-        (partLines ? `*Komponen / Sparepart:*\n${partLines}\n• *Subtotal Part:* Rp ${parts.toLocaleString('id-ID')}\n` : (parts > 0 ? `• *Biaya Sparepart:* Rp ${parts.toLocaleString('id-ID')}\n` : '')) +
+      let paymentReceivedLines = '';
+      if (paid > 0) {
+        paymentReceivedLines = `\n💵 *PEMBAYARAN DITERIMA:*\n` +
+          (paidPartsSum > 0 ? `• *Sparepart Sudah Dibayar:* Rp ${paidPartsSum.toLocaleString('id-ID')}\n` : '') +
+          (dpService > 0 ? `• *Uang Muka / DP Jasa:* Rp ${dpService.toLocaleString('id-ID')}\n` : '') +
+          `• *Total Sudah Masuk:* *Rp ${paid.toLocaleString('id-ID')}*\n`;
+      } else {
+        paymentReceivedLines = `\n💵 *PEMBAYARAN DITERIMA:*\n• *Status:* Belum ada pembayaran masuk (Rp 0)\n`;
+      }
+
+      let remainingSection = '';
+      if (unpaid === 0) {
+        remainingSection = `\n🏷️ *STATUS PELUNASAN:*\n👉 *LUNAS (Rp 0 — Tidak ada sisa tagihan)* ✅\n`;
+      } else {
+        const noteSisa = unpaidPartsSum === 0 ? ' (Tinggal sisa jasa servis saja)' : '';
+        remainingSection = `\n🏷️ *SISA YANG HARUS DILUNASI SAAT DIAMBIL:*\n👉 *Rp ${unpaid.toLocaleString('id-ID')}*${noteSisa}\n`;
+      }
+
+      financialLines = `\n💰 *RINCIAN BIAYA & KOMPONEN:*\n` +
+        (partLines ? `*Komponen / Sparepart:*\n${partLines}\n• *Subtotal Sparepart:* Rp ${parts.toLocaleString('id-ID')}\n` : (parts > 0 ? `• *Biaya Sparepart:* Rp ${parts.toLocaleString('id-ID')}\n` : '')) +
         (labor > 0 ? `• *Biaya Jasa Servis:* Rp ${labor.toLocaleString('id-ID')}\n` : '') +
-        (ticket.discount ? `• *Diskon:* -Rp ${Number(ticket.discount).toLocaleString('id-ID')}\n` : '') +
+        (discountVal > 0 ? `• *Diskon Promosi:* -Rp ${discountVal.toLocaleString('id-ID')}\n` : '') +
         `• *Total Estimasi Proyek:* *Rp ${total.toLocaleString('id-ID')}*\n` +
-        (paidPartsSum > 0 ? `• *Sparepart Sudah Dibayar:* Rp ${paidPartsSum.toLocaleString('id-ID')}\n` : '') +
-        (dpService > 0 ? `• *Uang Muka / DP Jasa:* Rp ${dpService.toLocaleString('id-ID')}\n` : '') +
-        (paid > 0 ? `• *Total Pembayaran Masuk:* *Rp ${paid.toLocaleString('id-ID')}*\n` : '') +
-        (unpaid === 0 && total > 0 
-          ? `• *Status Pelunasan:* *LUNAS (Rp 0 sisa)* ✅\n`
-          : `• *SISA YANG HARUS DILUNASI:* *Rp ${unpaid.toLocaleString('id-ID')}* ${unpaidPartsSum === 0 ? '(Tinggal Sisa Biaya Jasa)' : ''}\n`);
+        paymentReceivedLines +
+        remainingSection;
+    } else {
+      financialLines = `\n💰 *ESTIMASI BIAYA:*\n• *Status:* Menunggu hasil analisa & konfirmasi teknisi\n`;
     }
 
+    const deviceName = `${ticket.deviceBrand} ${ticket.deviceModel || ''}`.trim() || 'Unit Komputer / Laptop';
+    const note = ticket.diagnosis || ticket.diagnosedProblem || 'Sedang dalam penanganan teknisi';
+
     const text = encodeURIComponent(
-      `*UPDATE SERVIS — LUTECH PADANG*\n` +
+      `🔔 *UPDATE SERVIS — LUTECH PADANG*\n` +
       `──────────────────────────\n` +
       `Halo Kak *${ticket.customerName}*,\n\n` +
-      `Berikut kabar perkembangan pengerjaan unit *${ticket.deviceBrand} ${ticket.deviceModel || ''}* di *LUTECH Service & Solution Padang*:\n\n` +
-      `📋 *DETAIL TIKET:*\n` +
-      `• *Nomor Tiket:* *${ticket.id}*\n` +
+      `Berikut kabar perkembangan pengerjaan unit *${deviceName}* di *LUTECH Service & Solution Padang*:\n\n` +
+      `📋 *DETAIL TIKET*\n` +
+      `• *No. Tiket:* *${ticket.id}*\n` +
       queueLines +
-      `• *Status Terkini:* *${ticket.status.toUpperCase()}*\n` +
+      `• *Status:* *${statusText}*\n` +
       `• *Teknisi:* ${ticket.assignedTechnician || 'Tim Teknisi LUTECH'}\n` +
-      `• *Diagnosa / Catatan:* ${ticket.diagnosis || ticket.diagnosedProblem || 'Sedang dalam penanganan teknisi'}\n` +
+      `• *Diagnosa / Catatan:* ${note}\n` +
       financialLines +
       `\n──────────────────────────\n` +
-      `🔍 *Pantau foto komponen, status pengerjaan, dan nota digital di:*\n` +
+      `🔍 *Pantau Foto Komponen, Progres & Nota Digital:*\n` +
       `👉 ${trackingUrl}\n\n` +
       `📍 *Workshop LUTECH Padang:*\n` +
       `Jl. Jayapura No. F19, Ulak Karang Sel., Padang Utara\n` +
-      `📞 WhatsApp: 0858-0578-6626\n\n` +
-      `Terima kasih atas kepercayaannya pada LUTECH!`
+      `📞 WhatsApp Workshop: 0858-0578-6626\n\n` +
+      `_Terima kasih atas kepercayaannya pada LUTECH Padang!_ 🙏`
     );
     const cleanPhone = formatWhatsAppNumber(ticket.customerPhone);
     window.open(`https://wa.me/${cleanPhone}?text=${text}`, '_blank');
