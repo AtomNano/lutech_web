@@ -557,11 +557,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setIsDeletingPortfolio(true);
 
     try {
-      // 1. Delete from Cloud Firestore directly & await
+      // 1. Delete from database server
+      let serverDeleted = false;
       try {
         await FirebaseService.deletePortfolio(target.id);
-      } catch (fErr) {
-        console.warn('Cloud Firestore delete error (might be offline or fallback):', fErr);
+        serverDeleted = true;
+      } catch (fErr: any) {
+        console.warn('Backend server delete error:', fErr);
+        if (fErr?.message?.includes('401') || fErr?.message?.includes('otentikasi')) {
+          setSyncFeedback({
+            type: 'error',
+            message: `⚠️ Sesi login telah berakhir. Silakan logout & login ulang untuk menghapus data permanen dari database.`
+          });
+        }
       }
 
       // 2. Delete from local storage
@@ -574,19 +582,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       // 4. Trigger parent hook update
       onRefreshData();
 
-      setSyncFeedback({
-        type: 'success',
-        message: `✅ Portofolio "${target.title}" berhasil dihapus dari sistem dan galeri!`
-      });
+      if (serverDeleted) {
+        setSyncFeedback({
+          type: 'success',
+          message: `✅ Portofolio "${target.title}" berhasil dihapus dari database & galeri!`
+        });
+      }
     } catch (err: any) {
       console.error('Delete portfolio error:', err);
-      // Fallback local deletion
       StorageService.deletePortfolio(target.id);
       setPortfolios(StorageService.getPortfolios());
       onRefreshData();
       setSyncFeedback({
         type: 'error',
-        message: `⚠️ Portofolio dihapus secara lokal: ${err.message || 'Koneksi lambat'}`
+        message: `⚠️ Gagal menghapus dari server: ${err.message || 'Koneksi bermasalah'}`
       });
     } finally {
       setIsDeletingPortfolio(false);

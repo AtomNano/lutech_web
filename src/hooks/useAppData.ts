@@ -23,14 +23,12 @@ export function useAppData() {
     setServices(StorageService.getServices());
     setTechnicians(StorageService.getTechnicians());
 
-    // 2. Refresh portfolios from Cloud Firestore if available
+    // 2. Refresh portfolios from database if available
     try {
       const cloudPorts = await FirebaseService.fetchPortfolios();
-      if (cloudPorts) {
-        if (cloudPorts.length > 0 || localPorts.length === 0) {
-          setPortfolios(cloudPorts);
-          StorageService.savePortfolios(cloudPorts);
-        }
+      if (Array.isArray(cloudPorts)) {
+        setPortfolios(cloudPorts);
+        StorageService.savePortfolios(cloudPorts);
       }
     } catch (e) {
       console.warn('Could not fetch cloud portfolios during manual refresh:', e);
@@ -54,14 +52,9 @@ export function useAppData() {
           }
         }));
         unsubs.push(FirebaseService.subscribeToPortfolios((ports) => {
-          if (ports) {
-            setPortfolios(prev => {
-              if (ports.length > 0 || prev.length === 0) {
-                StorageService.savePortfolios(ports);
-                return ports;
-              }
-              return prev;
-            });
+          if (Array.isArray(ports)) {
+            setPortfolios(ports);
+            StorageService.savePortfolios(ports);
           }
         }));
         

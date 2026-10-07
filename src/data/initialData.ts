@@ -180,26 +180,6 @@ export const initialPortfolioItems: PortfolioItem[] = [
     technicianName: 'Ridho'
   },
   {
-    id: 'port-showcase-2',
-    title: 'Acer Nitro 5 - Layar Pecah & Upgrade Panel 144Hz IPS',
-    category: 'Ganti Layar LCD / OLED',
-    deviceModel: 'Acer Nitro 5 AN515',
-    customerInitials: 'Kak Dinda (Kuranji)',
-    problem: 'Layar LCD retak parah akibat tertindih di dalam ransel, timbul garis-garis pelangi vertikal.',
-    solution: 'Penggantian modul panel LCD 15.6 inch 144Hz IPS sRGB 100% Original, kalibrasi warna, dan pembersihan engsel agar buka-tutup halus.',
-    replacedComponents: ['Panel LCD IPS 144Hz 40-Pin Slim FHD Original'],
-    instagramUrl: 'https://www.instagram.com/lutech_padang/',
-    mediaType: 'image',
-    mediaUrl: 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?q=80&w=800&auto=format&fit=crop',
-    thumbnailUrl: 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?q=80&w=800&auto=format&fit=crop',
-    viewsCount: 980,
-    likesCount: 112,
-    date: '2026-08-25',
-    featured: true,
-    tags: ['lcd', 'acernitro', 'gantilayar', '144hz'],
-    technicianName: 'Ridho'
-  },
-  {
     id: 'port-showcase-3',
     title: 'Custom PC Rig Gaming RTX 4070 Ti Super White Aesthetics',
     category: 'Rakit PC Gaming & Rig',

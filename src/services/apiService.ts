@@ -371,36 +371,51 @@ export const ApiService = {
 
   async createPortfolio(item: PortfolioItem): Promise<void> {
     try {
-      await fetch(`${API_BASE}/portfolios`, {
+      const res = await fetch(`${API_BASE}/portfolios`, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify(item)
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `HTTP ${res.status}: Gagal menyimpan portofolio ke server`);
+      }
     } catch (e) {
       console.error('Failed to create portfolio in MySQL:', e);
+      throw e;
     }
   },
 
   async updatePortfolio(id: string, updates: Partial<PortfolioItem>): Promise<void> {
     try {
-      await fetch(`${API_BASE}/portfolios`, {
+      const res = await fetch(`${API_BASE}/portfolios`, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({ ...updates, id })
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `HTTP ${res.status}: Gagal memperbarui portofolio di server`);
+      }
     } catch (e) {
       console.error('Failed to update portfolio in MySQL:', e);
+      throw e;
     }
   },
 
   async deletePortfolio(id: string): Promise<void> {
     try {
-      await fetch(`${API_BASE}/portfolios/${encodeURIComponent(id)}`, {
+      const res = await fetch(`${API_BASE}/portfolios/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: getAuthHeaders()
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `HTTP ${res.status}: Gagal menghapus portofolio dari server`);
+      }
     } catch (e) {
       console.error('Failed to delete portfolio from MySQL:', e);
+      throw e;
     }
   },
 
