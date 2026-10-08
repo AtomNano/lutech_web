@@ -54,6 +54,11 @@ export class ErrorBoundary extends Component<Props, State> {
               <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
                 Sistem mendeteksi kendala saat memuat bagian ini. Data Anda tetap aman. Silakan muat ulang halaman atau kembali ke beranda.
               </p>
+              {this.state.error && (
+                <div className="mt-3 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-left overflow-x-auto text-[11px] font-mono text-red-500">
+                  <div className="font-bold">{this.state.error.name}: {this.state.error.message}</div>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-col sm:flex-row gap-2.5 pt-2">

@@ -22,6 +22,7 @@ import {
   ShieldCheck, 
   QrCode,
   Laptop, Instagram, Video, Image, Play,
+  Award,
   MessageCircle,
   Eye,
   Check,
