@@ -12,7 +12,6 @@ import { InvoicePrintModal } from './components/InvoicePrintModal';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AdminLogin } from './components/AdminLogin';
 import { WalkInTicketModal } from './components/admin/WalkInTicketModal';
-import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import { FaqSection } from './components/FaqSection';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { StorageService } from './services/storage';
@@ -722,9 +721,6 @@ export function App() {
           handleBookingSuccess(newTicket);
         }}
       />
-
-      {/* 5. PWA Installation Prompt & iOS Guide */}
-      <PwaInstallPrompt />
 
       {/* Footer - Only rendered on public website views */}
       {!isDedicatedAdmin && (
