@@ -699,9 +699,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const pendingActionCount = activeTickets.filter(t => t.status === 'pending' || t.paymentStatus === 'pending_verification').length;
 
   const isTechnician = currentStaffUser?.role === 'technician';
+  const techName = currentStaffUser?.name || '';
+
+  // Personal Technician Metrics (Isolated from Company Financials)
+  const myHandledTickets = activeTickets.filter(t => 
+    (t.assignedTechnician || t.technicianName) === techName ||
+    (Array.isArray(t.commissionAllocations) && t.commissionAllocations.some(a => a.technicianName === techName))
+  );
+  const myActiveTicketsCount = myHandledTickets.filter(t => t.status !== 'completed' && t.status !== 'cancelled').length;
+  const myCompletedTicketsCount = myHandledTickets.filter(t => t.status === 'completed').length;
+  const unassignedTicketsCount = activeTickets.filter(t => 
+    t.status !== 'completed' && t.status !== 'cancelled' &&
+    (!t.assignedTechnician || t.assignedTechnician === 'Belum Ditugaskan' || t.status === 'pending')
+  ).length;
+
+  const myTotalCommission = myHandledTickets.reduce((sum, t) => {
+    const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
+    if (Array.isArray(t.commissionAllocations) && t.commissionAllocations.length > 0) {
+      const match = t.commissionAllocations.find(a => a.technicianName === techName);
+      if (match) return sum + (Number(match.amount) || 0);
+    }
+    return sum + (typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5));
+  }, 0);
 
   useEffect(() => {
-    if (isTechnician && (activeTab === 'payments' || activeTab === 'settings' || activeTab === 'faq' || activeTab === 'services')) {
+    if (isTechnician && (activeTab === 'payments' || activeTab === 'settings' || activeTab === 'faq' || activeTab === 'analytics')) {
       setActiveTab('tickets');
     }
   }, [isTechnician, activeTab]);
@@ -1478,74 +1500,164 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {/* Metric Cards (shown on dashboard and tickets tabs) */}
           {(activeTab === 'dashboard' || activeTab === 'tickets') && (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              
-              {/* Total Omset (Owner & Super Admin Only) */}
-              {!isTechnician && (
-                <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 shadow-sm space-y-2">
-                  <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
-                    <span className="text-xs font-medium">Total Omset Lunas</span>
-                    <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
-                      <DollarSign className="w-4 h-4" />
+              {isTechnician ? (
+                <>
+                  {/* Card 1: Hak Komisi Pribadi Teknisi */}
+                  <div 
+                    onClick={() => setActiveTab('commissions')}
+                    className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-blue-500/30 hover:border-blue-500/60 shadow-sm space-y-2 cursor-pointer transition-all group"
+                  >
+                    <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
+                      <span className="text-xs font-bold text-blue-600 dark:text-blue-400">Hak Komisi Saya</span>
+                      <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-500 group-hover:scale-105 transition-transform">
+                        <Award className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <p className="font-heading font-extrabold text-lg sm:text-2xl text-blue-600 dark:text-blue-400 font-mono">
+                      Rp {myTotalCommission.toLocaleString('id-ID')}
+                    </p>
+                    <div className="flex items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+                      <span>Dari {myHandledTickets.length} tiket penanganan Anda</span>
                     </div>
                   </div>
-                  <p className="font-heading font-extrabold text-lg sm:text-2xl text-amber-600 dark:text-amber-400 font-mono">
-                    Rp {totalRevenue.toLocaleString('id-ID')}
-                  </p>
-                  <div className="flex items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400">
-                    <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
-                    <span className="truncate">Laba: <strong className="text-neutral-800 dark:text-neutral-200 font-mono">Rp {netProfit.toLocaleString('id-ID')}</strong></span>
+
+                  {/* Card 2: Sedang Dikerjakan Saya */}
+                  <div 
+                    onClick={() => {
+                      setTechnicianFilter(techName);
+                      setStatusFilter('all');
+                      setActiveTab('tickets');
+                    }}
+                    className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-amber-500/30 hover:border-amber-500/60 shadow-sm space-y-2 cursor-pointer transition-all group"
+                  >
+                    <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
+                      <span className="text-xs font-bold text-amber-600 dark:text-amber-400">Sedang Dikerjakan</span>
+                      <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500 group-hover:scale-105 transition-transform">
+                        <Clock className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <p className="font-heading font-extrabold text-lg sm:text-2xl text-amber-600 dark:text-amber-400 font-mono">
+                      {myActiveTicketsCount} <span className="text-xs text-neutral-500 dark:text-neutral-400 font-normal">Unit</span>
+                    </p>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      Unit yang Anda pegang saat ini
+                    </p>
                   </div>
-                </div>
+
+                  {/* Card 3: Unit Sukses Selesai Saya */}
+                  <div 
+                    onClick={() => {
+                      setTechnicianFilter(techName);
+                      setStatusFilter('completed');
+                      setActiveTab('tickets');
+                    }}
+                    className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-emerald-500/30 hover:border-emerald-500/60 shadow-sm space-y-2 cursor-pointer transition-all group"
+                  >
+                    <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
+                      <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">Unit Selesai Saya</span>
+                      <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-500 group-hover:scale-105 transition-transform">
+                        <CheckCircle2 className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <p className="font-heading font-extrabold text-lg sm:text-2xl text-emerald-600 dark:text-emerald-400 font-mono">
+                      {myCompletedTicketsCount} <span className="text-xs text-neutral-500 dark:text-neutral-400 font-normal">Unit</span>
+                    </p>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      Sukses selesai & komisi valid
+                    </p>
+                  </div>
+
+                  {/* Card 4: Antrian Tiket Baru Belum Ditugaskan */}
+                  <div 
+                    onClick={() => {
+                      setTechnicianFilter('all');
+                      setStatusFilter('pending');
+                      setActiveTab('tickets');
+                    }}
+                    className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-purple-500/30 hover:border-purple-500/60 shadow-sm space-y-2 cursor-pointer transition-all group"
+                  >
+                    <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
+                      <span className="text-xs font-bold text-purple-600 dark:text-purple-400">Antrian Masuk</span>
+                      <div className="w-8 h-8 rounded-lg bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-500 group-hover:scale-105 transition-transform">
+                        <Laptop className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <p className="font-heading font-extrabold text-lg sm:text-2xl text-purple-600 dark:text-purple-400 font-mono">
+                      {unassignedTicketsCount} <span className="text-xs text-neutral-500 dark:text-neutral-400 font-normal">Unit</span>
+                    </p>
+                    <p className="text-[11px] text-purple-500 dark:text-purple-400 font-semibold flex items-center gap-1">
+                      <span>Siap diambil teknisi &rarr;</span>
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {/* Total Omset (Owner & Super Admin Only) */}
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 shadow-sm space-y-2">
+                    <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
+                      <span className="text-xs font-medium">Total Omset Lunas</span>
+                      <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
+                        <DollarSign className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <p className="font-heading font-extrabold text-lg sm:text-2xl text-amber-600 dark:text-amber-400 font-mono">
+                      Rp {totalRevenue.toLocaleString('id-ID')}
+                    </p>
+                    <div className="flex items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+                      <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
+                      <span className="truncate">Laba: <strong className="text-neutral-800 dark:text-neutral-200 font-mono">Rp {netProfit.toLocaleString('id-ID')}</strong></span>
+                    </div>
+                  </div>
+
+                  {/* Active Repairs */}
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 shadow-sm space-y-2">
+                    <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
+                      <span className="text-xs font-medium">Sedang Dikerjakan</span>
+                      <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
+                        <Clock className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <p className="font-heading font-extrabold text-lg sm:text-2xl text-amber-600 dark:text-amber-400 font-mono">
+                      {activeServices} <span className="text-xs text-neutral-500 dark:text-neutral-400 font-normal">Unit</span>
+                    </p>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      {readyPickup} unit siap diambil customer
+                    </p>
+                  </div>
+
+                  {/* Completed Services */}
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 shadow-sm space-y-2">
+                    <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
+                      <span className="text-xs font-medium">Unit Sukses Selesai</span>
+                      <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-500">
+                        <CheckCircle2 className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <p className="font-heading font-extrabold text-lg sm:text-2xl text-emerald-600 dark:text-emerald-400 font-mono">
+                      {completedServices} <span className="text-xs text-neutral-500 dark:text-neutral-400 font-normal">Unit</span>
+                    </p>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      Kepuasan customer 99.4%
+                    </p>
+                  </div>
+
+                  {/* Active Technicians */}
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 shadow-sm space-y-2">
+                    <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
+                      <span className="text-xs font-medium">Teknisi Bertugas</span>
+                      <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
+                        <Users className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <p className="font-heading font-extrabold text-lg sm:text-2xl text-amber-600 dark:text-amber-400 font-mono">
+                      {availableTechnicians.length} <span className="text-xs text-neutral-500 dark:text-neutral-400 font-normal">Orang</span>
+                    </p>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      Staf / Teknisi terdaftar di sistem
+                    </p>
+                  </div>
+                </>
               )}
-
-              {/* Active Repairs */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 shadow-sm space-y-2">
-                <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
-                  <span className="text-xs font-medium">Sedang Dikerjakan</span>
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
-                    <Clock className="w-4 h-4" />
-                  </div>
-                </div>
-                <p className="font-heading font-extrabold text-lg sm:text-2xl text-amber-600 dark:text-amber-400 font-mono">
-                  {activeServices} <span className="text-xs text-neutral-500 dark:text-neutral-400 font-normal">Unit</span>
-                </p>
-                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                  {readyPickup} unit siap diambil customer
-                </p>
-              </div>
-
-              {/* Completed Services */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 shadow-sm space-y-2">
-                <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
-                  <span className="text-xs font-medium">Unit Sukses Selesai</span>
-                  <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-500">
-                    <CheckCircle2 className="w-4 h-4" />
-                  </div>
-                </div>
-                <p className="font-heading font-extrabold text-lg sm:text-2xl text-emerald-600 dark:text-emerald-400 font-mono">
-                  {completedServices} <span className="text-xs text-neutral-500 dark:text-neutral-400 font-normal">Unit</span>
-                </p>
-                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                  Kepuasan customer 99.4%
-                </p>
-              </div>
-
-              {/* Active Technicians */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 shadow-sm space-y-2">
-                <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
-                  <span className="text-xs font-medium">Teknisi Bertugas</span>
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
-                    <Users className="w-4 h-4" />
-                  </div>
-                </div>
-                <p className="font-heading font-extrabold text-lg sm:text-2xl text-amber-600 dark:text-amber-400 font-mono">
-                  {availableTechnicians.length} <span className="text-xs text-neutral-500 dark:text-neutral-400 font-normal">Orang</span>
-                </p>
-                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                  Staf / Teknisi terdaftar di sistem
-                </p>
-              </div>
-
             </div>
           )}
 
@@ -1554,9 +1666,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {activeTab === 'dashboard' && (
             <div className="space-y-4 sm:space-y-6">
               
-              {/* ZONA 1: MEJA KASIR & OPERASIONAL CEPAT (2 Action Cards Elegan 50% - 50%) */}
+              {/* ZONA 1: OPERASIONAL CEPAT */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                {/* 1. Intake Unit Baru */}
+                {/* 1. Intake Unit Baru (Both Admin & Tech) */}
                 <div
                   onClick={() => setIsWalkInModalOpen(true)}
                   className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-neutral-900 border border-amber-500/30 hover:border-amber-500/60 transition-all group cursor-pointer flex items-center justify-between shadow-xs"
@@ -1585,200 +1697,316 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
-                {/* 2. Kas Masuk Cepat / Bahan */}
-                <div
-                  onClick={() => setIsQuickCashModalOpen(true)}
-                  className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-emerald-500/5 to-neutral-900 border border-emerald-500/30 hover:border-emerald-500/60 transition-all group cursor-pointer flex items-center justify-between shadow-xs"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-500 text-black flex items-center justify-center font-bold shadow-md group-hover:scale-105 transition-transform shrink-0">
-                      <DollarSign className="w-5 h-5 stroke-[2.5]" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h4 className="font-heading font-bold text-xs sm:text-sm text-neutral-900 dark:text-white group-hover:text-emerald-400 transition-colors">
-                          Kas Masuk Cepat
-                        </h4>
-                        <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-semibold border border-emerald-500/30">
-                          Non-Tiket
-                        </span>
+                {/* 2. Kartu Kedua (Ambil Tiket untuk Teknisi, Kas Cepat untuk Admin) */}
+                {isTechnician ? (
+                  <div
+                    onClick={() => {
+                      setTechnicianFilter('all');
+                      setStatusFilter('pending');
+                      setActiveTab('tickets');
+                    }}
+                    className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-purple-500/10 via-purple-500/5 to-neutral-900 border border-purple-500/30 hover:border-purple-500/60 transition-all group cursor-pointer flex items-center justify-between shadow-xs"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center font-bold shadow-md group-hover:scale-105 transition-transform shrink-0">
+                        <Laptop className="w-5 h-5 stroke-[2.5]" />
                       </div>
-                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
-                        Bayar termaplastik Rp 20rb, pasta thermal, atau jasa kilat meja
-                      </p>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-heading font-bold text-xs sm:text-sm text-neutral-900 dark:text-white group-hover:text-purple-400 transition-colors">
+                            Ambil Tiket Servis
+                          </h4>
+                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-purple-500/20 text-purple-400 font-semibold border border-purple-500/30">
+                            {unassignedTicketsCount} Menunggu
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
+                          Pilih unit dari antrean masuk yang belum diambil teknisi
+                        </p>
+                      </div>
+                    </div>
+                    <div className="hidden sm:flex items-center gap-1 text-xs font-bold text-purple-400 group-hover:translate-x-1 transition-transform pl-2">
+                      <span>Lihat Antrean</span>
+                      <ArrowRight className="w-4 h-4" />
                     </div>
                   </div>
-                  <div className="hidden sm:flex items-center gap-1 text-xs font-bold text-emerald-400 group-hover:translate-x-1 transition-transform pl-2">
-                    <span>Catat</span>
-                    <ArrowRight className="w-4 h-4" />
+                ) : (
+                  <div
+                    onClick={() => setIsQuickCashModalOpen(true)}
+                    className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-emerald-500/5 to-neutral-900 border border-emerald-500/30 hover:border-emerald-500/60 transition-all group cursor-pointer flex items-center justify-between shadow-xs"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-500 text-black flex items-center justify-center font-bold shadow-md group-hover:scale-105 transition-transform shrink-0">
+                        <DollarSign className="w-5 h-5 stroke-[2.5]" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-heading font-bold text-xs sm:text-sm text-neutral-900 dark:text-white group-hover:text-emerald-400 transition-colors">
+                            Kas Masuk Cepat
+                          </h4>
+                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-semibold border border-emerald-500/30">
+                            Non-Tiket
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
+                          Bayar termaplastik Rp 20rb, pasta thermal, atau jasa kilat meja
+                        </p>
+                      </div>
+                    </div>
+                    <div className="hidden sm:flex items-center gap-1 text-xs font-bold text-emerald-400 group-hover:translate-x-1 transition-transform pl-2">
+                      <span>Catat</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
-              {/* ZONA 2: NAVIGASI MODUL WORKSHOP (Grid Simetris 8 Modul 4x2) */}
+              {/* ZONA 2: NAVIGASI MODUL WORKSHOP */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between px-1">
                   <span className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">
-                    Navigasi Modul Workshop
+                    {isTechnician ? 'Menu Kerja Teknisi' : 'Navigasi Modul Workshop'}
                   </span>
                   <span className="text-[10px] text-neutral-500">
-                    8 Modul Sistem Lengkap
+                    {isTechnician ? '4 Modul Utama Operasional' : '8 Modul Sistem Lengkap'}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
-                  {/* Modul 1: Tiket Servis */}
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('tickets')}
-                    className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-amber-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0 border border-amber-500/20 group-hover:scale-105 transition-transform">
-                      <Laptop className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-amber-500 transition-colors">
-                        Tiket Servis
-                      </span>
-                      <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
-                        {tickets.length} Tiket Terdata
-                      </span>
-                    </div>
-                  </button>
+                {isTechnician ? (
+                  /* Grid 4 Modul Khusus Teknisi */
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+                    {/* Modul 1: Tiket Servis */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('tickets')}
+                      className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-amber-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0 border border-amber-500/20 group-hover:scale-105 transition-transform">
+                        <Laptop className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-amber-500 transition-colors">
+                          Tiket Servis
+                        </span>
+                        <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
+                          {myActiveTicketsCount} Aktif Saya
+                        </span>
+                      </div>
+                    </button>
 
-                  {/* Modul 2: Kas & Pembayaran */}
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('payments')}
-                    className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-emerald-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0 border border-emerald-500/20 group-hover:scale-105 transition-transform">
-                      <CreditCard className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-emerald-400 transition-colors">
-                        Kas & Bayar
-                      </span>
-                      <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
-                        Riwayat Pembukuan
-                      </span>
-                    </div>
-                  </button>
+                    {/* Modul 2: Komisi Saya */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('commissions')}
+                      className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-blue-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0 border border-blue-500/20 group-hover:scale-105 transition-transform">
+                        <Users className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-blue-400 transition-colors">
+                          Komisi Saya
+                        </span>
+                        <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate font-mono">
+                          Rp {myTotalCommission.toLocaleString('id-ID')}
+                        </span>
+                      </div>
+                    </button>
 
-                  {/* Modul 3: Komisi Teknisi */}
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('commissions')}
-                    className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-blue-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0 border border-blue-500/20 group-hover:scale-105 transition-transform">
-                      <Users className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-blue-400 transition-colors">
-                        Komisi Teknisi
-                      </span>
-                      <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
-                        Alokasi & Bagi Hasil
-                      </span>
-                    </div>
-                  </button>
+                    {/* Modul 3: Katalog Layanan (Acuan Biaya / Estimasi) */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('services')}
+                      className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-amber-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0 border border-amber-500/20 group-hover:scale-105 transition-transform">
+                        <Wrench className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-amber-500 transition-colors">
+                          Katalog Layanan
+                        </span>
+                        <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
+                          Acuan Biaya Servis
+                        </span>
+                      </div>
+                    </button>
 
-                  {/* Modul 4: Katalog Layanan */}
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('services')}
-                    className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-amber-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0 border border-amber-500/20 group-hover:scale-105 transition-transform">
-                      <Wrench className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-amber-500 transition-colors">
-                        Layanan
-                      </span>
-                      <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
-                        Katalog Tarif Servis
-                      </span>
-                    </div>
-                  </button>
+                    {/* Modul 4: Portofolio Media / Reels */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('portfolios')}
+                      className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-pink-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-pink-500/10 text-pink-500 flex items-center justify-center shrink-0 border border-pink-500/20 group-hover:scale-105 transition-transform">
+                        <Instagram className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-pink-400 transition-colors">
+                          Portofolio
+                        </span>
+                        <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
+                          Dokumentasi Unit
+                        </span>
+                      </div>
+                    </button>
+                  </div>
+                ) : (
+                  /* Grid 8 Modul Lengkap untuk Super Admin / Owner */
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+                    {/* Modul 1: Tiket Servis */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('tickets')}
+                      className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-amber-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0 border border-amber-500/20 group-hover:scale-105 transition-transform">
+                        <Laptop className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-amber-500 transition-colors">
+                          Tiket Servis
+                        </span>
+                        <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
+                          {tickets.length} Tiket Terdata
+                        </span>
+                      </div>
+                    </button>
 
-                  {/* Modul 5: Portofolio Media */}
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('portfolios')}
-                    className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-pink-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-pink-500/10 text-pink-500 flex items-center justify-center shrink-0 border border-pink-500/20 group-hover:scale-105 transition-transform">
-                      <Instagram className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-pink-400 transition-colors">
-                        Portofolio
-                      </span>
-                      <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
-                        Reels & Dokumentasi
-                      </span>
-                    </div>
-                  </button>
+                    {/* Modul 2: Kas & Pembayaran */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('payments')}
+                      className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-emerald-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0 border border-emerald-500/20 group-hover:scale-105 transition-transform">
+                        <CreditCard className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-emerald-400 transition-colors">
+                          Kas & Bayar
+                        </span>
+                        <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
+                          Riwayat Pembukuan
+                        </span>
+                      </div>
+                    </button>
 
-                  {/* Modul 6: FAQ */}
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('faq')}
-                    className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-purple-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-500 flex items-center justify-center shrink-0 border border-purple-500/20 group-hover:scale-105 transition-transform">
-                      <HelpCircle className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-purple-400 transition-colors">
-                        FAQ Bantuan
-                      </span>
-                      <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
-                        Tanya Jawab Pelanggan
-                      </span>
-                    </div>
-                  </button>
+                    {/* Modul 3: Komisi Teknisi */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('commissions')}
+                      className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-blue-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0 border border-blue-500/20 group-hover:scale-105 transition-transform">
+                        <Users className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-blue-400 transition-colors">
+                          Komisi Teknisi
+                        </span>
+                        <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
+                          Alokasi & Bagi Hasil
+                        </span>
+                      </div>
+                    </button>
 
-                  {/* Modul 7: Cetak Laporan Keuangan */}
-                  <button
-                    type="button"
-                    onClick={() => setIsPrintModalOpen(true)}
-                    className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-cyan-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-cyan-500/10 text-cyan-500 flex items-center justify-center shrink-0 border border-cyan-500/20 group-hover:scale-105 transition-transform">
-                      <FileText className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-cyan-400 transition-colors">
-                        Cetak Laporan
-                      </span>
-                      <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
-                        Laporan Resmi Bengkel
-                      </span>
-                    </div>
-                  </button>
+                    {/* Modul 4: Katalog Layanan */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('services')}
+                      className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-amber-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0 border border-amber-500/20 group-hover:scale-105 transition-transform">
+                        <Wrench className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-amber-500 transition-colors">
+                          Layanan
+                        </span>
+                        <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
+                          Katalog Tarif Servis
+                        </span>
+                      </div>
+                    </button>
 
-                  {/* Modul 8: Pengaturan Bisnis */}
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('settings')}
-                    className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-amber-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-400 flex items-center justify-center shrink-0 border border-neutral-200 dark:border-neutral-700 group-hover:scale-105 transition-transform">
-                      <Settings className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-amber-500 transition-colors">
-                        Pengaturan
-                      </span>
-                      <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
-                        Bank, QRIS & Staf
-                      </span>
-                    </div>
-                  </button>
-                </div>
+                    {/* Modul 5: Portofolio Media */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('portfolios')}
+                      className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-pink-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-pink-500/10 text-pink-500 flex items-center justify-center shrink-0 border border-pink-500/20 group-hover:scale-105 transition-transform">
+                        <Instagram className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-pink-400 transition-colors">
+                          Portofolio
+                        </span>
+                        <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
+                          Reels & Dokumentasi
+                        </span>
+                      </div>
+                    </button>
+
+                    {/* Modul 6: FAQ */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('faq')}
+                      className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-purple-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-500 flex items-center justify-center shrink-0 border border-purple-500/20 group-hover:scale-105 transition-transform">
+                        <HelpCircle className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-purple-400 transition-colors">
+                          FAQ Bantuan
+                        </span>
+                        <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
+                          Tanya Jawab Pelanggan
+                        </span>
+                      </div>
+                    </button>
+
+                    {/* Modul 7: Cetak Laporan Keuangan */}
+                    <button
+                      type="button"
+                      onClick={() => setIsPrintModalOpen(true)}
+                      className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-cyan-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-cyan-500/10 text-cyan-500 flex items-center justify-center shrink-0 border border-cyan-500/20 group-hover:scale-105 transition-transform">
+                        <FileText className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-cyan-400 transition-colors">
+                          Cetak Laporan
+                        </span>
+                        <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
+                          Laporan Resmi Bengkel
+                        </span>
+                      </div>
+                    </button>
+
+                    {/* Modul 8: Pengaturan Bisnis */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('settings')}
+                      className="p-3 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-800 hover:border-amber-500/40 text-left transition-all group cursor-pointer flex items-center gap-3 shadow-xs"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-400 flex items-center justify-center shrink-0 border border-neutral-200 dark:border-neutral-700 group-hover:scale-105 transition-transform">
+                        <Settings className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold text-xs text-neutral-900 dark:text-white block truncate group-hover:text-amber-500 transition-colors">
+                          Pengaturan
+                        </span>
+                        <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
+                          Bank, QRIS & Staf
+                        </span>
+                      </div>
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Financial Summary & Categories & Pipeline Grid */}
@@ -2335,6 +2563,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             tickets={tickets}
             staffUsers={staffList}
             companyInfo={safeCompany}
+            currentStaffUser={currentStaffUser}
           />
         </div>
       )}

@@ -1278,7 +1278,7 @@ async function startServer() {
   // =========================================================================
   // 4.1 DIRECT NON-TICKET TRANSACTIONS (KAS MASUK MEJA KASIR & CONSUMABLES)
   // =========================================================================
-  app.get('/api/direct-transactions', async (req, res) => {
+  app.get('/api/direct-transactions', requireAdmin, async (req, res) => {
     try {
       const [rows]: any = await pool.query('SELECT data FROM lutech_direct_transactions ORDER BY created_at DESC LIMIT 500');
       const list = rows.map((r: any) => typeof r.data === 'string' ? JSON.parse(r.data) : r.data);
@@ -1289,7 +1289,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/direct-transactions', requireAuth, async (req, res) => {
+  app.post('/api/direct-transactions', requireAdmin, async (req, res) => {
     try {
       const tx = req.body;
       if (!tx.id) {
@@ -1332,7 +1332,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/direct-transactions/:id', requireAuth, async (req, res) => {
+  app.delete('/api/direct-transactions/:id', requireAdmin, async (req, res) => {
     try {
       const { id } = req.params;
       await pool.query('DELETE FROM lutech_direct_transactions WHERE id = ?', [id]);

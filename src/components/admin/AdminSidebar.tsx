@@ -55,10 +55,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       badge: pendingActionCount > 0 ? `! ${pendingActionCount} Aksi` : (ticketsCount > 0 ? `${ticketsCount}` : undefined),
       badgeColor: pendingActionCount > 0 ? 'bg-amber-500 text-neutral-950 font-extrabold animate-pulse' : undefined
     },
-    { id: 'analytics', label: 'Grafik & Analitik', icon: BarChart3 },
-    { id: 'commissions', label: 'Komisi Teknisi', icon: Award },
+    { id: 'analytics', label: 'Grafik & Analitik', icon: BarChart3, adminOnly: true },
+    { id: 'commissions', label: isTechnicianOnly ? 'Komisi Saya' : 'Komisi Teknisi', icon: Award },
     { id: 'payments', label: 'Pembukuan Kas', icon: CreditCard, adminOnly: true },
-    { id: 'services', label: 'Katalog Layanan', icon: Wrench, adminOnly: true },
+    { id: 'services', label: 'Katalog Layanan', icon: Wrench },
     { id: 'portfolios', label: 'Portofolio Reels', icon: Instagram },
     { id: 'faq', label: 'Kelola FAQ', icon: HelpCircle, adminOnly: true },
     { id: 'settings', label: 'Pengaturan Toko', icon: Settings, adminOnly: true },

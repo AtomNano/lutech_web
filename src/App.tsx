@@ -41,7 +41,44 @@ import { isVideoUrl } from './utils/media';
 
 export function App() {
   const { loading, companyInfo, tickets, portfolios, services, technicians, refreshAllData } = useAppData();
-  const [currentView, setCurrentView] = useState<'home' | 'booking' | 'tracking' | 'portfolio' | 'services' | 'admin'>('home');
+  // Intelligent initial view from URL hash, params, or persisted session
+  const [currentView, setCurrentView] = useState<'home' | 'booking' | 'tracking' | 'portfolio' | 'services' | 'admin'>(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        const hash = window.location.hash.toLowerCase();
+        const pathname = window.location.pathname.toLowerCase();
+        const viewParam = (params.get('view') || '').toLowerCase();
+
+        if (hash === '#admin' || hash.startsWith('#admin') || pathname === '/admin' || viewParam === 'admin') {
+          return 'admin';
+        }
+        if (params.get('track') || params.get('ticket') || params.get('id')) {
+          return 'tracking';
+        }
+        if (pathname.includes('/booking') || params.has('booking') || viewParam === 'booking') {
+          return 'booking';
+        }
+        if (pathname.includes('/portfolio') || viewParam === 'portfolio') {
+          return 'portfolio';
+        }
+        if (pathname.includes('/services') || viewParam === 'services') {
+          return 'services';
+        }
+
+        // If user is already authenticated as staff, stay in admin view upon page refresh
+        const savedSession = StorageService.getAuthSession();
+        const lastView = sessionStorage.getItem('lutek_active_view');
+        if (savedSession && (lastView === 'admin' || !lastView)) {
+          return 'admin';
+        }
+        if (lastView && ['home', 'booking', 'tracking', 'portfolio', 'services', 'admin'].includes(lastView)) {
+          return lastView as any;
+        }
+      }
+    } catch (_) {}
+    return 'home';
+  });
   
   // Tracking query passed from Hero / Navbar
   const [searchTicketId, setSearchTicketId] = useState<string>('');
@@ -61,12 +98,26 @@ export function App() {
   const [currentStaffUser, setCurrentStaffUser] = useState<StaffUser | null>(() => StorageService.getAuthSession());
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => !!StorageService.getAuthSession());
 
+  // Keep URL hash & sessionStorage in sync with currentView to prevent losing view on refresh
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('lutek_active_view', currentView);
+      if (currentView === 'admin') {
+        if (!window.location.hash.toLowerCase().includes('admin') && !window.location.search.toLowerCase().includes('view=admin')) {
+          window.history.replaceState(null, '', '#admin');
+        }
+      } else if (window.location.hash === '#admin') {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    } catch (_) {}
+  }, [currentView]);
+
   // Auto record visitor view on mount
   useEffect(() => {
     StorageService.recordVisitor();
   }, []);
 
-  // Auto detect direct ticket tracking, booking, or walk-in intake link from URL
+  // Auto detect direct ticket tracking, booking, admin, or walk-in intake link from URL
   useEffect(() => {
     const handleUrlRoute = () => {
       try {
@@ -96,9 +147,17 @@ export function App() {
           }
         }
 
+        // Direct Admin Route Check from URL (#admin, ?view=admin, /admin)
+        const hash = window.location.hash.toLowerCase();
+        const pathname = window.location.pathname.toLowerCase();
+        const viewParam = (params.get('view') || '').toLowerCase();
+        if (hash === '#admin' || hash.startsWith('#admin') || pathname === '/admin' || viewParam === 'admin') {
+          setCurrentView('admin');
+          return;
+        }
+
         // Direct Walk-In POS / Intake Form Link (?form=walkin, ?walkin=true, ?intake=true, /walkin, /intake, /pos)
         const formParam = (params.get('form') || params.get('intake') || params.get('walkin') || '').toLowerCase();
-        const pathname = window.location.pathname.toLowerCase();
 
         if (
           formParam === 'walkin' || 
@@ -135,6 +194,10 @@ export function App() {
     setCurrentStaffUser(user);
     setIsAdminAuthenticated(true);
     setCurrentView('admin');
+    try {
+      window.history.replaceState(null, '', '#admin');
+      sessionStorage.setItem('lutek_active_view', 'admin');
+    } catch (_) {}
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -143,6 +206,10 @@ export function App() {
     FirebaseService.logoutStaff().catch(e => console.error(e));
     setCurrentStaffUser(null);
     setIsAdminAuthenticated(false);
+    try {
+      sessionStorage.removeItem('lutek_active_view');
+      window.history.replaceState(null, '', window.location.pathname);
+    } catch (_) {}
     setCurrentView('home');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };

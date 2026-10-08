@@ -22,37 +22,44 @@ interface TechnicianCommissionTabProps {
   tickets: ServiceTicket[];
   staffUsers: StaffUser[];
   companyInfo: CompanyInfo;
+  currentStaffUser?: StaffUser | null;
 }
 
 export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = ({
   tickets,
   staffUsers,
-  companyInfo
+  companyInfo,
+  currentStaffUser
 }) => {
-  const [selectedTech, setSelectedTech] = useState<string>('all');
+  const isTechnicianOnly = currentStaffUser?.role === 'technician';
+  const defaultTech = isTechnicianOnly && currentStaffUser?.name ? currentStaffUser.name : 'all';
+  const [selectedTech, setSelectedTech] = useState<string>(defaultTech);
   const [filterPeriod, setFilterPeriod] = useState<'all' | 'completed' | 'paid'>('all');
   const slipPrintRef = useRef<HTMLDivElement>(null);
 
+  // If role is technician, strictly ensure they only view their own tickets
+  const activeSelectedTech = isTechnicianOnly && currentStaffUser?.name ? currentStaffUser.name : selectedTech;
+
   // Filter tickets
   const filteredTickets = tickets.filter(t => {
-    const isTechMatch = selectedTech === 'all' 
+    const isTechMatch = activeSelectedTech === 'all' 
       ? true 
-      : ((t.assignedTechnician || t.technicianName) === selectedTech || 
-         (Array.isArray(t.commissionAllocations) && t.commissionAllocations.some(a => a.technicianName === selectedTech)));
+      : ((t.assignedTechnician || t.technicianName) === activeSelectedTech || 
+         (Array.isArray(t.commissionAllocations) && t.commissionAllocations.some(a => a.technicianName === activeSelectedTech)));
     if (!isTechMatch) return false;
     if (filterPeriod === 'completed' && t.status !== 'completed') return false;
     if (filterPeriod === 'paid' && t.paymentStatus !== 'paid') return false;
     return true;
   });
 
-  // Calculate technician commission for a specific ticket with selectedTech context
+  // Calculate technician commission for a specific ticket with activeSelectedTech context
   const getTicketTechCommission = (t: ServiceTicket) => {
     const labor = t.laborFee || t.serviceFee || Math.max(0, (t.totalFee || 0) - (t.sparepartCost || 0));
     if (Array.isArray(t.commissionAllocations) && t.commissionAllocations.length > 0) {
-      if (selectedTech === 'all') {
+      if (activeSelectedTech === 'all') {
         return t.commissionAllocations.reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
       }
-      const match = t.commissionAllocations.find(a => a.technicianName === selectedTech);
+      const match = t.commissionAllocations.find(a => a.technicianName === activeSelectedTech);
       if (match) return Number(match.amount) || 0;
     }
     return typeof t.technicianCommission === 'number' ? t.technicianCommission : Math.round(labor * 0.5);
@@ -215,10 +222,12 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
           <div>
             <h2 className="font-heading font-black text-lg text-neutral-900 dark:text-white flex items-center gap-2">
               <Users className="w-5 h-5 text-amber-500" />
-              <span>Sistem Pembagian Jasa & Komisi Teknisi</span>
+              <span>{isTechnicianOnly ? 'Rekap Hak Komisi Saya' : 'Sistem Pembagian Jasa & Komisi Teknisi'}</span>
             </h2>
             <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5">
-              Pemisahan transparan antara modal belanja sparepart toko dengan hak jasa penuh masing-masing teknisi pelaksana.
+              {isTechnicianOnly 
+                ? `Lacak perolehan hak komisi dan cetak slip pengerjaan servis atas nama ${currentStaffUser?.name || 'Anda'}.`
+                : 'Pemisahan transparan antara modal belanja sparepart toko dengan hak jasa penuh masing-masing teknisi pelaksana.'}
             </p>
           </div>
 
@@ -236,7 +245,7 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
               className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-black text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
             >
               <Printer className="w-4 h-4" />
-              <span>Cetak Rekap / Slip PDF</span>
+              <span>{isTechnicianOnly ? 'Cetak Slip Komisi Saya' : 'Cetak Rekap / Slip PDF'}</span>
             </button>
           </div>
         </div>
@@ -245,65 +254,107 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
         <div className="p-3.5 rounded-xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/30 text-xs flex items-start gap-2.5">
           <ShieldCheck className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
           <div className="leading-relaxed">
-            <p className="font-bold text-amber-800 dark:text-amber-300">Sistem Pemisahan Komisi & Laba Bersih Workshop LUTECH:</p>
+            <p className="font-bold text-amber-800 dark:text-amber-300">
+              {isTechnicianOnly ? 'Ketentuan Hak Komisi Teknisi LUTECH:' : 'Sistem Pemisahan Komisi & Laba Bersih Workshop LUTECH:'}
+            </p>
             <p className="text-[11px] text-neutral-700 dark:text-neutral-300 mt-0.5">
-              Dari setiap tiket servis, uang dipisahkan secara transparan ke 3 pos keuangan: <strong>Modal Part (HPP)</strong> kembali 100% ke kas toko, <strong>Hak Komisi Teknisi</strong> dialokasikan sesuai nominal kustom per tiket (default 50% jasa servis), dan <strong>Laba Bersih Toko/Owner</strong> otomatis diamankan ke kas usaha untuk operasional dan laba bisnis.
+              {isTechnicianOnly
+                ? 'Komisi dihitung berdasarkan porsi bagi hasil jasa servis dari setiap tiket unit yang Anda selesaikan. Komisi dapat dicairkan atau direkap berkala sesuai kesepakatan bengkel.'
+                : 'Dari setiap tiket servis, uang dipisahkan secara transparan ke 3 pos keuangan: Modal Part (HPP) kembali 100% ke kas toko, Hak Komisi Teknisi dialokasikan sesuai nominal kustom per tiket (default 50% jasa servis), dan Laba Bersih Toko/Owner otomatis diamankan ke kas usaha untuk operasional dan laba bisnis.'}
             </p>
           </div>
         </div>
       </div>
 
       {/* Aggregate Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xs">
-          <span className="text-[10px] font-bold uppercase text-neutral-500">Total Hak Komisi Teknisi</span>
-          <p className="font-mono font-black text-xl text-blue-600 dark:text-blue-400 mt-1">
-            {formatRp(totalTechCommission)}
-          </p>
-          <span className="text-[10px] text-neutral-500">Upah riil pengerjaan teknisi</span>
-        </div>
+      {isTechnicianOnly ? (
+        /* Technician-Only Personal Cards (No company profits / parts cost exposed) */
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-blue-500/30 bg-blue-500/5 shadow-xs">
+            <span className="text-[10px] font-bold uppercase text-blue-600 dark:text-blue-400">Total Hak Komisi Saya</span>
+            <p className="font-mono font-black text-2xl text-blue-600 dark:text-blue-400 mt-1">
+              {formatRp(totalTechCommission)}
+            </p>
+            <span className="text-[10px] text-neutral-500">Akumulasi komisi tiket yang Anda tangani</span>
+          </div>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-emerald-500/30 bg-emerald-500/5 shadow-xs">
-          <span className="text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400">Laba Bersih Toko (Kas Usaha)</span>
-          <p className="font-mono font-black text-xl text-emerald-600 dark:text-emerald-400 mt-1">
-            {formatRp(totalWorkshopProfit)}
-          </p>
-          <span className="text-[10px] text-emerald-600 dark:text-emerald-500 font-semibold">Profit owner & operasional toko</span>
-        </div>
+          <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xs">
+            <span className="text-[10px] font-bold uppercase text-neutral-500">Unit Yang Dikerjakan</span>
+            <p className="font-mono font-black text-2xl text-neutral-900 dark:text-white mt-1">
+              {filteredTickets.length} <span className="text-sm font-normal text-neutral-500">Unit</span>
+            </p>
+            <span className="text-[10px] text-neutral-500">Total tiket ditugaskan ke Anda</span>
+          </div>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xs">
-          <span className="text-[10px] font-bold uppercase text-neutral-500">Modal Sparepart Toko</span>
-          <p className="font-mono font-black text-xl text-red-600 dark:text-red-400 mt-1">
-            {formatRp(totalSpareparts)}
-          </p>
-          <span className="text-[10px] text-neutral-500">Pengganti modal belanja toko</span>
+          <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-emerald-500/30 bg-emerald-500/5 shadow-xs">
+            <span className="text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400">Unit Sukses Selesai</span>
+            <p className="font-mono font-black text-2xl text-emerald-600 dark:text-emerald-400 mt-1">
+              {filteredTickets.filter(t => t.status === 'completed').length} <span className="text-sm font-normal text-neutral-500">Unit</span>
+            </p>
+            <span className="text-[10px] text-emerald-600 dark:text-emerald-500 font-semibold">Unit rampung & komisi valid</span>
+          </div>
         </div>
+      ) : (
+        /* Super Admin Full Business Aggregate Cards */
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xs">
+            <span className="text-[10px] font-bold uppercase text-neutral-500">Total Hak Komisi Teknisi</span>
+            <p className="font-mono font-black text-xl text-blue-600 dark:text-blue-400 mt-1">
+              {formatRp(totalTechCommission)}
+            </p>
+            <span className="text-[10px] text-neutral-500">Upah riil pengerjaan teknisi</span>
+          </div>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xs">
-          <span className="text-[10px] font-bold uppercase text-neutral-500">Total Omset Kotor</span>
-          <p className="font-mono font-black text-xl text-neutral-900 dark:text-white mt-1">
-            {formatRp(totalGrossRevenue)}
-          </p>
-          <span className="text-[10px] text-neutral-500">{filteredTickets.length} Unit Terfilter</span>
+          <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-emerald-500/30 bg-emerald-500/5 shadow-xs">
+            <span className="text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400">Laba Bersih Toko (Kas Usaha)</span>
+            <p className="font-mono font-black text-xl text-emerald-600 dark:text-emerald-400 mt-1">
+              {formatRp(totalWorkshopProfit)}
+            </p>
+            <span className="text-[10px] text-emerald-600 dark:text-emerald-500 font-semibold">Profit owner & operasional toko</span>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xs">
+            <span className="text-[10px] font-bold uppercase text-neutral-500">Modal Sparepart Toko</span>
+            <p className="font-mono font-black text-xl text-red-600 dark:text-red-400 mt-1">
+              {formatRp(totalSpareparts)}
+            </p>
+            <span className="text-[10px] text-neutral-500">Pengganti modal belanja toko</span>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xs">
+            <span className="text-[10px] font-bold uppercase text-neutral-500">Total Omset Kotor</span>
+            <p className="font-mono font-black text-xl text-neutral-900 dark:text-white mt-1">
+              {formatRp(totalGrossRevenue)}
+            </p>
+            <span className="text-[10px] text-neutral-500">{filteredTickets.length} Unit Terfilter</span>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
         <div className="flex flex-wrap items-center gap-2">
-          <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400">Pilih Teknisi:</label>
-          <select
-            value={selectedTech}
-            onChange={(e) => setSelectedTech(e.target.value)}
-            className="px-3 py-1.5 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 text-xs text-neutral-900 dark:text-white focus:outline-none"
-          >
-            <option value="all">Semua Teknisi ({Object.keys(techSummary).length})</option>
-            {techNames.map(name => (
-              <option key={name} value={name}>
-                {name} ({techSummary[name]?.unitCount || 0} unit - {formatRp(techSummary[name]?.totalLabor || 0)})
-              </option>
-            ))}
-          </select>
+          {!isTechnicianOnly ? (
+            <>
+              <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400">Pilih Teknisi:</label>
+              <select
+                value={selectedTech}
+                onChange={(e) => setSelectedTech(e.target.value)}
+                className="px-3 py-1.5 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 text-xs text-neutral-900 dark:text-white focus:outline-none"
+              >
+                <option value="all">Semua Teknisi ({Object.keys(techSummary).length})</option>
+                {techNames.map(name => (
+                  <option key={name} value={name}>
+                    {name} ({techSummary[name]?.unitCount || 0} unit - {formatRp(techSummary[name]?.totalLabor || 0)})
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : (
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-500/10 border border-blue-500/30 text-xs text-blue-400 font-bold">
+              <span>Teknisi: {currentStaffUser?.name}</span>
+            </div>
+          )}
 
           <select
             value={filterPeriod}
@@ -321,62 +372,64 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
         </span>
       </div>
 
-      {/* Technician Cards Overview */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {Object.entries(techSummary).map(([name, data]) => {
-          const isSelected = selectedTech === name;
-          return (
-            <div 
-              key={name} 
-              onClick={() => setSelectedTech(isSelected ? 'all' : name)}
-              className={`p-5 rounded-2xl bg-white dark:bg-neutral-900 border transition-all cursor-pointer space-y-3 ${
-                isSelected 
-                  ? 'border-amber-500 ring-2 ring-amber-500/20' 
-                  : 'border-neutral-200 dark:border-neutral-800 hover:border-amber-500/40'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold flex items-center justify-center text-sm">
-                    {name.charAt(0).toUpperCase()}
+      {/* Technician Cards Overview (Super Admin Only) */}
+      {!isTechnicianOnly && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {Object.entries(techSummary).map(([name, data]) => {
+            const isSelected = selectedTech === name;
+            return (
+              <div 
+                key={name} 
+                onClick={() => setSelectedTech(isSelected ? 'all' : name)}
+                className={`p-5 rounded-2xl bg-white dark:bg-neutral-900 border transition-all cursor-pointer space-y-3 ${
+                  isSelected 
+                    ? 'border-amber-500 ring-2 ring-amber-500/20' 
+                    : 'border-neutral-200 dark:border-neutral-800 hover:border-amber-500/40'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold flex items-center justify-center text-sm">
+                      {name.charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <h3 className="font-heading font-bold text-sm text-neutral-950 dark:text-white">{name}</h3>
+                      <p className="text-[11px] text-neutral-500">Teknisi Penanggung Jawab</p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="font-heading font-bold text-sm text-neutral-950 dark:text-white">{name}</h3>
-                    <p className="text-[11px] text-neutral-500">Teknisi Penanggung Jawab</p>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300">
+                    {data.unitCount} Unit
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-1.5 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-neutral-500">Hak Komisi Teknisi:</span>
+                    <span className="font-mono font-bold text-blue-600 dark:text-blue-400">{formatRp(data.totalCommission)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-neutral-500">Laba Toko dari Jasa:</span>
+                    <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">{formatRp(data.totalWorkshopProfit)}</span>
+                  </div>
+                  <div className="flex justify-between text-neutral-500">
+                    <span>Part Digunakan:</span>
+                    <span className="font-mono">{formatRp(data.totalParts)}</span>
+                  </div>
+                  <div className="flex justify-between pt-1 border-t border-neutral-200 dark:border-neutral-800 font-semibold">
+                    <span className="text-neutral-700 dark:text-neutral-300">Total Transaksi:</span>
+                    <span className="font-mono text-neutral-900 dark:text-white">{formatRp(data.totalGross)}</span>
                   </div>
                 </div>
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300">
-                  {data.unitCount} Unit
-                </span>
-              </div>
 
-              <div className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-1.5 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-neutral-500">Hak Komisi Teknisi:</span>
-                  <span className="font-mono font-bold text-blue-600 dark:text-blue-400">{formatRp(data.totalCommission)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-neutral-500">Laba Toko dari Jasa:</span>
-                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">{formatRp(data.totalWorkshopProfit)}</span>
-                </div>
-                <div className="flex justify-between text-neutral-500">
-                  <span>Part Digunakan:</span>
-                  <span className="font-mono">{formatRp(data.totalParts)}</span>
-                </div>
-                <div className="flex justify-between pt-1 border-t border-neutral-200 dark:border-neutral-800 font-semibold">
-                  <span className="text-neutral-700 dark:text-neutral-300">Total Transaksi:</span>
-                  <span className="font-mono text-neutral-900 dark:text-white">{formatRp(data.totalGross)}</span>
+                <div className="text-[11px] text-neutral-400 flex items-center justify-between">
+                  <span>{data.completedCount} unit telah selesai</span>
+                  <span className="text-amber-500 font-medium">Klik untuk filter</span>
                 </div>
               </div>
-
-              <div className="text-[11px] text-neutral-400 flex items-center justify-between">
-                <span>{data.completedCount} unit telah selesai</span>
-                <span className="text-amber-500 font-medium">Klik untuk filter</span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Itemized Table of Handled Tickets */}
       <div className="p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 space-y-4">
@@ -398,7 +451,9 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
                 <th className="py-2.5 px-3 text-right">Sparepart</th>
                 <th className="py-2.5 px-3 text-right">Total Jasa</th>
                 <th className="py-2.5 px-3 text-right">Komisi Teknisi</th>
-                <th className="py-2.5 px-3 text-right">Laba Toko</th>
+                {!isTechnicianOnly && (
+                  <th className="py-2.5 px-3 text-right">Laba Toko</th>
+                )}
                 <th className="py-2.5 px-3 text-right">Total Biaya</th>
                 <th className="py-2.5 px-3 text-center">Status</th>
               </tr>
@@ -459,9 +514,11 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
                     <td className="py-3 px-3 text-right font-mono font-bold text-blue-600 dark:text-blue-400">
                       {formatRp(comm)}
                     </td>
-                    <td className="py-3 px-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                      {formatRp(profit)}
-                    </td>
+                    {!isTechnicianOnly && (
+                      <td className="py-3 px-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                        {formatRp(profit)}
+                      </td>
+                    )}
                     <td className="py-3 px-3 text-right font-mono font-bold text-neutral-900 dark:text-white">
                       {formatRp(t.totalFee || 0)}
                     </td>
@@ -515,23 +572,29 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
           </div>
 
           {/* Aggregates Box */}
-          <div className="grid grid-cols-4 gap-3 p-4 rounded-xl bg-neutral-50 border border-neutral-300 text-center">
+          <div className={`grid gap-3 p-4 rounded-xl bg-neutral-50 border border-neutral-300 text-center ${
+            isTechnicianOnly ? 'grid-cols-2' : 'grid-cols-4'
+          }`}>
             <div>
-              <span className="text-[10px] uppercase font-bold text-neutral-500">Total Komisi Teknisi</span>
+              <span className="text-[10px] uppercase font-bold text-neutral-500">Total Komisi Hak Saya</span>
               <p className="font-mono font-black text-base text-blue-700 mt-0.5">{formatRp(totalTechCommission)}</p>
             </div>
             <div>
-              <span className="text-[10px] uppercase font-bold text-neutral-500">Laba Bersih Toko</span>
-              <p className="font-mono font-black text-base text-emerald-700 mt-0.5">{formatRp(totalWorkshopProfit)}</p>
+              <span className="text-[10px] uppercase font-bold text-neutral-500">Jumlah Unit Tiket</span>
+              <p className="font-mono font-black text-base text-neutral-900 mt-0.5">{filteredTickets.length} Unit</p>
             </div>
-            <div>
-              <span className="text-[10px] uppercase font-bold text-neutral-500">Modal Sparepart</span>
-              <p className="font-mono font-black text-base text-red-600 mt-0.5">{formatRp(totalSpareparts)}</p>
-            </div>
-            <div>
-              <span className="text-[10px] uppercase font-bold text-neutral-500">Total Omset</span>
-              <p className="font-mono font-black text-base text-neutral-900 mt-0.5">{formatRp(totalGrossRevenue)}</p>
-            </div>
+            {!isTechnicianOnly && (
+              <>
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-neutral-500">Laba Bersih Toko</span>
+                  <p className="font-mono font-black text-base text-emerald-700 mt-0.5">{formatRp(totalWorkshopProfit)}</p>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-neutral-500">Modal Sparepart</span>
+                  <p className="font-mono font-black text-base text-red-600 mt-0.5">{formatRp(totalSpareparts)}</p>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Table */}
@@ -544,8 +607,10 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
                 <th className="py-2 px-2">Teknisi</th>
                 <th className="py-2 px-2 text-right">Sparepart</th>
                 <th className="py-2 px-2 text-right">Total Jasa</th>
-                <th className="py-2 px-2 text-right">Komisi Teknisi</th>
-                <th className="py-2 px-2 text-right">Laba Toko</th>
+                <th className="py-2 px-2 text-right">Komisi</th>
+                {!isTechnicianOnly && (
+                  <th className="py-2 px-2 text-right">Laba Toko</th>
+                )}
                 <th className="py-2 px-2 text-center">Status</th>
               </tr>
             </thead>
@@ -574,7 +639,9 @@ export const TechnicianCommissionTab: React.FC<TechnicianCommissionTabProps> = (
                     <td className="py-2 px-2 text-right font-mono">{formatRp(parts)}</td>
                     <td className="py-2 px-2 text-right font-mono">{formatRp(labor)}</td>
                     <td className="py-2 px-2 text-right font-mono font-bold text-blue-700">{formatRp(comm)}</td>
-                    <td className="py-2 px-2 text-right font-mono font-bold text-emerald-700">{formatRp(profit)}</td>
+                    {!isTechnicianOnly && (
+                      <td className="py-2 px-2 text-right font-mono font-bold text-emerald-700">{formatRp(profit)}</td>
+                    )}
                     <td className="py-2 px-2 text-center uppercase text-[9px] font-bold">{t.paymentStatus === 'paid' ? 'Lunas' : 'Belum'}</td>
                   </tr>
                 );
