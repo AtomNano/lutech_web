@@ -97,6 +97,13 @@ export interface ServiceTicket {
   deviceBrand: string; // e.g. "Asus ROG", "Lenovo ThinkPad", "Custom Gaming PC"
   deviceModel?: string;
   deviceSerial?: string;
+  devicePassword?: string; // PIN / Sandi Windows / Mac / Layar Kunci untuk QC Testing
+  accessories?: string[]; // Kelengkapan unit: Charger, Adaptor, Tas, Dus, Kabel, Mouse, dll.
+  deviceSpecs?: string; // Ringkasan spesifikasi (misal: "Core i5-1135G7, RAM 16GB, SSD 512GB")
+  processor?: string;
+  ram?: string;
+  storage?: string;
+  graphicsCard?: string;
   serviceCategory?: ServiceCategory;
   category?: string;
   problemDescription?: string;
@@ -297,4 +304,27 @@ export interface StaffUser {
   phone: string;
   password?: string;
   lastLogin?: string;
+}
+
+export type ProjectDivision = 'iot' | 'code';
+export type ProjectInquiryStatus = 'new' | 'discussing' | 'quoted' | 'in_progress' | 'completed' | 'cancelled';
+
+export interface ProjectInquiry {
+  id: string;
+  division: ProjectDivision;
+  customerName: string;
+  customerPhone: string;
+  customerEmail?: string;
+  organization?: string; // Kampus / Instansi / Perusahaan
+  projectTitle: string;
+  category: string; // e.g., 'Tugas Akhir / Skripsi', 'Riset Lab', 'Web App / SaaS', etc.
+  platformOrStack: string; // e.g., 'ESP32 + MQTT' or 'React + Node.js'
+  budgetRange: string;
+  deadline?: string;
+  description: string;
+  status: ProjectInquiryStatus;
+  adminNotes?: string;
+  quotedPrice?: number;
+  createdAt: string;
+  updatedAt?: string;
 }

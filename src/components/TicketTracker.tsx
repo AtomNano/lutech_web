@@ -31,7 +31,10 @@ import {
   Hourglass,
   Zap,
   Play,
-  Camera
+  Camera,
+  Laptop,
+  Package,
+  Cpu
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { CompanyInfo, ServiceTicket, TicketStatus } from '../types';
@@ -626,7 +629,7 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                     </button>
                   </div>
                   <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-neutral-950 dark:text-white mt-1">
-                    {ticket.deviceBrand}
+                    {ticket.deviceBrand} {ticket.deviceModel && ticket.deviceModel !== ticket.deviceBrand ? ticket.deviceModel : ''}
                   </h2>
                   <p className="text-xs text-neutral-600 dark:text-neutral-400">
                     Pemilik: <strong className="text-neutral-900 dark:text-neutral-200">{ticket.customerName}</strong> ({ticket.city}) • Tgl Masuk: {ticket.createdAt}
@@ -972,6 +975,80 @@ export const TicketTracker: React.FC<TicketTrackerProps> = ({
                   </div>
                 </div>
 
+              </div>
+            </div>
+
+            {/* Unit Details, Specs & Deposited Accessories */}
+            <div className="p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-md dark:shadow-xl space-y-4">
+              <h3 className="font-heading font-bold text-base text-neutral-950 dark:text-white flex items-center gap-2">
+                <Laptop className="w-4 h-4 text-amber-600 dark:text-amber-500" />
+                <span>Detail Perangkat & Kelengkapan Dititipkan</span>
+              </h3>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                {/* 1. Perangkat & Tipe */}
+                <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-1.5">
+                  <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider block">Perangkat & Tipe</span>
+                  <p className="font-bold text-sm text-neutral-900 dark:text-white">
+                    {ticket.deviceBrand} {ticket.deviceModel && ticket.deviceModel !== ticket.deviceBrand ? ticket.deviceModel : ''}
+                  </p>
+                  <p className="text-neutral-600 dark:text-neutral-400">
+                    Tipe: <span className="capitalize font-semibold text-neutral-800 dark:text-neutral-200">{ticket.deviceType || 'Laptop'}</span>
+                  </p>
+                  {ticket.deviceSerial && ticket.deviceSerial !== '-' && (
+                    <p className="text-neutral-500 font-mono text-[11px]">
+                      Serial No: {ticket.deviceSerial}
+                    </p>
+                  )}
+                </div>
+
+                {/* 2. Kelengkapan Unit Dititipkan */}
+                <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider flex items-center gap-1">
+                      <Package className="w-3.5 h-3.5 text-amber-500" />
+                      <span>Kelengkapan Dititipkan</span>
+                    </span>
+                    <span className="text-[10px] text-amber-700 dark:text-amber-400 font-bold">
+                      {ticket.accessories && ticket.accessories.length > 0 ? `${ticket.accessories.length} Item` : 'Unit Saja'}
+                    </span>
+                  </div>
+                  {ticket.accessories && ticket.accessories.length > 0 ? (
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {ticket.accessories.map((acc, i) => (
+                        <span
+                          key={i}
+                          className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30"
+                        >
+                          ✓ {acc}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-neutral-500 italic pt-1">Hanya unit utama, tidak ada kelengkapan tambahan.</p>
+                  )}
+                </div>
+
+                {/* 3. Spesifikasi Unit & Keamanan */}
+                <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-1.5">
+                  <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider flex items-center gap-1">
+                    <Cpu className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Spesifikasi & Keamanan</span>
+                  </span>
+                  {ticket.deviceSpecs ? (
+                    <p className="text-neutral-800 dark:text-neutral-200 font-medium">
+                      {ticket.deviceSpecs}
+                    </p>
+                  ) : (
+                    <p className="text-neutral-400 italic">Spesifikasi belum dirinci.</p>
+                  )}
+                  {ticket.devicePassword && (
+                    <div className="pt-1.5 border-t border-neutral-200/60 dark:border-neutral-800/60 flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                      <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                      <span>PIN QC: Tersimpan aman untuk teknisi</span>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 

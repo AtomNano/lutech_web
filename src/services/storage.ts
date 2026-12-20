@@ -97,29 +97,50 @@ export const StorageService = {
       tickets = tickets.filter(t => !t.isDeleted);
     }
     // Normalize properties for backwards compatibility
-    return tickets.map(t => ({
-      ...t,
-      deviceModel: t.deviceModel || t.deviceBrand,
-      assignedTechnician: t.assignedTechnician || t.technicianName || 'Tim Teknisi LUTECH',
-      technicianName: t.technicianName || t.assignedTechnician || 'Tim Teknisi LUTECH',
-      issueDescription: t.issueDescription || t.problemDescription || '',
-      problemDescription: t.problemDescription || t.issueDescription || '',
-      diagnosis: t.diagnosis || t.diagnosedProblem || '',
-      diagnosedProblem: t.diagnosedProblem || t.diagnosis || '',
-      sparepartCost: t.sparepartCost !== undefined ? t.sparepartCost : (t.partsFee || 0),
-      serviceFee: t.serviceFee !== undefined ? t.serviceFee : (t.laborFee || 0),
-      category: t.category || (t.deviceType === 'pc' ? 'pc_desktop' : t.deviceType === 'custom_pc' ? 'pc_assembly' : 'laptop'),
-      progressLog: t.progressLog || [
-        {
-          id: 'log-1',
-          timestamp: t.createdAt,
-          status: 'pending',
-          title: 'Unit Diterima Workshop',
-          description: 'Perangkat masuk antrean inspeksi fisik & kelengkapan.',
-          technicianName: 'Admin LUTECH'
-        }
-      ]
-    }));
+    return tickets.map(t => {
+      // Legacy extraction fallback if PIN or accessories were stored in problemDescription text
+      let legacyPass = '';
+      let legacyAcc: string[] = [];
+      const combinedDesc = `${t.problemDescription || ''} ${t.issueDescription || ''}`;
+      const passMatch = combinedDesc.match(/\[PIN\/Password Unit:\s*([^\]]+)\]/i);
+      if (passMatch) legacyPass = passMatch[1].trim();
+      const accMatch = combinedDesc.match(/\[Kelengkapan:\s*([^\]]+)\]/i);
+      if (accMatch) legacyAcc = accMatch[1].split(',').map(s => s.trim()).filter(Boolean);
+
+      const parsedAccessories = Array.isArray(t.accessories) && t.accessories.length > 0
+        ? t.accessories
+        : (typeof (t as any).accessories === 'string' && (t as any).accessories.trim()
+            ? (t as any).accessories.split(',').map((s: string) => s.trim()).filter(Boolean)
+            : (legacyAcc.length > 0 ? legacyAcc : []));
+
+      return {
+        ...t,
+        deviceModel: t.deviceModel || t.deviceBrand,
+        deviceSerial: t.deviceSerial || '-',
+        devicePassword: t.devicePassword || legacyPass || '',
+        accessories: parsedAccessories,
+        deviceSpecs: t.deviceSpecs || [t.processor, t.ram, t.storage, t.graphicsCard].filter(Boolean).join(' • ') || '',
+        assignedTechnician: t.assignedTechnician || t.technicianName || 'Tim Teknisi LUTECH',
+        technicianName: t.technicianName || t.assignedTechnician || 'Tim Teknisi LUTECH',
+        issueDescription: t.issueDescription || t.problemDescription || '',
+        problemDescription: t.problemDescription || t.issueDescription || '',
+        diagnosis: t.diagnosis || t.diagnosedProblem || '',
+        diagnosedProblem: t.diagnosedProblem || t.diagnosis || '',
+        sparepartCost: t.sparepartCost !== undefined ? t.sparepartCost : (t.partsFee || 0),
+        serviceFee: t.serviceFee !== undefined ? t.serviceFee : (t.laborFee || 0),
+        category: t.category || (t.deviceType === 'pc' ? 'pc_desktop' : t.deviceType === 'custom_pc' ? 'pc_assembly' : 'laptop'),
+        progressLog: t.progressLog || [
+          {
+            id: 'log-1',
+            timestamp: t.createdAt,
+            status: 'pending',
+            title: 'Unit Diterima Workshop',
+            description: 'Perangkat masuk antrean inspeksi fisik & kelengkapan.',
+            technicianName: 'Admin LUTECH'
+          }
+        ]
+      };
+    });
   },
 
   saveTickets(tickets: ServiceTicket[]): void {
@@ -168,6 +189,7 @@ export const StorageService = {
     const newId = `LTK-${dateStr}-${randomSuffix}`;
     
     const newTicket: ServiceTicket = {
+      ...data,
       id: newId,
       customerName: data.customerName || 'Pelanggan LUTECH',
       customerPhone: data.customerPhone || '',
@@ -177,8 +199,15 @@ export const StorageService = {
       deviceBrand: data.deviceBrand || 'Laptop',
       deviceModel: data.deviceModel || data.deviceBrand || 'Laptop',
       deviceSerial: data.deviceSerial || '-',
+      devicePassword: data.devicePassword || '',
+      accessories: Array.isArray(data.accessories) ? data.accessories : [],
+      deviceSpecs: data.deviceSpecs || [data.processor, data.ram, data.storage, data.graphicsCard].filter(Boolean).join(' • ') || '',
+      processor: data.processor || '',
+      ram: data.ram || '',
+      storage: data.storage || '',
+      graphicsCard: data.graphicsCard || '',
       serviceCategory: data.serviceCategory || 'mati_total',
-      category: data.category || 'laptop',
+      category: data.category || (data.deviceType === 'pc' ? 'pc_desktop' : data.deviceType === 'custom_pc' ? 'pc_assembly' : 'laptop'),
       problemDescription: data.problemDescription || data.issueDescription || '',
       issueDescription: data.issueDescription || data.problemDescription || '',
       symptoms: data.symptoms || [],
@@ -200,9 +229,14 @@ export const StorageService = {
       discount: data.discount || 0,
       totalFee: data.totalFee || 0,
       paidAmount: data.paidAmount || 0,
+      dpAmount: data.dpAmount || 0,
       warranty: data.warranty || '30 Hari Garansi LUTECH',
       paymentStatus: data.paymentStatus || 'unpaid',
       media: data.media || [],
+      estimatedCompletion: data.estimatedCompletion || '1-2 Hari Kerja',
+      technicianNotes: data.technicianNotes || '',
+      createdById: data.createdById || 'staff-owner-admin',
+      createdByName: data.createdByName || 'Admin LUTECH',
       progressLog: data.progressLog || [
         {
           id: `log-${Date.now()}`,

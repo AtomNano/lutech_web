@@ -1,5 +1,6 @@
 export { Navbar } from './Navbar';
 export { HeroSection } from './HeroSection';
+export { EcosystemHub } from './EcosystemHub';
 export { ServiceBookingForm } from './ServiceBookingForm';
 export { TicketTracker } from './TicketTracker';
 export { InstagramPortfolio } from './InstagramPortfolio';

@@ -12,13 +12,14 @@ import {
   X, 
   ShieldCheck,
   BarChart3,
-  Award
+  Award,
+  Cpu
 } from 'lucide-react';
 import { StaffUser } from '../../types';
 import { LutechLogo } from '../LutechLogo';
 import { ThemeToggle } from '../ThemeToggle';
 
-export type AdminTab = 'dashboard' | 'tickets' | 'payments' | 'commissions' | 'analytics' | 'services' | 'portfolios' | 'faq' | 'settings';
+export type AdminTab = 'dashboard' | 'tickets' | 'inquiries' | 'payments' | 'commissions' | 'analytics' | 'services' | 'portfolios' | 'faq' | 'settings';
 
 interface AdminSidebarProps {
   activeTab: AdminTab;
@@ -55,6 +56,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       badge: pendingActionCount > 0 ? `! ${pendingActionCount} Aksi` : (ticketsCount > 0 ? `${ticketsCount}` : undefined),
       badgeColor: pendingActionCount > 0 ? 'bg-amber-500 text-neutral-950 font-extrabold animate-pulse' : undefined
     },
+    { id: 'inquiries', label: 'Order IoT & Code', icon: Cpu },
     { id: 'analytics', label: 'Grafik & Analitik', icon: BarChart3, adminOnly: true },
     { id: 'commissions', label: isTechnicianOnly ? 'Komisi Saya' : 'Komisi Teknisi', icon: Award },
     { id: 'payments', label: 'Pembukuan Kas', icon: CreditCard, adminOnly: true },

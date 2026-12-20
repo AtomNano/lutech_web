@@ -13,7 +13,8 @@ import {
   Zap,
   CheckCircle,
   Award,
-  Users
+  Users,
+  Layers
 } from 'lucide-react';
 import { CompanyInfo, PortfolioItem, ServiceTicket } from '../types';
 import { initialCompanyInfo } from '../data/initialData';
@@ -97,7 +98,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             {/* Pill Badge */}
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 dark:bg-[#1A1A1A] border border-amber-300 dark:border-[#FFC107]/40 text-amber-800 dark:text-[#FFC107] text-xs font-semibold shadow-sm">
               <span className="w-2 h-2 rounded-full bg-[#FFC107] animate-ping" />
-              <span>Pusat Servis & Solusi PC / Laptop Terbaik di Padang</span>
+              <span>LUTECH Service • Pusat Servis & Tracking PC / Laptop Padang</span>
             </div>
 
             {/* Main Headline */}
@@ -168,11 +169,23 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             {/* Action Buttons */}
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-2">
               <button
+                id="hero-ecosystem-hub-btn"
+                onClick={() => {
+                  const el = document.getElementById('ecosystem-hub');
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="w-full sm:w-auto px-5 py-3.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-neutral-950 font-black text-sm flex items-center justify-center gap-2 transition-all shadow-md active:scale-95 cursor-pointer"
+              >
+                <Layers className="w-4 h-4 text-[#FFC107] dark:text-amber-600" />
+                <span>3 Divisi Bisnis</span>
+              </button>
+
+              <button
                 id="hero-book-service-btn"
                 onClick={handleBooking}
-                className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-[#FFC107] hover:bg-[#ffcd38] text-black font-black text-sm sm:text-base shadow-lg shadow-[#FFC107]/20 flex items-center justify-center gap-2 active:scale-95 transition-all"
+                className="w-full sm:w-auto px-5 py-3.5 rounded-xl bg-[#FFC107] hover:bg-[#ffcd38] text-black font-black text-sm shadow-md shadow-[#FFC107]/20 flex items-center justify-center gap-2 active:scale-95 transition-all"
               >
-                <Wrench className="w-5 h-5 text-black" />
+                <Wrench className="w-4 h-4 text-black" />
                 <span>Form Booking Servis</span>
                 <ArrowRight className="w-4 h-4 text-black" />
               </button>
@@ -180,10 +193,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <button
                 id="hero-view-portfolio-btn"
                 onClick={() => handlePortfolio()}
-                className="w-full sm:w-auto px-5 py-3.5 rounded-xl bg-white hover:bg-neutral-100 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 hover:border-amber-500/60 text-neutral-800 dark:text-neutral-200 hover:text-neutral-950 dark:hover:text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all group shadow-sm"
+                className="w-full sm:w-auto px-4 py-3.5 rounded-xl bg-white hover:bg-neutral-100 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 hover:border-amber-500/60 text-neutral-800 dark:text-neutral-200 hover:text-neutral-950 dark:hover:text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all group shadow-sm"
               >
                 <Instagram className="w-4 h-4 text-pink-600 dark:text-neutral-400 group-hover:scale-110 transition-transform" />
-                <span>Video Pengerjaan ({safeCompany.instagramHandle})</span>
+                <span>Video Reels</span>
               </button>
 
               <button

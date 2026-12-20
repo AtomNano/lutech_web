@@ -2,6 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { HeroSection } from './components/HeroSection';
+import { EcosystemHub } from './components/EcosystemHub';
+import { MainHubSite } from './components/sites/MainHubSite';
+import { LutechIotSite } from './components/sites/LutechIotSite';
+import { LutechCodeSite } from './components/sites/LutechCodeSite';
+import { SiteKey, SITE_META, detectCurrentSite, navigateToSite } from './utils/siteRouter';
 import { ServiceBookingForm } from './components/ServiceBookingForm';
 import { TicketTracker } from './components/TicketTracker';
 import { InstagramPortfolio } from './components/InstagramPortfolio';
@@ -34,12 +39,27 @@ import {
   ArrowRight,
   PhoneCall,
   Laptop,
-  Play
+  Play,
+  ArrowLeft,
+  Code2
 } from 'lucide-react';
 import { isVideoUrl } from './utils/media';
 
 export function App() {
   const { loading, companyInfo, tickets, portfolios, services, technicians, refreshAllData } = useAppData();
+  const [activeSite, setActiveSite] = useState<SiteKey>(() => detectCurrentSite());
+
+  useEffect(() => {
+    document.title = SITE_META[activeSite].title;
+  }, [activeSite]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setActiveSite(detectCurrentSite());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   // Intelligent initial view from URL hash, params, or persisted session
   const [currentView, setCurrentView] = useState<'home' | 'booking' | 'tracking' | 'portfolio' | 'services' | 'admin'>(() => {
     try {
@@ -49,7 +69,13 @@ export function App() {
         const pathname = window.location.pathname.toLowerCase();
         const viewParam = (params.get('view') || '').toLowerCase();
 
-        if (hash === '#admin' || hash.startsWith('#admin') || pathname === '/admin' || viewParam === 'admin') {
+        if (
+          hash === '#admin' || hash.startsWith('#admin') || 
+          hash === '#login' || hash.startsWith('#login') || 
+          pathname === '/admin' || pathname === '/login' || 
+          pathname.startsWith('/admin') || pathname.startsWith('/login') || 
+          viewParam === 'admin' || viewParam === 'login'
+        ) {
           return 'admin';
         }
         if (params.get('track') || params.get('ticket') || params.get('id')) {
@@ -146,11 +172,17 @@ export function App() {
           }
         }
 
-        // Direct Admin Route Check from URL (#admin, ?view=admin, /admin)
+        // Direct Admin Route Check from URL (#admin, #login, ?view=admin, /admin, /login)
         const hash = window.location.hash.toLowerCase();
         const pathname = window.location.pathname.toLowerCase();
         const viewParam = (params.get('view') || '').toLowerCase();
-        if (hash === '#admin' || hash.startsWith('#admin') || pathname === '/admin' || viewParam === 'admin') {
+        if (
+          hash === '#admin' || hash.startsWith('#admin') || 
+          hash === '#login' || hash.startsWith('#login') || 
+          pathname === '/admin' || pathname === '/login' || 
+          pathname.startsWith('/admin') || pathname.startsWith('/login') || 
+          viewParam === 'admin' || viewParam === 'login'
+        ) {
           setCurrentView('admin');
           return;
         }
@@ -259,10 +291,86 @@ export function App() {
   };
 
   const isDedicatedAdmin = currentView === 'admin' && isAdminAuthenticated;
+  const activeTicketsCount = tickets.filter((t) => t.status !== 'completed' && t.status !== 'cancelled').length;
+
+  // Render Dedicated Multi-Site Portals (Main Hub, Lutech IoT, Lutech Code)
+  if (activeSite === 'hub') {
+    return (
+      <MainHubSite
+        companyInfo={companyInfo}
+        activeTicketsCount={activeTicketsCount}
+        isAdminAuthenticated={isAdminAuthenticated}
+        currentStaffUser={currentStaffUser}
+        onSwitchSite={(site) => setActiveSite(site)}
+        onQuickTrackTicket={(ticketId) => {
+          setSearchTicketId(ticketId.toUpperCase());
+          setCurrentView('tracking');
+          setActiveSite('service');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onOpenAdmin={() => {
+          setCurrentView('admin');
+          setActiveSite('service');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
+    );
+  }
+
+  if (activeSite === 'iot') {
+    return (
+      <LutechIotSite
+        companyInfo={companyInfo}
+        onSwitchSite={(site) => setActiveSite(site)}
+      />
+    );
+  }
+
+  if (activeSite === 'code') {
+    return (
+      <LutechCodeSite
+        companyInfo={companyInfo}
+        onSwitchSite={(site) => setActiveSite(site)}
+      />
+    );
+  }
 
   return (
     <div className={`${isDedicatedAdmin ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'} bg-neutral-50 dark:bg-black text-neutral-900 dark:text-neutral-200 flex flex-col selection:bg-amber-500 selection:text-black font-sans`}>
       
+      {/* Top Ecosystem Switcher Bar (Lutech Service -> Hub / IoT / Code) */}
+      {!isDedicatedAdmin && (
+        <div className="bg-neutral-950 text-neutral-400 border-b border-neutral-800/80 text-[11px] py-1.5 px-4">
+          <div className="w-full max-w-7xl 2xl:max-w-[1600px] mx-auto flex items-center justify-between gap-3">
+            <button
+              onClick={() => navigateToSite('hub', (site) => setActiveSite(site))}
+              className="inline-flex items-center gap-1.5 text-neutral-300 hover:text-[#FFC107] font-semibold transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-3 h-3" />
+              <span>Kembali ke LUTECH Main Hub</span>
+            </button>
+            <div className="hidden sm:flex items-center gap-4">
+              <span className="text-neutral-500">Pindah Divisi:</span>
+              <span className="text-[#FFC107] font-bold flex items-center gap-1">
+                <Wrench className="w-3 h-3" /> Lutech Service
+              </span>
+              <button
+                onClick={() => navigateToSite('iot', (site) => setActiveSite(site))}
+                className="hover:text-cyan-400 flex items-center gap-1 cursor-pointer"
+              >
+                <Cpu className="w-3 h-3 text-cyan-400" /> Lutech IoT
+              </button>
+              <button
+                onClick={() => navigateToSite('code', (site) => setActiveSite(site))}
+                className="hover:text-violet-400 flex items-center gap-1 cursor-pointer"
+              >
+                <Code2 className="w-3 h-3 text-violet-400" /> Lutech Code
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Top Navbar - Only rendered on public website views */}
       {!isDedicatedAdmin && (
         <Navbar
@@ -305,6 +413,20 @@ export function App() {
                   setSelectedPortfolioId(portfolioId);
                 }
                 setCurrentView('portfolio');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+
+            {/* LUTECH Ecosystem Hub: 3 Distinct Business Divisions */}
+            <EcosystemHub
+              companyInfo={companyInfo}
+              onNavigateToBooking={() => handleNavigateToBooking()}
+              onNavigateToTracking={() => {
+                setCurrentView('tracking');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onNavigateToServices={() => {
+                setCurrentView('services');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
             />

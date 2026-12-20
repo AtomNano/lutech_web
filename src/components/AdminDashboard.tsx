@@ -53,7 +53,12 @@ import {
   CreditCard,
   Download,
   KeyRound,
-  ListOrdered
+  ListOrdered,
+  EyeOff,
+  Key,
+  Package,
+  Cpu,
+  Copy
 } from 'lucide-react';
 import { 
   ServiceTicket, 
@@ -78,6 +83,7 @@ import { AdminSidebar, AdminTab } from './admin/AdminSidebar';
 import { PaymentHistoryTab } from './admin/PaymentHistoryTab';
 import { ServicesManagementTab } from './admin/ServicesManagementTab';
 import { FaqManagementTab } from './admin/FaqManagementTab';
+import { ProjectInquiriesTab } from './admin/ProjectInquiriesTab';
 import { StaffManagementTab } from './admin/StaffManagementTab';
 import { AnalyticsCharts } from './admin/AnalyticsCharts';
 import { TechnicianCommissionTab } from './admin/TechnicianCommissionTab';
@@ -123,7 +129,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [technicianFilter, setTechnicianFilter] = useState<string>('all');
   const [ticketViewLayout, setTicketViewLayout] = useState<'cards' | 'table'>('cards');
-  const [editModalTab, setEditModalTab] = useState<'status' | 'billing' | 'photos'>('status');
+  const [editModalTab, setEditModalTab] = useState<'status' | 'billing' | 'photos' | 'device'>('status');
   const [settingsSubTab, setSettingsSubTab] = useState<'profile' | 'staff'>('profile');
 
   // Available technicians synced with registered staff / logged-in staff
@@ -206,6 +212,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [uploadSlots, setUploadSlots] = useState<{ [key: string]: { loading: boolean; percent: number; text: string } }>({});
   const [isSavingTicket, setIsSavingTicket] = useState<boolean>(false);
   const [notifyCustomerWa, setNotifyCustomerWa] = useState<boolean>(false);
+
+  // Ticket detail view helpers
+  const [showDetailPassword, setShowDetailPassword] = useState<boolean>(false);
+  const [copiedPass, setCopiedPass] = useState<boolean>(false);
+  const [copiedSerial, setCopiedSerial] = useState<boolean>(false);
+
+  // Edit ticket: device & customer edit states
+  const [editCustomerName, setEditCustomerName] = useState<string>('');
+  const [editCustomerPhone, setEditCustomerPhone] = useState<string>('');
+  const [editCustomerAddress, setEditCustomerAddress] = useState<string>('');
+  const [editDeviceBrand, setEditDeviceBrand] = useState<string>('');
+  const [editDeviceModel, setEditDeviceModel] = useState<string>('');
+  const [editDeviceType, setEditDeviceType] = useState<DeviceType>('laptop');
+  const [editDeviceSerial, setEditDeviceSerial] = useState<string>('');
+  const [editDevicePassword, setEditDevicePassword] = useState<string>('');
+  const [editDeviceSpecs, setEditDeviceSpecs] = useState<string>('');
+  const [editAccessories, setEditAccessories] = useState<string[]>([]);
+  const [editCustomAcc, setEditCustomAcc] = useState<string>('');
 
   const isAnyUploading = Object.values(uploadSlots).some(s => s.loading);
 
@@ -873,6 +897,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setEditProgressImage(ticket.progressImageUrl || (ticket.media?.find(m => m.stage === 'in_progress')?.url) || '');
     setEditAfterImage(ticket.afterImageUrl || (ticket.media?.find(m => m.stage === 'result')?.url) || '');
     setEditReplacedComponents(ticket.replacedComponents ? ticket.replacedComponents.join(', ') : '');
+
+    // Load device and customer fields
+    setEditCustomerName(ticket.customerName || '');
+    setEditCustomerPhone(ticket.customerPhone || '');
+    setEditCustomerAddress(ticket.customerAddress || '');
+    setEditDeviceBrand(ticket.deviceBrand || '');
+    setEditDeviceModel(ticket.deviceModel || '');
+    setEditDeviceType(ticket.deviceType || 'laptop');
+    setEditDeviceSerial(ticket.deviceSerial || '');
+    setEditDevicePassword(ticket.devicePassword || '');
+    setEditDeviceSpecs(ticket.deviceSpecs || '');
+    setEditAccessories(Array.isArray(ticket.accessories) ? [...ticket.accessories] : []);
+    setEditCustomAcc('');
   };
 
   const handleAddRepairItem = () => {
@@ -1070,6 +1107,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       }
 
       const updatePayload: Partial<ServiceTicket> = {
+        customerName: editCustomerName.trim() || editingTicket.customerName,
+        customerPhone: editCustomerPhone.trim() || editingTicket.customerPhone,
+        customerAddress: editCustomerAddress.trim() || editingTicket.customerAddress,
+        deviceBrand: editDeviceBrand.trim() || editingTicket.deviceBrand,
+        deviceModel: editDeviceModel.trim() || editingTicket.deviceModel,
+        deviceType: editDeviceType || editingTicket.deviceType,
+        deviceSerial: editDeviceSerial.trim() || editingTicket.deviceSerial,
+        devicePassword: editDevicePassword.trim(),
+        deviceSpecs: editDeviceSpecs.trim(),
+        accessories: editAccessories,
         status: editStatus,
         assignedTechnician: editTechnician,
         technicianName: editTechnician,
@@ -1426,6 +1473,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <h1 className="font-heading font-black text-lg text-neutral-950 dark:text-white">
                   {activeTab === 'dashboard' && 'Dashboard Workshop & Analitik'}
                   {activeTab === 'tickets' && 'Daftar Tiket & Servis Perangkat'}
+                  {activeTab === 'inquiries' && 'Order Proyek Lutech IoT & Lutech Code'}
                   {activeTab === 'analytics' && 'Grafik & Analitik Performa Bisnis'}
                   {activeTab === 'commissions' && 'Sistem Pembagian Jasa & Hak Teknisi'}
                   {activeTab === 'payments' && 'Riwayat Transaksi & Pendapatan'}
@@ -2579,6 +2627,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         />
       )}
 
+      {/* Tab: Project Inquiries (Lutech IoT & Lutech Code Orders) */}
+      {activeTab === 'inquiries' && (
+        <ProjectInquiriesTab />
+      )}
+
       {/* Tab: Services Catalog Management (CRUD) */}
       {activeTab === 'services' && (
         <ServicesManagementTab onRefreshData={onRefreshData} />
@@ -3679,9 +3732,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="flex border-b border-neutral-800 bg-neutral-950 shrink-0">
               {([
                 { key: 'status', label: 'Status & Log', icon: Edit3 },
+                { key: 'device', label: 'Unit & Akses', icon: Laptop },
                 { key: 'billing', label: 'Biaya & Bayar', icon: DollarSign },
                 { key: 'photos', label: 'Foto Fisik', icon: Camera },
-              ] as { key: 'status' | 'billing' | 'photos'; label: string; icon: React.ElementType }[]).map((tab) => (
+              ] as { key: 'status' | 'device' | 'billing' | 'photos'; label: string; icon: React.ElementType }[]).map((tab) => (
                 <button
                   key={tab.key}
                   type="button"
@@ -3928,6 +3982,224 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onChange={(e) => setNewProgressNote(e.target.value)}
                         className="sm:col-span-2 px-3 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-amber-500"
                       />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* ── TAB: DATA UNIT, PELANGGAN & AKSES ── */}
+              {editModalTab === 'device' && (
+                <div className="space-y-4">
+                  {/* Data Pelanggan */}
+                  <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-3">
+                    <h4 className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                      <User className="w-4 h-4 text-amber-500" />
+                      <span>Data Pelanggan</span>
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="block text-neutral-400">Nama Pelanggan *</label>
+                        <input
+                          type="text"
+                          value={editCustomerName}
+                          onChange={(e) => setEditCustomerName(e.target.value)}
+                          placeholder="Nama Pelanggan"
+                          className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-neutral-400">Nomor WhatsApp *</label>
+                        <input
+                          type="text"
+                          value={editCustomerPhone}
+                          onChange={(e) => setEditCustomerPhone(e.target.value)}
+                          placeholder="08xxxxxxxxxx"
+                          className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 text-xs"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-neutral-400">Alamat Pelanggan</label>
+                      <input
+                        type="text"
+                        value={editCustomerAddress}
+                        onChange={(e) => setEditCustomerAddress(e.target.value)}
+                        placeholder="Alamat / Area di Padang"
+                        className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Data Perangkat */}
+                  <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-3">
+                    <h4 className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                      <Laptop className="w-4 h-4 text-amber-500" />
+                      <span>Identitas Perangkat & Spesifikasi</span>
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="space-y-1">
+                        <label className="block text-neutral-400">Tipe Perangkat</label>
+                        <select
+                          value={editDeviceType}
+                          onChange={(e) => setEditDeviceType(e.target.value as DeviceType)}
+                          className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 text-xs"
+                        >
+                          <option value="laptop">Laptop / Notebook</option>
+                          <option value="pc">PC Desktop / Tower</option>
+                          <option value="custom_pc">Rakit PC Gaming</option>
+                          <option value="other">Lainnya / AIO / Printer</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-neutral-400">Merk / Brand *</label>
+                        <input
+                          type="text"
+                          value={editDeviceBrand}
+                          onChange={(e) => setEditDeviceBrand(e.target.value)}
+                          placeholder="Asus, Lenovo, Acer, Apple, HP..."
+                          className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-neutral-400">Seri / Model Lengkap *</label>
+                        <input
+                          type="text"
+                          value={editDeviceModel}
+                          onChange={(e) => setEditDeviceModel(e.target.value)}
+                          placeholder="ROG Strix G15, ThinkPad X280, dll."
+                          className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="block text-neutral-400">Nomor Seri / Serial Number (SN)</label>
+                        <input
+                          type="text"
+                          value={editDeviceSerial}
+                          onChange={(e) => setEditDeviceSerial(e.target.value)}
+                          placeholder="Contoh: SN-88291X / -"
+                          className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 text-xs font-mono"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-neutral-400 flex items-center gap-1">
+                          <Cpu className="w-3.5 h-3.5 text-amber-500" />
+                          <span>Spesifikasi Hardware (Processor, RAM, SSD/HDD, GPU)</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={editDeviceSpecs}
+                          onChange={(e) => setEditDeviceSpecs(e.target.value)}
+                          placeholder="Contoh: Core i5-1135G7, RAM 16GB, SSD 512GB, RTX 3050"
+                          className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 text-xs"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Keamanan & PIN Password */}
+                  <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-3">
+                    <h4 className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                      <Key className="w-4 h-4 text-amber-500" />
+                      <span>Keamanan Unit (PIN / Password Login Windows / Mac / BIOS)</span>
+                    </h4>
+                    <div className="space-y-1">
+                      <label className="block text-neutral-400">PIN / Password Unit (Untuk QC Testing)</label>
+                      <input
+                        type="text"
+                        value={editDevicePassword}
+                        onChange={(e) => setEditDevicePassword(e.target.value)}
+                        placeholder="Contoh: 123456 / luthfi2026 / (kosongkan jika tidak ada)"
+                        className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 text-xs font-mono"
+                      />
+                      <p className="text-[11px] text-neutral-500">
+                        PIN ini digunakan teknisi untuk login saat stress test, cek layar, audio, keyboard, dan software setelah perbaikan.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Kelengkapan Unit */}
+                  <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-3">
+                    <h4 className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                      <Package className="w-4 h-4 text-amber-500" />
+                      <span>Kelengkapan Unit yang Ditinggal Pelanggan</span>
+                    </h4>
+                    <div className="flex flex-wrap gap-1.5">
+                      {['Unit Utama', 'Charger / Adaptor', 'Tas Laptop', 'Mouse / Aksesoris', 'Box / Dus', 'Kabel Power'].map((acc) => {
+                        const isSelected = editAccessories.includes(acc);
+                        return (
+                          <button
+                            type="button"
+                            key={acc}
+                            onClick={() => {
+                              if (isSelected) {
+                                setEditAccessories(editAccessories.filter(a => a !== acc));
+                              } else {
+                                setEditAccessories([...editAccessories, acc]);
+                              }
+                            }}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
+                                : 'bg-neutral-900 text-neutral-400 border border-neutral-800 hover:border-neutral-700'
+                            }`}
+                          >
+                            {isSelected ? '✓ ' : '+ '}
+                            {acc}
+                          </button>
+                        );
+                      })}
+                      {editAccessories.filter(a => !['Unit Utama', 'Charger / Adaptor', 'Tas Laptop', 'Mouse / Aksesoris', 'Box / Dus', 'Kabel Power'].includes(a)).map(customAcc => (
+                        <span
+                          key={customAcc}
+                          className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/40 flex items-center gap-1"
+                        >
+                          ✓ {customAcc}
+                          <button
+                            type="button"
+                            onClick={() => setEditAccessories(editAccessories.filter(a => a !== customAcc))}
+                            className="hover:text-red-400 ml-1 text-xs cursor-pointer font-bold"
+                            title="Hapus"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 pt-1">
+                      <input
+                        type="text"
+                        placeholder="+ Tambah aksesoris lain (contoh: Harddisk, Flashdisk, Stylus)"
+                        value={editCustomAcc}
+                        onChange={(e) => setEditCustomAcc(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            const clean = editCustomAcc.trim();
+                            if (clean && !editAccessories.includes(clean)) {
+                              setEditAccessories([...editAccessories, clean]);
+                              setEditCustomAcc('');
+                            }
+                          }
+                        }}
+                        className="flex-1 px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-xs text-white focus:outline-none focus:border-amber-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const clean = editCustomAcc.trim();
+                          if (clean && !editAccessories.includes(clean)) {
+                            setEditAccessories([...editAccessories, clean]);
+                            setEditCustomAcc('');
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-semibold cursor-pointer shrink-0"
+                      >
+                        + Tambah
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -5176,9 +5448,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               })()}
               
               {/* Customer & Unit Grid */}
+              {/* Customer & Unit Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Kolom 1: Informasi Pelanggan & Kasir */}
                 <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-2">
-                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Informasi Pelanggan</span>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Informasi Pelanggan</span>
+                    <span className="text-[10px] text-neutral-500 font-mono">Dibuat: {viewingDetailTicket.createdAt}</span>
+                  </div>
                   <p className="font-bold text-sm text-neutral-900 dark:text-white">{viewingDetailTicket.customerName}</p>
                   <p className="text-neutral-600 dark:text-neutral-400 flex items-center gap-1.5">
                     <span>WhatsApp: {viewingDetailTicket.customerPhone}</span>
@@ -5197,17 +5474,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <p className="text-neutral-500">
                     Metode: <strong className="text-neutral-800 dark:text-neutral-200">{viewingDetailTicket.deliveryType === 'pickup' ? 'Jemput Antar Kurir LUTECH' : 'Datang Sendiri ke Lab (Drop-Off)'}</strong>
                   </p>
+                  <div className="pt-1 border-t border-neutral-200/60 dark:border-neutral-800/60 text-[11px] text-neutral-500 flex items-center justify-between">
+                    <span>Petugas Kasir: <strong className="text-neutral-800 dark:text-neutral-200">{viewingDetailTicket.createdByName || 'Admin LUTECH'}</strong></span>
+                    {viewingDetailTicket.city && <span className="text-neutral-400">Kota {viewingDetailTicket.city}</span>}
+                  </div>
                 </div>
 
+                {/* Kolom 2: Identitas Perangkat */}
                 <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-2">
-                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Perangkat & Spesifikasi</span>
+                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Perangkat & Identitas</span>
                   <p className="font-bold text-sm text-neutral-900 dark:text-white">
-                    {viewingDetailTicket.deviceBrand} {viewingDetailTicket.deviceModel}
+                    {viewingDetailTicket.deviceBrand} {viewingDetailTicket.deviceModel || ''}
                   </p>
-                  <p className="text-neutral-600 dark:text-neutral-400">
-                    Tipe: <span className="capitalize">{viewingDetailTicket.deviceType || 'Laptop'}</span>
-                    {viewingDetailTicket.deviceSerial && ` • SN: ${viewingDetailTicket.deviceSerial}`}
-                  </p>
+                  <div className="text-neutral-600 dark:text-neutral-400 flex items-center gap-2 flex-wrap">
+                    <span>Tipe: <strong className="capitalize text-neutral-800 dark:text-neutral-200">{viewingDetailTicket.deviceType || 'Laptop'}</strong></span>
+                    {viewingDetailTicket.deviceSerial && viewingDetailTicket.deviceSerial !== '-' && (
+                      <span className="inline-flex items-center gap-1 bg-neutral-200 dark:bg-neutral-800 px-2 py-0.5 rounded text-[11px] font-mono">
+                        SN: {viewingDetailTicket.deviceSerial}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(viewingDetailTicket.deviceSerial || '');
+                            setCopiedSerial(true);
+                            setTimeout(() => setCopiedSerial(false), 2000);
+                          }}
+                          className="text-neutral-500 hover:text-amber-500 ml-0.5 cursor-pointer"
+                          title="Salin Nomor Seri"
+                        >
+                          {copiedSerial ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                        </button>
+                      </span>
+                    )}
+                  </div>
                   <div className="flex items-center gap-2 mt-1 mb-1">
                     <span className="text-neutral-600 dark:text-neutral-400">Teknisi Bertugas:</span>
                     <select
@@ -5234,6 +5532,101 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <p className="text-neutral-500">
                     Garansi Unit: <span className="text-neutral-800 dark:text-neutral-200 font-semibold">{viewingDetailTicket.warranty || '30 - 90 Hari Resmi LUTECH'}</span>
                   </p>
+                </div>
+              </div>
+
+              {/* Grid Spesifikasi, PIN Password & Kelengkapan */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {/* 1. PIN / Password Layar Kunci */}
+                <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider flex items-center gap-1">
+                      <Key className="w-3.5 h-3.5 text-amber-500" />
+                      <span>PIN / Sandi Unit</span>
+                    </span>
+                    {viewingDetailTicket.devicePassword && (
+                      <button
+                        type="button"
+                        onClick={() => setShowDetailPassword(!showDetailPassword)}
+                        className="text-[10px] text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200 flex items-center gap-1 cursor-pointer"
+                      >
+                        {showDetailPassword ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                        <span>{showDetailPassword ? 'Sembunyikan' : 'Lihat'}</span>
+                      </button>
+                    )}
+                  </div>
+                  {viewingDetailTicket.devicePassword ? (
+                    <div className="flex items-center justify-between bg-white dark:bg-neutral-900 px-3 py-2 rounded-xl border border-amber-500/40">
+                      <span className="font-mono text-sm font-black tracking-wider text-neutral-950 dark:text-white">
+                        {showDetailPassword ? viewingDetailTicket.devicePassword : '••••••••'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(viewingDetailTicket.devicePassword || '');
+                          setCopiedPass(true);
+                          setTimeout(() => setCopiedPass(false), 2000);
+                        }}
+                        className="p-1 rounded-md text-amber-600 hover:text-amber-500 hover:bg-amber-50 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+                        title="Salin PIN Sandi"
+                      >
+                        {copiedPass ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="p-2 rounded-xl bg-neutral-100 dark:bg-neutral-900 border border-dashed border-neutral-300 dark:border-neutral-800 text-center">
+                      <span className="text-[11px] text-neutral-400 italic">Tidak ada sandi / Belum diinput</span>
+                    </div>
+                  )}
+                  <p className="text-[10px] text-neutral-500 leading-tight">
+                    Digunakan teknisi untuk pengujian sistem & QC layar/audio setelah perbaikan.
+                  </p>
+                </div>
+
+                {/* 2. Kelengkapan Unit yang Ditinggal */}
+                <div className="p-3.5 rounded-2xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider flex items-center gap-1">
+                      <Package className="w-3.5 h-3.5 text-amber-500" />
+                      <span>Kelengkapan Dititipkan</span>
+                    </span>
+                    <span className="text-[10px] font-mono text-neutral-500">
+                      {viewingDetailTicket.accessories && viewingDetailTicket.accessories.length > 0 ? `${viewingDetailTicket.accessories.length} item` : 'Unit Saja'}
+                    </span>
+                  </div>
+                  {viewingDetailTicket.accessories && viewingDetailTicket.accessories.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {viewingDetailTicket.accessories.map((acc, i) => (
+                        <span
+                          key={i}
+                          className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30"
+                        >
+                          ✓ {acc}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-2 rounded-xl bg-neutral-100 dark:bg-neutral-900 border border-dashed border-neutral-300 dark:border-neutral-800 text-center">
+                      <span className="text-[11px] text-neutral-400 italic">Hanya Unit Utama (Tidak ada aksesoris)</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* 3. Spesifikasi Unit */}
+                <div className="p-3.5 rounded-2xl bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 space-y-2">
+                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider flex items-center gap-1">
+                    <Cpu className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Spesifikasi Hardware</span>
+                  </span>
+                  {viewingDetailTicket.deviceSpecs ? (
+                    <p className="text-xs text-neutral-800 dark:text-neutral-200 font-medium leading-relaxed bg-white dark:bg-neutral-900 p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800">
+                      {viewingDetailTicket.deviceSpecs}
+                    </p>
+                  ) : (
+                    <div className="p-2 rounded-xl bg-neutral-100 dark:bg-neutral-900 border border-dashed border-neutral-300 dark:border-neutral-800 text-center">
+                      <span className="text-[11px] text-neutral-400 italic">Spesifikasi hardware belum dirinci</span>
+                    </div>
+                  )}
                 </div>
               </div>
 

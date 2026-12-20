@@ -89,29 +89,52 @@ export const Footer: React.FC<FooterProps> = ({
 
           {/* Col 3: Quick Navigation */}
           <div className="space-y-3">
-            <h4 className="font-heading font-bold text-neutral-950 dark:text-white text-base">Akses Cepat</h4>
+            <h4 className="font-heading font-bold text-neutral-950 dark:text-white text-base">Ekosistem LUTECH</h4>
             <ul className="space-y-2 text-xs font-medium">
               <li>
-                <button onClick={onOpenBooking} className="hover:text-amber-600 dark:hover:text-[#FFC107] transition-colors flex items-center gap-1">
-                  <span>Form Pendaftaran Servis</span>
+                <button 
+                  onClick={() => {
+                    onNavigate('home');
+                    setTimeout(() => {
+                      const el = document.getElementById('ecosystem-hub');
+                      if (el) el.scrollIntoView({ behavior: 'smooth' });
+                    }, 100);
+                  }} 
+                  className="hover:text-amber-600 dark:hover:text-[#FFC107] transition-colors flex items-center gap-1"
+                >
+                  <span>Lutech Service (PC, Laptop & Tracking)</span>
                   <ArrowUpRight className="w-3 h-3 text-amber-600 dark:text-[#FFC107]" />
                 </button>
+              </li>
+              <li>
+                <button 
+                  onClick={() => {
+                    onNavigate('home');
+                    setTimeout(() => {
+                      const el = document.getElementById('ecosystem-hub');
+                      if (el) el.scrollIntoView({ behavior: 'smooth' });
+                    }, 100);
+                  }} 
+                  className="hover:text-cyan-500 dark:hover:text-cyan-400 transition-colors flex items-center gap-1"
+                >
+                  <span>Lutech IoT (Smart Devices & Otomasi)</span>
+                  <ArrowUpRight className="w-3 h-3 text-cyan-500" />
+                </button>
+              </li>
+              <li>
+                <a 
+                  href="https://code.luthfiserver.site" 
+                  target="_blank" 
+                  rel="noopener noreferrer" 
+                  className="hover:text-violet-500 dark:hover:text-violet-400 transition-colors flex items-center gap-1"
+                >
+                  <span>Lutech Code (Software House)</span>
+                  <ArrowUpRight className="w-3 h-3 text-violet-500" />
+                </a>
               </li>
               <li>
                 <button onClick={() => onNavigate('tracker')} className="hover:text-amber-600 dark:hover:text-[#FFC107] transition-colors flex items-center gap-1">
                   <span>Cek Progres Tiket Servis</span>
-                  <ArrowUpRight className="w-3 h-3 text-amber-600 dark:text-[#FFC107]" />
-                </button>
-              </li>
-              <li>
-                <button onClick={() => onNavigate('portfolio')} className="hover:text-amber-600 dark:hover:text-[#FFC107] transition-colors flex items-center gap-1">
-                  <span>Galeri Video Reels ({safeCompany.instagramHandle})</span>
-                  <ArrowUpRight className="w-3 h-3 text-amber-600 dark:text-[#FFC107]" />
-                </button>
-              </li>
-              <li>
-                <button onClick={() => onNavigate('services')} className="hover:text-amber-600 dark:hover:text-[#FFC107] transition-colors flex items-center gap-1">
-                  <span>Daftar Layanan & Garansi</span>
                   <ArrowUpRight className="w-3 h-3 text-amber-600 dark:text-[#FFC107]" />
                 </button>
               </li>

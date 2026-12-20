@@ -34,6 +34,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
   
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [isGsiRendered, setIsGsiRendered] = useState(false);
   const [showGoogleGuideModal, setShowGoogleGuideModal] = useState(false);
   const [customClientIdInput, setCustomClientIdInput] = useState('');
   const [clientIdSavedMsg, setClientIdSavedMsg] = useState(false);
@@ -81,7 +82,13 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
 
   // Google Identity Services (GSI) Initialization
   useEffect(() => {
-    if (!activeGoogleClientId) return;
+    if (!activeGoogleClientId) {
+      setIsGsiRendered(false);
+      return;
+    }
+
+    let retryTimeout: any;
+    let checkTimeout: any;
 
     const initGsi = () => {
       if ((window as any).google?.accounts?.id) {
@@ -107,16 +114,31 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
                 width: 320
               }
             );
+
+            // Check if Google GSI rendered an iframe or children into the container
+            checkTimeout = setTimeout(() => {
+              if (googleBtnContainerRef.current && (googleBtnContainerRef.current.children.length > 0 || googleBtnContainerRef.current.querySelector('iframe'))) {
+                setIsGsiRendered(true);
+              } else {
+                setIsGsiRendered(false);
+              }
+            }, 700);
           }
         } catch (e) {
           console.warn('GSI Init warning:', e);
+          setIsGsiRendered(false);
         }
       } else {
-        setTimeout(initGsi, 300);
+        retryTimeout = setTimeout(initGsi, 300);
       }
     };
 
     initGsi();
+
+    return () => {
+      if (retryTimeout) clearTimeout(retryTimeout);
+      if (checkTimeout) clearTimeout(checkTimeout);
+    };
   }, [activeGoogleClientId]);
 
   const handleGoogleCredentialResponse = async (response: any) => {
@@ -151,8 +173,8 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
     if ((window as any).google?.accounts?.id) {
       (window as any).google.accounts.id.prompt((notification: any) => {
         if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-          // If One-Tap is suppressed by browser, render standard popup
-          console.log('Google One-Tap suppressed, using button trigger.');
+          console.log('Google One-Tap suppressed or origin blocked, opening OAuth guide / prompt.');
+          setShowGoogleGuideModal(true);
         }
       });
     } else {
@@ -298,15 +320,15 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
         {/* GOOGLE ONE-CLICK SIGN IN */}
         {/* ======================================================== */}
         <div className="space-y-2 mb-5">
-          <div className="relative flex justify-center">
-            {activeGoogleClientId && !isGoogleLoading ? (
-              <div className="w-full flex justify-center min-h-[44px]">
-                <div ref={googleBtnContainerRef} className="w-full flex justify-center"></div>
-              </div>
-            ) : null}
+          <div className="relative flex justify-center w-full">
+            {/* Official GSI iframe container */}
+            <div 
+              ref={googleBtnContainerRef} 
+              className={`w-full flex justify-center min-h-[44px] ${isGsiRendered && !isGoogleLoading ? 'block' : 'hidden'}`}
+            ></div>
 
-            {/* Custom Google Button (Always visible as fallback or when Client ID not set) */}
-            {(!activeGoogleClientId || isGoogleLoading) && (
+            {/* Always visible custom fallback if official GSI iframe failed to render or during verification */}
+            {(!isGsiRendered || isGoogleLoading) && (
               <button
                 type="button"
                 onClick={handleGoogleClick}
@@ -337,16 +359,14 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onCancel }) =
           </div>
           <div className="flex items-center justify-between text-[11px] text-neutral-500 px-1">
             <span>Akses cepat untuk email Google staf terdaftar</span>
-            {!activeGoogleClientId && (
-              <button
-                type="button"
-                onClick={() => setShowGoogleGuideModal(true)}
-                className="text-amber-600 dark:text-amber-500 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
-              >
-                <HelpCircle className="w-3.5 h-3.5" />
-                <span>Panduan OAuth</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setShowGoogleGuideModal(true)}
+              className="text-amber-600 dark:text-amber-500 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+              <span>Pengaturan OAuth</span>
+            </button>
           </div>
         </div>
 

@@ -162,7 +162,10 @@ function createEmailTransporter() {
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = parseInt(process.env.PORT || '3000', 10);
+
+  // Trust proxy headers from Nginx / Cloudflare
+  app.set('trust proxy', 1);
 
   // HTTP Security Headers via Helmet
   app.use(helmet({
@@ -178,7 +181,8 @@ async function startServer() {
     max: 10, // max 10 failed login attempts per IP
     message: { success: false, error: 'Terlalu banyak percobaan login dari IP ini. Silakan coba lagi setelah 15 menit demi keamanan.' },
     standardHeaders: true,
-    legacyHeaders: false
+    legacyHeaders: false,
+    validate: { xForwardedForHeader: false, default: false }
   });
 
   const bookingLimiter = rateLimit({
@@ -186,38 +190,177 @@ async function startServer() {
     max: 30, // max 30 ticket requests per IP
     message: { success: false, error: 'Terlalu banyak permintaan pengiriman tiket dalam waktu singkat. Silakan coba lagi nanti.' },
     standardHeaders: true,
-    legacyHeaders: false
+    legacyHeaders: false,
+    validate: { xForwardedForHeader: false, default: false }
   });
 
   const generalApiLimiter = rateLimit({
     windowMs: 1 * 60 * 1000, // 1 minute window
     max: 300, // max 300 requests per minute
     standardHeaders: true,
-    legacyHeaders: false
+    legacyHeaders: false,
+    validate: { xForwardedForHeader: false, default: false }
   });
   await testDbConnection();
 
-  // Initialize essential tables if not exists
+  // Initialize all essential tables automatically on startup (safe for empty DB migration)
   async function initDbTables() {
     try {
-      await pool.query(`
-        CREATE TABLE IF NOT EXISTS lutech_direct_transactions (
-          id VARCHAR(64) PRIMARY KEY,
-          type VARCHAR(32) NOT NULL DEFAULT 'income',
-          category VARCHAR(64) NOT NULL DEFAULT 'consumable',
-          title VARCHAR(255) NOT NULL,
-          amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
-          payment_method VARCHAR(50) NOT NULL DEFAULT 'cash',
-          customer_name VARCHAR(255) NULL,
-          related_ticket_id VARCHAR(64) NULL,
-          received_by VARCHAR(255) NULL,
-          created_at VARCHAR(100) NULL,
-          data JSON NOT NULL
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-      `);
-      console.log('[DB] Table lutech_direct_transactions initialized/verified successfully.');
+      const tableStatements: Array<{ name: string; sql: string }> = [
+        {
+          name: 'lutech_staff',
+          sql: `
+            CREATE TABLE IF NOT EXISTS lutech_staff (
+              id VARCHAR(64) NOT NULL PRIMARY KEY,
+              name VARCHAR(255) NOT NULL,
+              username VARCHAR(100) NOT NULL UNIQUE,
+              email VARCHAR(255) NOT NULL,
+              role VARCHAR(50) NOT NULL DEFAULT 'technician',
+              role_label VARCHAR(100) NULL DEFAULT 'Teknisi',
+              phone VARCHAR(50) NULL DEFAULT '',
+              password VARCHAR(255) NOT NULL,
+              avatar_url TEXT NULL,
+              last_login DATETIME NULL,
+              created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+          `,
+        },
+        {
+          name: 'lutech_company_info',
+          sql: `
+            CREATE TABLE IF NOT EXISTS lutech_company_info (
+              id VARCHAR(64) NOT NULL PRIMARY KEY,
+              data JSON NOT NULL,
+              updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+          `,
+        },
+        {
+          name: 'lutech_tickets',
+          sql: `
+            CREATE TABLE IF NOT EXISTS lutech_tickets (
+              id VARCHAR(64) NOT NULL PRIMARY KEY,
+              customer_name VARCHAR(255) NULL DEFAULT '',
+              customer_phone VARCHAR(64) NULL DEFAULT '',
+              status VARCHAR(50) NULL DEFAULT 'pending',
+              total_fee DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+              payment_status VARCHAR(50) NULL DEFAULT 'unpaid',
+              is_deleted TINYINT(1) NOT NULL DEFAULT 0,
+              created_at VARCHAR(100) NULL,
+              updated_at VARCHAR(100) NULL,
+              data JSON NOT NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+          `,
+        },
+        {
+          name: 'lutech_direct_transactions',
+          sql: `
+            CREATE TABLE IF NOT EXISTS lutech_direct_transactions (
+              id VARCHAR(64) NOT NULL PRIMARY KEY,
+              type VARCHAR(32) NOT NULL DEFAULT 'income',
+              category VARCHAR(64) NOT NULL DEFAULT 'consumable',
+              title VARCHAR(255) NOT NULL,
+              amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+              payment_method VARCHAR(50) NOT NULL DEFAULT 'cash',
+              customer_name VARCHAR(255) NULL,
+              related_ticket_id VARCHAR(64) NULL,
+              received_by VARCHAR(255) NULL,
+              created_at VARCHAR(100) NULL,
+              data JSON NOT NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+          `,
+        },
+        {
+          name: 'lutech_technicians',
+          sql: `
+            CREATE TABLE IF NOT EXISTS lutech_technicians (
+              id VARCHAR(64) NOT NULL PRIMARY KEY,
+              name VARCHAR(255) NOT NULL DEFAULT '',
+              role VARCHAR(100) NULL DEFAULT '',
+              phone VARCHAR(50) NULL DEFAULT '',
+              data JSON NOT NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+          `,
+        },
+        {
+          name: 'lutech_services',
+          sql: `
+            CREATE TABLE IF NOT EXISTS lutech_services (
+              id VARCHAR(64) NOT NULL PRIMARY KEY,
+              title VARCHAR(255) NOT NULL DEFAULT '',
+              category VARCHAR(100) NULL DEFAULT '',
+              starting_price DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+              data JSON NOT NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+          `,
+        },
+        {
+          name: 'lutech_portfolios',
+          sql: `
+            CREATE TABLE IF NOT EXISTS lutech_portfolios (
+              id VARCHAR(64) NOT NULL PRIMARY KEY,
+              title VARCHAR(255) NOT NULL DEFAULT '',
+              category VARCHAR(100) NULL DEFAULT '',
+              device_model VARCHAR(255) NULL DEFAULT '',
+              date VARCHAR(50) NULL DEFAULT '',
+              featured TINYINT(1) NOT NULL DEFAULT 0,
+              data JSON NOT NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+          `,
+        },
+        {
+          name: 'lutech_faqs',
+          sql: `
+            CREATE TABLE IF NOT EXISTS lutech_faqs (
+              id VARCHAR(64) NOT NULL PRIMARY KEY,
+              category VARCHAR(100) NULL DEFAULT '',
+              order_num INT NOT NULL DEFAULT 0,
+              data JSON NOT NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+          `,
+        },
+        {
+          name: 'lutech_project_inquiries',
+          sql: `
+            CREATE TABLE IF NOT EXISTS lutech_project_inquiries (
+              id VARCHAR(64) NOT NULL PRIMARY KEY,
+              division VARCHAR(16) NOT NULL DEFAULT 'iot',
+              customer_name VARCHAR(255) NOT NULL,
+              customer_phone VARCHAR(64) NOT NULL,
+              project_title VARCHAR(255) NOT NULL,
+              category VARCHAR(128) NULL,
+              status VARCHAR(32) NOT NULL DEFAULT 'new',
+              created_at VARCHAR(100) NULL,
+              updated_at VARCHAR(100) NULL,
+              data JSON NOT NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+          `,
+        },
+      ];
+
+      for (const tbl of tableStatements) {
+        await pool.query(tbl.sql);
+      }
+      console.log(`[DB] All ${tableStatements.length} tables initialized/verified successfully.`);
+
+      // Seed default Owner admin account ONLY when lutech_staff is completely empty
+      const [staffCountRows]: any = await pool.query('SELECT COUNT(*) AS total FROM lutech_staff');
+      const totalStaff = Number(staffCountRows?.[0]?.total || 0);
+      if (totalStaff === 0) {
+        const defaultUser = process.env.DEFAULT_ADMIN_USER || 'admin';
+        const defaultEmail = process.env.DEFAULT_ADMIN_EMAIL || 'admin@lutechpadang.com';
+        const defaultPass = process.env.DEFAULT_ADMIN_PASS || 'LutechAdmin2026!';
+        const hashedPass = await hashPassword(defaultPass);
+
+        await pool.query(
+          `INSERT INTO lutech_staff (id, name, username, email, role, role_label, phone, password, avatar_url)
+           VALUES ('staff-owner-admin', 'Super Admin LUTECH', ?, ?, 'owner', 'Owner & Administrator', '0858-0578-6626', ?, '')`,
+          [defaultUser, defaultEmail, hashedPass]
+        );
+        console.log(`[DB] Seeded default owner account (username: "${defaultUser}") on empty database.`);
+      }
     } catch (err: any) {
-      console.error('[DB Error] Failed to initialize lutech_direct_transactions table:', err?.message);
+      console.error('[DB Error] Failed to initialize tables:', err?.message);
     }
   }
   await initDbTables();
@@ -1556,6 +1699,122 @@ async function startServer() {
     }
   });
 
+  // =========================================================================
+  // 8B. PROJECT INQUIRIES (LUTECH IOT & LUTECH CODE ORDERS)
+  // =========================================================================
+  app.get('/api/inquiries', requireAuth, async (req, res) => {
+    try {
+      const [rows]: any = await pool.query(
+        'SELECT data FROM lutech_project_inquiries ORDER BY created_at DESC'
+      );
+      const items = rows.map((r: any) => typeof r.data === 'string' ? JSON.parse(r.data) : r.data);
+      res.json(items);
+    } catch (error: any) {
+      console.error('Error fetching inquiries:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/inquiries', bookingLimiter, async (req, res) => {
+    try {
+      const body = req.body || {};
+      const division = body.division === 'code' ? 'code' : 'iot';
+      const customerName = String(body.customerName || '').trim();
+      const customerPhone = String(body.customerPhone || '').trim();
+      const projectTitle = String(body.projectTitle || '').trim();
+      const description = String(body.description || '').trim();
+
+      if (!customerName || !customerPhone || !projectTitle || !description) {
+        return res.status(400).json({ error: 'Nama, No. WhatsApp, Judul Proyek, dan Deskripsi wajib diisi.' });
+      }
+
+      const nowIso = new Date().toISOString();
+      const dateTag = nowIso.slice(0, 10).replace(/-/g, '');
+      const randTag = Math.random().toString(36).substring(2, 6).toUpperCase();
+      const id = body.id || `${division.toUpperCase()}-${dateTag}-${randTag}`;
+
+      const inquiry = {
+        id,
+        division,
+        customerName,
+        customerPhone,
+        customerEmail: String(body.customerEmail || '').trim(),
+        organization: String(body.organization || '').trim(),
+        projectTitle,
+        category: String(body.category || (division === 'iot' ? 'Custom Microcontroller' : 'Web Development')).trim(),
+        platformOrStack: String(body.platformOrStack || '').trim(),
+        budgetRange: String(body.budgetRange || 'Diskusi / Fleksibel').trim(),
+        deadline: String(body.deadline || '').trim(),
+        description,
+        status: 'new',
+        adminNotes: '',
+        quotedPrice: 0,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      await pool.query(
+        `INSERT INTO lutech_project_inquiries (id, division, customer_name, customer_phone, project_title, category, status, created_at, updated_at, data)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          inquiry.id,
+          inquiry.division,
+          inquiry.customerName,
+          inquiry.customerPhone,
+          inquiry.projectTitle,
+          inquiry.category,
+          inquiry.status,
+          inquiry.createdAt,
+          inquiry.updatedAt,
+          JSON.stringify(inquiry),
+        ]
+      );
+
+      res.json({ success: true, inquiry });
+    } catch (error: any) {
+      console.error('Error creating inquiry:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.put('/api/inquiries/:id', requireAuth, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const [rows]: any = await pool.query('SELECT data FROM lutech_project_inquiries WHERE id = ?', [id]);
+      if (!rows || rows.length === 0) {
+        return res.status(404).json({ error: 'Order proyek tidak ditemukan.' });
+      }
+      const existing = typeof rows[0].data === 'string' ? JSON.parse(rows[0].data) : rows[0].data;
+      const updated = {
+        ...existing,
+        ...req.body,
+        id: existing.id,
+        updatedAt: new Date().toISOString(),
+      };
+      await pool.query(
+        `UPDATE lutech_project_inquiries
+         SET status = ?, updated_at = ?, data = ?
+         WHERE id = ?`,
+        [updated.status || existing.status, updated.updatedAt, JSON.stringify(updated), id]
+      );
+      res.json({ success: true, inquiry: updated });
+    } catch (error: any) {
+      console.error('Error updating inquiry:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete('/api/inquiries/:id', requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      await pool.query('DELETE FROM lutech_project_inquiries WHERE id = ?', [id]);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error('Error deleting inquiry:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Recent notification logs endpoint
   app.get('/api/notifications/recent', requireAuth, (req, res) => {
     res.json({
@@ -2601,6 +2860,13 @@ async function startServer() {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
+
+  // Global Error Handler
+  app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    console.error('[Express Global Error]', err?.message || err);
+    if (res.headersSent) return next(err);
+    res.status(err.status || 500).json({ success: false, error: err.message || 'Terjadi kesalahan pada server backend.' });
+  });
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`LUTECH Padang server running on http://localhost:${PORT}`);

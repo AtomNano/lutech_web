@@ -17,7 +17,9 @@ import {
   Clock,
   ShieldCheck,
   Send,
-  Receipt
+  Receipt,
+  Key,
+  Package
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { CompanyInfo, DeliveryType, DeviceType, ServiceCategory, ServiceTicket } from '../types';
@@ -74,7 +76,12 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
   const [customerAddress, setCustomerAddress] = useState('');
   const [deviceType, setDeviceType] = useState<DeviceType>('laptop');
   const [deviceBrand, setDeviceBrand] = useState('');
+  const [deviceModel, setDeviceModel] = useState('');
   const [deviceSerial, setDeviceSerial] = useState('');
+  const [devicePassword, setDevicePassword] = useState('');
+  const [deviceSpecs, setDeviceSpecs] = useState('');
+  const [accessories, setAccessories] = useState<string[]>(['Unit Utama', 'Charger / Adaptor']);
+  const [customAccInput, setCustomAccInput] = useState('');
   const [serviceCategory, setServiceCategory] = useState<ServiceCategory>(prefilledCategory || initialCategory);
   const [symptoms, setSymptoms] = useState<string[]>([]);
   const [customSymptom, setCustomSymptom] = useState('');
@@ -160,7 +167,11 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
         city: 'Kota Padang',
         deviceType,
         deviceBrand: deviceBrand.trim(),
+        deviceModel: deviceModel.trim() || deviceBrand.trim(),
         deviceSerial: deviceSerial.trim() || undefined,
+        devicePassword: devicePassword.trim() || undefined,
+        accessories: accessories.length > 0 ? accessories : ['Unit Utama'],
+        deviceSpecs: deviceSpecs.trim() || undefined,
         serviceCategory,
         problemDescription: problemDescription.trim(),
         symptoms: finalSymptoms,
@@ -447,16 +458,28 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                 })}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs text-neutral-700 dark:text-neutral-300 font-semibold mb-1">Merk & Tipe / Seri *</label>
+                  <label className="block text-xs text-neutral-700 dark:text-neutral-300 font-semibold mb-1">Merk / Brand *</label>
                   <input
                     id="booking-brand-input"
                     type="text"
                     required
-                    placeholder="Contoh: Asus ROG Strix / Lenovo ThinkPad / Acer Nitro"
+                    placeholder="Asus, Lenovo, Acer, Apple, HP..."
                     value={deviceBrand}
                     onChange={(e) => setDeviceBrand(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-50 dark:bg-[#0D0D0D] border border-neutral-300 dark:border-[#2B2B2B] text-neutral-900 dark:text-white text-sm focus:border-amber-500 focus:outline-none placeholder-neutral-400 dark:placeholder-neutral-500 shadow-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs text-neutral-700 dark:text-neutral-300 font-semibold mb-1">Seri / Model Lengkap</label>
+                  <input
+                    id="booking-model-input"
+                    type="text"
+                    placeholder="Contoh: ROG Strix G15 / Ideapad 3"
+                    value={deviceModel}
+                    onChange={(e) => setDeviceModel(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-50 dark:bg-[#0D0D0D] border border-neutral-300 dark:border-[#2B2B2B] text-neutral-900 dark:text-white text-sm focus:border-amber-500 focus:outline-none placeholder-neutral-400 dark:placeholder-neutral-500 shadow-sm"
                   />
                 </div>
@@ -479,6 +502,120 @@ export const ServiceBookingForm: React.FC<ServiceBookingFormProps> = ({
                     <option value="konsultasi">Konsultasi IT & Jaringan Kantor</option>
                     <option value="lainnya">Lainnya / Belum Tahu Pasti</option>
                   </select>
+                </div>
+              </div>
+
+              {/* Spesifikasi Unit & PIN Layar Kunci (Opsional) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div>
+                  <label className="block text-xs text-neutral-700 dark:text-neutral-300 font-semibold mb-1 flex items-center gap-1">
+                    <Cpu className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <span>Spesifikasi Unit (Opsional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Contoh: Core i5, RAM 16GB, SSD 512GB"
+                    value={deviceSpecs}
+                    onChange={(e) => setDeviceSpecs(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-50 dark:bg-[#0D0D0D] border border-neutral-300 dark:border-[#2B2B2B] text-neutral-900 dark:text-white text-xs focus:border-amber-500 focus:outline-none placeholder-neutral-400 dark:placeholder-neutral-500 shadow-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs text-neutral-700 dark:text-neutral-300 font-semibold mb-1 flex items-center gap-1">
+                    <Key className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <span>PIN / Password Windows/Mac (Opsional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Sandi login untuk pengujian QC oleh teknisi"
+                    value={devicePassword}
+                    onChange={(e) => setDevicePassword(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-50 dark:bg-[#0D0D0D] border border-neutral-300 dark:border-[#2B2B2B] text-neutral-900 dark:text-white text-xs focus:border-amber-500 focus:outline-none placeholder-neutral-400 dark:placeholder-neutral-500 shadow-sm font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Kelengkapan yang Dibawa / Diserahkan */}
+              <div className="space-y-1.5 pt-1">
+                <label className="block text-xs text-neutral-700 dark:text-neutral-300 font-semibold flex items-center gap-1">
+                  <Package className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                  <span>Kelengkapan yang Dibawa / Diserahkan:</span>
+                </label>
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {['Unit Utama', 'Charger / Adaptor', 'Tas Laptop', 'Mouse / Dongle', 'Box / Dus'].map((acc) => {
+                    const isChecked = accessories.includes(acc);
+                    return (
+                      <button
+                        type="button"
+                        key={acc}
+                        onClick={() => {
+                          if (isChecked) {
+                            setAccessories(accessories.filter(a => a !== acc));
+                          } else {
+                            setAccessories([...accessories, acc]);
+                          }
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                          isChecked
+                            ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/40 shadow-xs'
+                            : 'bg-neutral-100 dark:bg-[#1A1A1A] text-neutral-600 dark:text-neutral-400 border border-neutral-300 dark:border-neutral-800'
+                        }`}
+                      >
+                        {isChecked ? '✓ ' : '+ '}
+                        {acc}
+                      </button>
+                    );
+                  })}
+                  {accessories.filter(a => !['Unit Utama', 'Charger / Adaptor', 'Tas Laptop', 'Mouse / Dongle', 'Box / Dus'].includes(a)).map(customAcc => (
+                    <span
+                      key={customAcc}
+                      className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/40 flex items-center gap-1"
+                    >
+                      ✓ {customAcc}
+                      <button
+                        type="button"
+                        onClick={() => setAccessories(accessories.filter(a => a !== customAcc))}
+                        className="hover:text-red-500 ml-1 text-xs cursor-pointer font-bold"
+                        title="Hapus"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-1.5 pt-1">
+                  <input
+                    type="text"
+                    placeholder="+ Aksesoris lain (contoh: Stylus, Harddisk Eksternal)"
+                    value={customAccInput}
+                    onChange={(e) => setCustomAccInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const clean = customAccInput.trim();
+                        if (clean && !accessories.includes(clean)) {
+                          setAccessories([...accessories, clean]);
+                          setCustomAccInput('');
+                        }
+                      }
+                    }}
+                    className="flex-1 px-3 py-1.5 rounded-lg bg-neutral-50 dark:bg-[#0D0D0D] border border-neutral-300 dark:border-[#2B2B2B] text-xs text-neutral-900 dark:text-white focus:outline-none focus:border-amber-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const clean = customAccInput.trim();
+                      if (clean && !accessories.includes(clean)) {
+                        setAccessories([...accessories, clean]);
+                        setCustomAccInput('');
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-neutral-200 dark:bg-neutral-800 hover:bg-neutral-300 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 text-xs font-semibold cursor-pointer shrink-0"
+                  >
+                    + Tambah
+                  </button>
                 </div>
               </div>
             </div>

@@ -15,7 +15,8 @@ import {
   LogOut,
   User,
   Download,
-  Receipt
+  Receipt,
+  Layers
 } from 'lucide-react';
 import { CompanyInfo, StaffUser } from '../types';
 import { initialCompanyInfo } from '../data/initialData';
@@ -77,6 +78,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const navItems: NavItem[] = [
     { id: 'home', label: 'Beranda', icon: ShieldCheck },
+    { id: 'ecosystem', label: 'Ekosistem Bisnis', icon: Layers },
     { id: 'services', label: 'Layanan & Harga', icon: Wrench },
     { id: 'portfolio', label: 'Portofolio Reels', icon: Instagram },
     { id: 'tracker', label: 'Lacak Servis', icon: Search, badge: activeTicketsCount > 0 ? `${activeTicketsCount} Aktif` : undefined },
@@ -87,6 +89,17 @@ export const Navbar: React.FC<NavbarProps> = ({
       onOpenAiConsultant();
     } else if (id === 'walkin') {
       if (onOpenWalkIn) onOpenWalkIn();
+    } else if (id === 'ecosystem') {
+      if (activeTab !== 'home') {
+        handleTabChange('home');
+        setTimeout(() => {
+          const el = document.getElementById('ecosystem-hub');
+          if (el) el.scrollIntoView({ behavior: 'smooth' });
+        }, 120);
+      } else {
+        const el = document.getElementById('ecosystem-hub');
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      }
     } else if (id === 'tracker' || id === 'tracking') {
       if (onOpenTracker) onOpenTracker();
       else handleTabChange('tracking');

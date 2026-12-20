@@ -17,7 +17,8 @@ import {
   Share2,
   Check,
   Copy,
-  ListOrdered
+  ListOrdered,
+  Cpu
 } from 'lucide-react';
 import { ServiceTicket, Technician, CompanyInfo, DeviceType, ServiceCategory, StaffUser } from '../../types';
 import { StorageService } from '../../services/storage';
@@ -63,9 +64,11 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
   const [deviceBrand, setDeviceBrand] = useState('Asus');
   const [deviceModel, setDeviceModel] = useState('');
   const [deviceSerial, setDeviceSerial] = useState('');
+  const [deviceSpecs, setDeviceSpecs] = useState('');
   const [devicePassword, setDevicePassword] = useState('');
   
   const [includedAccessories, setIncludedAccessories] = useState<string[]>(['Unit Utama', 'Charger / Adaptor']);
+  const [customAccInput, setCustomAccInput] = useState('');
   const [serviceCategory, setServiceCategory] = useState<ServiceCategory>('mati_total');
   const [problemDescription, setProblemDescription] = useState('');
   
@@ -151,6 +154,15 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
     }
   };
 
+  const handleAddCustomAccessory = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const clean = customAccInput.trim();
+    if (clean && !includedAccessories.includes(clean)) {
+      setIncludedAccessories([...includedAccessories, clean]);
+      setCustomAccInput('');
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!customerName.trim() || !customerPhone.trim() || !deviceModel.trim()) return;
@@ -170,6 +182,9 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
       deviceBrand: deviceBrand.trim(),
       deviceModel: deviceModel.trim(),
       deviceSerial: deviceSerial.trim() || '-',
+      devicePassword: devicePassword.trim(),
+      accessories: includedAccessories,
+      deviceSpecs: deviceSpecs.trim(),
       serviceCategory,
       category: deviceType === 'pc' ? 'pc_desktop' : deviceType === 'custom_pc' ? 'pc_assembly' : 'laptop',
       problemDescription: fullIssueDesc,
@@ -239,6 +254,8 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
       `📋 *DETAIL UNIT & KELUHAN*\n` +
       `• *No. Tiket:* *${ticket.id}*\n` +
       `• *Perangkat:* ${ticket.deviceBrand} ${ticket.deviceModel || ''}\n` +
+      (ticket.deviceSerial && ticket.deviceSerial !== '-' ? `• *Serial Number (SN):* ${ticket.deviceSerial}\n` : '') +
+      (ticket.deviceSpecs ? `• *Spesifikasi:* ${ticket.deviceSpecs}\n` : '') +
       `• *Keluhan:* ${ticket.problemDescription || '-'}\n` +
       `• *Kelengkapan:* ${kelengkapan}\n\n` +
       `⏱️ *STATUS ANTREAN & ESTIMASI*\n` +
@@ -495,6 +512,33 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
+                  <label className="block text-neutral-400">Nomor Seri / Serial Number (SN)</label>
+                  <input
+                    type="text"
+                    placeholder="Contoh: SN-88291X / Cek di bawah casing"
+                    value={deviceSerial}
+                    onChange={(e) => setDeviceSerial(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 font-mono text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-neutral-400 flex items-center gap-1">
+                    <Cpu className="w-3 h-3 text-amber-500" />
+                    <span>Spesifikasi Unit (Processor, RAM, Storage)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Contoh: Core i5-1135G7, RAM 16GB, SSD 512GB NVMe"
+                    value={deviceSpecs}
+                    onChange={(e) => setDeviceSpecs(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-amber-500 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
                   <label className="block text-neutral-400 flex items-center gap-1">
                     <Key className="w-3 h-3 text-amber-500" />
                     <span>PIN / Password Windows/Mac (Untuk QC Testing)</span>
@@ -514,7 +558,7 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
                     <span>Kelengkapan yang Ditinggal:</span>
                   </label>
                   <div className="flex flex-wrap gap-2 pt-1">
-                    {['Unit Utama', 'Charger / Adaptor', 'Tas Laptop', 'Mouse / Aksesoris', 'Box / Dus'].map((acc) => (
+                    {['Unit Utama', 'Charger / Adaptor', 'Tas Laptop', 'Mouse / Aksesoris', 'Box / Dus', 'Kabel Power'].map((acc) => (
                       <button
                         type="button"
                         key={acc}
@@ -529,6 +573,45 @@ export const WalkInTicketModal: React.FC<WalkInTicketModalProps> = ({
                         {acc}
                       </button>
                     ))}
+                    {includedAccessories.filter(a => !['Unit Utama', 'Charger / Adaptor', 'Tas Laptop', 'Mouse / Aksesoris', 'Box / Dus', 'Kabel Power'].includes(a)).map(customAcc => (
+                      <span
+                        key={customAcc}
+                        className="px-2 py-1 rounded-lg text-[10px] font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/40 flex items-center gap-1"
+                      >
+                        ✓ {customAcc}
+                        <button
+                          type="button"
+                          onClick={() => handleToggleAccessory(customAcc)}
+                          className="hover:text-red-400 ml-1 text-xs cursor-pointer font-bold"
+                          title="Hapus"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-1.5 pt-1.5">
+                    <input
+                      type="text"
+                      placeholder="+ Kelengkapan lain (contoh: Dongle, Stylus, Flashdisk)"
+                      value={customAccInput}
+                      onChange={(e) => setCustomAccInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddCustomAccessory();
+                        }
+                      }}
+                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-[11px] text-white focus:outline-none focus:border-amber-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleAddCustomAccessory()}
+                      className="px-2.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-750 text-neutral-200 text-[11px] font-semibold cursor-pointer shrink-0"
+                    >
+                      + Tambah
+                    </button>
                   </div>
                 </div>
               </div>

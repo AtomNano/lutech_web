@@ -152,12 +152,29 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({
 
             <div className="space-y-1">
               <p className="font-bold text-neutral-900 uppercase text-[10px]">Perangkat Servis:</p>
-              <p className="font-semibold text-neutral-950">{ticket.deviceBrand} ({deviceType})</p>
+              <p className="font-semibold text-neutral-950">{ticket.deviceBrand} {ticket.deviceModel ? ticket.deviceModel : ''} ({deviceType})</p>
               <p className="text-neutral-600">Serial No: {ticket.deviceSerial || '-'}</p>
+              {ticket.deviceSpecs && (
+                <p className="text-neutral-600">Spesifikasi: <span className="font-medium text-neutral-800">{ticket.deviceSpecs}</span></p>
+              )}
               <p className="text-neutral-600">Teknisi: <strong className="text-neutral-900">{technician}</strong></p>
               <p className="text-neutral-600">Petugas / Kasir: <strong className="text-neutral-900">{ticket.createdByName || 'Admin LUTECH'}</strong></p>
             </div>
           </div>
+
+          {/* Kelengkapan Dititipkan Badge */}
+          {ticket.accessories && ticket.accessories.length > 0 && (
+            <div className="p-2.5 rounded-lg border border-neutral-200 bg-amber-50/60 flex items-center gap-2 flex-wrap text-xs">
+              <span className="font-bold text-neutral-900 uppercase text-[10px] shrink-0">Kelengkapan Ditinggal:</span>
+              <div className="flex flex-wrap gap-1.5">
+                {(Array.isArray(ticket.accessories) ? ticket.accessories : [ticket.accessories]).map((acc: string, idx: number) => (
+                  <span key={idx} className="px-2 py-0.5 rounded bg-white border border-neutral-300 font-semibold text-neutral-800 text-[10px]">
+                    ✓ {acc}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Issue & Solution Summary */}
           <div className="space-y-2">
